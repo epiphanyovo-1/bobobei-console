@@ -1,0 +1,5 @@
+﻿Upstream project: hudazaan/whack-a-mole
+URL: https://github.com/hudazaan/whack-a-mole
+License: MIT (see LICENSE-upstream.txt)
+Commit: 742c20719ed3a85499cbdab19813a5fe61fa88a9
+Files reused/adapted: index.html/styles.css/app.js layout & logic concepts, images/whack-a-mole.png

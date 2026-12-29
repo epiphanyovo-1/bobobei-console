@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>虚拟啵啵贝 · 电脑端实时监视</title>
+  <style>
+    :root {
+      --bg0: #08050e;
+      --bg1: #140d20;
+      --card: rgba(26, 18, 40, 0.82);
+      --card2: rgba(17, 11, 28, 0.9);
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #f7f1f5;
+      --muted: #a59caf;
+      --faint: #766c82;
+      --accent: #ff7fa8;
+      --suction: #4fe3a5;
+      --vibration: #ffb45e;
+      --electric: #b69cff;
+      --ok: #4fe3a5;
+      --warn: #ffb45e;
+      --danger: #ff6b8b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(900px 520px at 12% -10%, rgba(255, 127, 168, 0.20), transparent 60%),
+        radial-gradient(900px 520px at 100% 0%, rgba(143, 103, 255, 0.18), transparent 60%),
+        linear-gradient(155deg, var(--bg0), var(--bg1) 58%, #0c0715);
+      background-attachment: fixed;
+    }
+    .page { max-width: 1180px; margin: 0 auto; padding: 34px 28px 42px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo {
+      width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center;
+      font-size: 30px; font-weight: 800; color: #fff;
+      background: linear-gradient(135deg, #ff8eb5, #b077ff);
+      box-shadow: 0 10px 30px rgba(255, 127, 168, 0.24);
+    }
+    h1 { margin: 0; font-size: 27px; letter-spacing: 0.04em; }
+    .sub { margin: 4px 0 0; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.15em; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+      border: 1px solid rgba(255, 180, 94, 0.36); color: #ffd2a0; background: rgba(255, 180, 94, 0.10);
+      transition: all 0.2s ease;
+    }
+    .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 4px rgba(255, 180, 94, 0.14); }
+    .pill.connected { color: #a8ffdc; border-color: rgba(79, 227, 165, 0.5); background: rgba(79, 227, 165, 0.12); }
+    .pill.connected .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(79, 227, 165, 0.16), 0 0 14px rgba(79, 227, 165, 0.7); animation: breathe 1.6s ease-in-out infinite; }
+    .pill.error { color: #ffc3ce; border-color: rgba(255, 107, 139, 0.5); background: rgba(255, 107, 139, 0.12); }
+    .pill.error .dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(255, 107, 139, 0.16); }
+    @keyframes breathe { 50% { opacity: 0.55; transform: scale(0.9); } }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(10px);
+    }
+    .conn-card { margin-bottom: 18px; }
+    .conn-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    h2 { margin: 0; font-size: 16px; letter-spacing: 0.03em; }
+    .hint { color: var(--faint); font-size: 11.5px; }
+    code { font-family: var(--mono); color: var(--muted); background: rgba(255,255,255,0.055); padding: 1px 6px; border-radius: 5px; font-size: 11px; }
+    .conn-main { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+    .conn-title { font-size: 22px; font-weight: 800; letter-spacing: 0.02em; color: var(--warn); transition: color 0.2s ease; }
+    .connected .conn-title { color: var(--ok); }
+    .conn-detail { margin-top: 7px; color: var(--muted); font-size: 13px; line-height: 1.55; max-width: 560px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(112px, 1fr)); gap: 10px; flex: 1 1 520px; }
+    .stat { padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255,255,255,0.055); min-width: 0; }
+    .stat span { display: block; font-size: 10.5px; color: var(--faint); margin-bottom: 5px; letter-spacing: 0.04em; }
+    .stat b { display: block; font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .stat b.mono { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted); }
+    .conn-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 15px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); color: var(--faint); font-size: 11.5px; }
+    .channels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; }
+    .channel { position: relative; overflow: hidden; }
+    .channel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tone); opacity: 0.9; }
+    .channel.suction { --tone: var(--suction); }
+    .channel.vibration { --tone: var(--vibration); }
+    .channel.electric { --tone: var(--electric); }
+    .channel-head { display: flex; align-items: baseline; gap: 8px; }
+    .channel-name { font-size: 19px; font-weight: 800; color: var(--tone); }
+    .channel-sub { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--faint); }
+    .channel-value { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--tone); line-height: 1; }
+    .channel-value #suctionVal, .channel-value #vibrationVal, .channel-value #electricVal { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; }
+    .channel-value small { font-size: 18px; font-weight: 700; margin-left: 2px; opacity: 0.85; }
+    .bar { height: 14px; margin-top: 20px; border-radius: 999px; background: rgba(255,255,255,0.07); overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,0.35); }
+    .fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 62%, #fff 0%), var(--tone)); box-shadow: 0 0 18px color-mix(in srgb, var(--tone) 45%, transparent); transition: width 0.12s linear; }
+    .channel-foot { display: flex; justify-content: space-between; margin-top: 10px; color: var(--faint); font-size: 11.5px; }
+    .channel-foot span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .channel.offline { opacity: 0.58; }
+    .channel.offline .fill { filter: grayscale(0.35); }
+    .lower { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+    .info-list { display: grid; gap: 9px; margin-top: 14px; }
+    .info-row { display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; color: var(--muted); }
+    .info-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; }
+    .tip { margin: 14px 0 0; color: var(--faint); font-size: 11.5px; line-height: 1.65; }
+    footer { margin-top: 22px; color: var(--faint); font-size: 11.5px; text-align: center; line-height: 1.7; }
+    body.offline .conn-title { color: var(--warn); }
+    @media (max-width: 900px) {
+      .channels { grid-template-columns: 1fr; }
+      .lower { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .page { padding: 22px 15px 30px; }
+      h1 { font-size: 22px; }
+      .channel-value #suctionVal, .channel-value #vibrationVal, .channel-value #electricVal { font-size: 36px; }
+      .card { padding: 18px; border-radius: 18px; }
+    }
+  </style>
+</head>
+<body class="offline">
+  <div class="page">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">〜</div>
+        <div>
+          <h1>虚拟啵啵贝</h1>
+          <p class="sub">WINDOWS BLE PERIPHERAL · LIVE MONITOR</p>
+        </div>
+      </div>
+      <div id="statusPill" class="pill">
+        <span class="dot"></span>
+        <span id="statusText">正在读取…</span>
+      </div>
+    </header>
+
+    <section class="card conn-card">
+      <div class="conn-head">
+        <h2>蓝牙连接情况</h2>
+        <span class="hint">GATT 服务 <code>ee01</code> · 写入特征 <code>ee03</code></span>
+      </div>
+      <div class="conn-main">
+        <div>
+          <div class="conn-title" id="connTitle">正在读取状态…</div>
+          <div class="conn-detail" id="connDetail">正在连接电脑端虚拟设备…</div>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>广播状态</span><b id="advText">—</b></div>
+          <div class="stat"><span>最近写入</span><b id="lastWrite">—</b></div>
+          <div class="stat"><span>累计有效帧</span><b id="frameCount">0</b></div>
+          <div class="stat"><span>最近一帧</span><b id="lastFrame">—</b></div>
+        </div>
+      </div>
+      <div class="conn-foot">
+        <span id="deviceName">—</span>
+        <span>连接判定：15 秒内有 GATT 写入（App 每 10 秒保活三路当前值）</span>
+      </div>
+    </section>
+
+    <section class="channels">
+      <article class="card channel suction offline" id="cardSuction">
+        <div class="channel-head">
+          <span class="channel-name">吮吸</span>
+          <span class="channel-sub">SUCTION</span>
+          <span class="channel-value"><span id="suctionVal">0</span><small>%</small></span>
+        </div>
+        <div class="bar"><div class="fill" id="suctionBar"></div></div>
+        <div class="channel-foot"><span>实时强度 · 0–100</span><span id="suctionNote">最近一次 0%</span></div>
+      </article>
+
+      <article class="card channel vibration offline" id="cardVibration">
+        <div class="channel-head">
+          <span class="channel-name">震动</span>
+          <span class="channel-sub">VIBRATION</span>
+          <span class="channel-value"><span id="vibrationVal">0</span><small>%</small></span>
+        </div>
+        <div class="bar"><div class="fill" id="vibrationBar"></div></div>
+        <div class="channel-foot"><span>实时强度 · 0–100</span><span id="vibrationNote">最近一次 0%</span></div>
+      </article>
+
+      <article class="card channel electric offline" id="cardElectric">
+        <div class="channel-head">
+          <span class="channel-name">电流</span>
+          <span class="channel-sub">ELECTRIC</span>
+          <span class="channel-value"><span id="electricVal">0</span><small>%</small></span>
+        </div>
+        <div class="bar"><div class="fill" id="electricBar"></div></div>
+        <div class="channel-foot"><span>实时强度 · 上限 15</span><span id="electricNote">最近一次 0%</span></div>
+      </article>
+    </section>
+
+    <section class="lower">
+      <div class="card">
+        <h2>最近写入</h2>
+        <div class="info-list">
+          <div class="info-row"><span>最近动作</span><b id="lastAction">—</b></div>
+          <div class="info-row"><span>最近原始帧</span><b id="lastRaw" style="font-family: var(--mono); font-size: 11px; font-weight: 500;">—</b></div>
+          <div class="info-row"><span>最近有效帧距今</span><b id="lastFrameAgo">—</b></div>
+          <div class="info-row"><span>设备端时间</span><b id="serverTime">—</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>如何让这里显示数据</h2>
+        <p class="tip">
+          在手机 App「啵啵贝控制台」中打开底部「连接设备」，扫描附近 BLE 设备，选择带「疑似啵啵贝」标记的
+          <b id="inlineDevice">DESKTOP 虚拟外设</b>（广播服务 <code>ee01</code>），连接并归零后即可。
+          随后在「声控」或「小游戏」页的每次输出都会实时显示在这里；断开连接（或约 15 秒无写入）后状态变为等待连接。
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      电脑端虚拟啵啵贝 · 仅用于本机测试与验收 · 页面由虚拟外设进程直接提供（不依赖互联网资源）
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+      var $ = function (id) { return document.getElementById(id); };
+      var motorNames = { suction: '吮吸', vibration: '震动', electric: '电流' };
+      var pollTimer = null;
+      var failCount = 0;
+
+      function clamp(n, min, max) {
+        n = Number(n);
+        if (!isFinite(n)) return min;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function fmtAgo(sec) {
+        if (sec === null || typeof sec === 'undefined') return '尚无';
+        sec = Number(sec);
+        if (!isFinite(sec)) return '尚无';
+        if (sec < 0.15) return '刚刚';
+        if (sec < 60) return sec.toFixed(1) + ' 秒前';
+        return Math.floor(sec / 60) + ' 分 ' + Math.floor(sec % 60) + ' 秒前';
+      }
+
+      function setText(id, text) {
+        var el = $(id);
+        if (el) el.textContent = text;
+      }
+
+      function setPill(kind, text) {
+        var pill = $('statusPill');
+        pill.className = 'pill' + (kind ? ' ' + kind : '');
+        setText('statusText', text);
+      }
+
+      function render(s) {
+        var connected = !!s.connected;
+        document.body.classList.toggle('offline', !connected);
+        if (connected) setPill('connected', '蓝牙已连接');
+        else if (s.advertising) setPill('', '等待手机连接');
+        else setPill('', '蓝牙广播未启动');
+
+        setText('connTitle', connected ? '手机已连接 · 正在实时控制' : '等待手机连接…');
+        if (connected) {
+          setText('connDetail', '最近一次写入：' + fmtAgo(s.lastWriteAgoSec) + '。三路强度会随 App 的声控/小游戏输出实时变化。');
+        } else if (s.advertising) {
+          setText('connDetail', '蓝牙广播中（服务 ee01）。请在手机 App 的「连接设备」页扫描并选择虚拟设备；连接成功后这里会自动变为已连接。');
+        } else {
+          setText('connDetail', '蓝牙广播尚未启动或已停止，请确认虚拟外设进程正在运行。');
+        }
+
+        setText('advText', s.advertising ? '广播中 · 可连接' : '未广播');
+        setText('lastWrite', s.lastWriteAgoSec === null || typeof s.lastWriteAgoSec === 'undefined' ? '尚无写入' : fmtAgo(s.lastWriteAgoSec));
+        setText('frameCount', String(s.frameCount == null ? 0 : s.frameCount));
+        setText('lastFrame', s.lastMotor ? (motorNames[s.lastMotor] + ' ' + s.lastLevel + '%') : '—');
+        setText('deviceName', (s.deviceName || '虚拟啵啵贝') + ' · 服务 ' + (s.serviceUuid || ''));
+
+        var suction = clamp(s.levels && s.levels.suction, 0, 100);
+        var vibration = clamp(s.levels && s.levels.vibration, 0, 100);
+        var electric = clamp(s.levels && s.levels.electric, 0, 15);
+
+        $('suctionVal').textContent = String(suction);
+        $('vibrationVal').textContent = String(vibration);
+        $('electricVal').textContent = String(electric);
+        $('suctionBar').style.width = suction + '%';
+        $('vibrationBar').style.width = vibration + '%';
+        $('electricBar').style.width = (electric / 15 * 100) + '%';
+        setText('suctionNote', (connected ? '实时 ' : '最近一次 ') + suction + '%');
+        setText('vibrationNote', (connected ? '实时 ' : '最近一次 ') + vibration + '%');
+        setText('electricNote', (connected ? '实时 ' : '最近一次 ') + electric + '%');
+        $('cardSuction').classList.toggle('offline', !connected);
+        $('cardVibration').classList.toggle('offline', !connected);
+        $('cardElectric').classList.toggle('offline', !connected);
+
+        setText('lastAction', s.lastMotor ? (motorNames[s.lastMotor] + ' → ' + s.lastLevel + '%') : '—');
+        setText('lastRaw', s.lastRaw || '—');
+        setText('lastFrameAgo', s.lastFrameAgoSec === null || typeof s.lastFrameAgoSec === 'undefined' ? '尚无有效帧' : fmtAgo(s.lastFrameAgoSec));
+        setText('serverTime', s.serverTime || '—');
+        if (s.deviceName) setText('inlineDevice', s.deviceName.replace(/\s*虚拟啵啵贝\s*$/, '') || s.deviceName);
+      }
+
+      function renderError() {
+        document.body.classList.add('offline');
+        setPill('error', '网页服务不可用');
+        setText('connTitle', '无法连接虚拟设备状态服务');
+        setText('connDetail', '请确认电脑上的虚拟外设进程仍在运行，然后刷新本页。');
+        setText('advText', '未知');
+      }
+
+      function poll() {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timeout = setTimeout(function () { if (controller) controller.abort(); }, 1200);
+        fetch('/api/state', { cache: 'no-store', signal: controller ? controller.signal : undefined })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (state) {
+            failCount = 0;
+            render(state);
+          })
+          .catch(function () {
+            failCount++;
+            if (failCount >= 2) renderError();
+          })
+          .finally(function () {
+            clearTimeout(timeout);
+            pollTimer = setTimeout(poll, 150);
+          });
+      }
+
+      poll();
+    })();
+  </script>
+</body>
+</html>

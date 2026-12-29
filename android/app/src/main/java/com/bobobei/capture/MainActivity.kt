@@ -1,0 +1,1735 @@
+package com.bobobei.capture
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
+
+class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val TAG = "BoboGame"
+    }
+
+    private enum class HomeTab { CONNECT, AUDIO, GAME }
+    private enum class GameSubView { MENU, MOLE, SNAKE }
+
+    private lateinit var app: BoboApp
+    private val client get() = app.client
+    @Volatile
+    private var currentTab = HomeTab.CONNECT
+
+    // 底部导航与分页容器
+    private lateinit var rootScroll: ScrollView
+    private lateinit var navConnect: LinearLayout
+    private lateinit var navAudio: LinearLayout
+    private lateinit var navGame: LinearLayout
+    private lateinit var navLabelConnect: TextView
+    private lateinit var navLabelAudio: TextView
+    private lateinit var navLabelGame: TextView
+    private lateinit var navIndConnect: View
+    private lateinit var navIndAudio: View
+    private lateinit var navIndGame: View
+    private lateinit var modeRow: LinearLayout
+    private lateinit var cardCapture: LinearLayout
+    private lateinit var cardLive: LinearLayout
+    private lateinit var cardMapping: LinearLayout
+    private lateinit var cardHowTo: LinearLayout
+    private lateinit var pageGame: LinearLayout
+    private lateinit var gameMenu: LinearLayout
+    private lateinit var pageMole: LinearLayout
+    private lateinit var pageSnake: LinearLayout
+    private lateinit var btnGameMole: MaterialButton
+    private lateinit var btnGameSnake: MaterialButton
+    private lateinit var btnMoleBack: MaterialButton
+    private lateinit var btnSnakeBack: MaterialButton
+    private lateinit var headerTitle: TextView
+    private lateinit var headerSubtitle: TextView
+
+    // 模式切换
+    private lateinit var btnModeLocal: MaterialButton
+    private lateinit var btnModeRemote: MaterialButton
+
+    // 直连本机蓝牙卡
+    private lateinit var cardLocal: LinearLayout
+    private lateinit var localPill: TextView
+    private lateinit var localStatus: TextView
+    private lateinit var btnBleScan: MaterialButton
+    private lateinit var btnBleDisconnect: MaterialButton
+    private lateinit var scanList: LinearLayout
+
+    // 远程中继卡
+    private lateinit var cardRemote: LinearLayout
+    private lateinit var editServer: EditText
+    private lateinit var editToken: EditText
+    private lateinit var editName: EditText
+    private lateinit var btnConnect: MaterialButton
+    private lateinit var connDetail: TextView
+
+    // 徽章 / 警告
+    private lateinit var badgeConn: TextView
+    private lateinit var badgeDevice: TextView
+    private lateinit var badgeCapture: TextView
+    private lateinit var warningBanner: TextView
+
+    // 采集 / 输出
+    private lateinit var btnSystemCapture: MaterialButton
+    private lateinit var btnMicCapture: MaterialButton
+    private lateinit var btnOverlayPerm: MaterialButton
+    private lateinit var overlayStatus: TextView
+    private lateinit var captureStatus: TextView
+    private lateinit var liveSuction: TextView
+    private lateinit var liveVibration: TextView
+    private lateinit var liveElectric: TextView
+    private lateinit var barSuction: ProgressBar
+    private lateinit var barVibration: ProgressBar
+    private lateinit var barElectric: ProgressBar
+    private lateinit var btnStopAll: MaterialButton
+
+    // 声控映射
+    private lateinit var seekSens: SeekBar
+    private lateinit var sensValue: TextView
+    private lateinit var btnDriveBoth: MaterialButton
+    private lateinit var btnDriveLoud: MaterialButton
+    private lateinit var btnDriveFreq: MaterialButton
+    private lateinit var driveHint: TextView
+    private lateinit var switchSuction: MaterialSwitch
+    private lateinit var switchVibration: MaterialSwitch
+    private lateinit var switchElectric: MaterialSwitch
+    private lateinit var seekMaxSuction: SeekBar
+    private lateinit var seekMaxVibration: SeekBar
+    private lateinit var seekMaxElectric: SeekBar
+    private lateinit var valMaxSuction: TextView
+    private lateinit var valMaxVibration: TextView
+    private lateinit var valMaxElectric: TextView
+    private lateinit var rowMaxSuction: View
+    private lateinit var rowMaxVibration: View
+    private lateinit var rowMaxElectric: View
+    private lateinit var electricWarning: TextView
+
+    // 小游戏
+    private lateinit var seekGameSuction: SeekBar
+    private lateinit var seekGameVibration: SeekBar
+    private lateinit var seekGameElectric: SeekBar
+    private lateinit var seekGamePenalty: SeekBar
+    private lateinit var seekGamePenaltyTime: SeekBar
+    private lateinit var valGameSuction: TextView
+    private lateinit var valGameVibration: TextView
+    private lateinit var valGameElectric: TextView
+    private lateinit var valGamePenalty: TextView
+    private lateinit var valGamePenaltyTime: TextView
+    private lateinit var gameReadyStatus: TextView
+    private lateinit var gameWebView: WebView
+
+    private val gameLock = Any()
+    @Volatile
+    private var gameActive = false
+    private var gamePenaltyUntilElapsed = 0L
+    private var activeGameConfig = GameConfig()
+    private var gameWebLoaded = false
+    private var lastGameReadySig: String? = null
+    private var gameLastAction: String = ""
+    private var gameControlsEnabledState: Boolean? = null
+
+    // 贪吃蛇《体温》
+    private lateinit var seekSnakeDSuction: SeekBar
+    private lateinit var seekSnakePSuction: SeekBar
+    private lateinit var seekSnakeDVibration: SeekBar
+    private lateinit var seekSnakePVibration: SeekBar
+    private lateinit var seekSnakeCElectric: SeekBar
+    private lateinit var seekSnakePenaltyTime: SeekBar
+    private lateinit var valSnakeDSuction: TextView
+    private lateinit var valSnakePSuction: TextView
+    private lateinit var valSnakeDVibration: TextView
+    private lateinit var valSnakePVibration: TextView
+    private lateinit var valSnakeCElectric: TextView
+    private lateinit var valSnakePenaltyTime: TextView
+    private lateinit var checkSnakeElectric: CheckBox
+    private lateinit var snakeReadyStatus: TextView
+    private lateinit var snakeWebView: WebView
+    @Volatile
+    private var snakeActive = false
+    private var snakeWebLoaded = false
+    private var lastSnakeReadySig: String? = null
+    private var snakeLastAction: String = ""
+    private var snakeControlsEnabledState: Boolean? = null
+    private var activeSnakeConfig = SnakeConfig()
+    private var snakeConfigSyncing = false
+    @Volatile
+    private var gameSubView = GameSubView.MENU
+
+    private var pendingMode: CaptureMode? = null
+    private var pendingBleAction: (() -> Unit)? = null
+    private var scanListSignature: String = ""
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        val audioOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        val mode = pendingMode
+        pendingMode = null
+        if (audioOk && mode != null) {
+            launchCapture(mode)
+        } else if (!audioOk) {
+            toast("需要录音权限才能采集音频（系统音频采集同样需要）")
+        }
+    }
+
+    private val overlayLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val granted = Settings.canDrawOverlays(this)
+        updateOverlayStatus()
+        val mode = pendingMode
+        if (mode != null) {
+            if (granted) {
+                ensurePermissionsAndLaunch()
+            } else {
+                pendingMode = null
+                toast("未授予悬浮窗权限，无法开始采集")
+            }
+        } else if (granted) {
+            toast("悬浮窗权限已授予")
+        }
+    }
+
+    private val blePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        if (BoboBleManager.hasBlePermissions(this)) {
+            val action = pendingBleAction
+            pendingBleAction = null
+            action?.invoke()
+        } else {
+            pendingBleAction = null
+            toast("需要“附近设备/蓝牙”权限才能扫描和连接啵啵贝")
+        }
+    }
+
+    private val enableBluetoothLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { _ ->
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter != null && adapter.isEnabled) {
+            val action = pendingBleAction
+            pendingBleAction = null
+            action?.invoke()
+        } else {
+            pendingBleAction = null
+            toast("请开启系统蓝牙后重试")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        app = application as BoboApp
+        setContentView(R.layout.activity_main)
+        bindViews()
+        setupConfigUi()
+        setupGameConfigUi()
+        setupSnakeConfigUi()
+        setupWebView()
+        setupSnakeWebView()
+        setupListeners()
+        fillSavedConnection()
+        updateOverlayStatus()
+        applyTabVisibility()
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(app.controlSnapshot, app.captureState) { s, c -> s to c }
+                    .collect { (s, c) -> render(s, c) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.ble.state.collect { b -> renderBleUi(b) }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                client.events.collect { ev ->
+                    if (ev is ServerEvent.Error && app.controlMode.value == ControlMode.REMOTE) {
+                        val capturing = app.captureState.value.let { it.running || it.starting }
+                        if (!capturing) toast(ev.message)
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateOverlayStatus()
+        if (::app.isInitialized) app.ble.refreshAdapter()
+    }
+
+    override fun onPause() {
+        if (currentTab == HomeTab.GAME) {
+            resetGameOnLeave("App 已切到后台，本局已结束")
+            resetSnakeOnLeave("App 已切到后台，本局已中止")
+        }
+        super.onPause()
+    }
+
+    private fun bindViews() {
+        rootScroll = findViewById(R.id.rootScroll)
+        navConnect = findViewById(R.id.navConnect)
+        navAudio = findViewById(R.id.navAudio)
+        navGame = findViewById(R.id.navGame)
+        navLabelConnect = findViewById(R.id.navLabelConnect)
+        navLabelAudio = findViewById(R.id.navLabelAudio)
+        navLabelGame = findViewById(R.id.navLabelGame)
+        navIndConnect = findViewById(R.id.navIndConnect)
+        navIndAudio = findViewById(R.id.navIndAudio)
+        navIndGame = findViewById(R.id.navIndGame)
+        modeRow = findViewById(R.id.modeRow)
+        cardCapture = findViewById(R.id.cardCapture)
+        cardLive = findViewById(R.id.cardLive)
+        cardMapping = findViewById(R.id.cardMapping)
+        cardHowTo = findViewById(R.id.cardHowTo)
+        pageGame = findViewById(R.id.pageGame)
+        gameMenu = findViewById(R.id.gameMenu)
+        pageMole = findViewById(R.id.pageMole)
+        pageSnake = findViewById(R.id.pageSnake)
+        btnGameMole = findViewById(R.id.btnGameMole)
+        btnGameSnake = findViewById(R.id.btnGameSnake)
+        btnMoleBack = findViewById(R.id.btnMoleBack)
+        btnSnakeBack = findViewById(R.id.btnSnakeBack)
+        headerTitle = findViewById(R.id.headerTitle)
+        headerSubtitle = findViewById(R.id.headerSubtitle)
+
+        seekGameSuction = findViewById(R.id.seekGameSuction)
+        seekGameVibration = findViewById(R.id.seekGameVibration)
+        seekGameElectric = findViewById(R.id.seekGameElectric)
+        seekGamePenalty = findViewById(R.id.seekGamePenalty)
+        seekGamePenaltyTime = findViewById(R.id.seekGamePenaltyTime)
+        valGameSuction = findViewById(R.id.valGameSuction)
+        valGameVibration = findViewById(R.id.valGameVibration)
+        valGameElectric = findViewById(R.id.valGameElectric)
+        valGamePenalty = findViewById(R.id.valGamePenalty)
+        valGamePenaltyTime = findViewById(R.id.valGamePenaltyTime)
+        gameReadyStatus = findViewById(R.id.gameReadyStatus)
+        gameWebView = findViewById(R.id.gameWebView)
+
+        seekSnakeDSuction = findViewById(R.id.seekSnakeDSuction)
+        seekSnakePSuction = findViewById(R.id.seekSnakePSuction)
+        seekSnakeDVibration = findViewById(R.id.seekSnakeDVibration)
+        seekSnakePVibration = findViewById(R.id.seekSnakePVibration)
+        seekSnakeCElectric = findViewById(R.id.seekSnakeCElectric)
+        seekSnakePenaltyTime = findViewById(R.id.seekSnakePenaltyTime)
+        valSnakeDSuction = findViewById(R.id.valSnakeDSuction)
+        valSnakePSuction = findViewById(R.id.valSnakePSuction)
+        valSnakeDVibration = findViewById(R.id.valSnakeDVibration)
+        valSnakePVibration = findViewById(R.id.valSnakePVibration)
+        valSnakeCElectric = findViewById(R.id.valSnakeCElectric)
+        valSnakePenaltyTime = findViewById(R.id.valSnakePenaltyTime)
+        checkSnakeElectric = findViewById(R.id.checkSnakeElectric)
+        snakeReadyStatus = findViewById(R.id.snakeReadyStatus)
+        snakeWebView = findViewById(R.id.snakeWebView)
+
+        btnModeLocal = findViewById(R.id.btnModeLocal)
+        btnModeRemote = findViewById(R.id.btnModeRemote)
+
+        cardLocal = findViewById(R.id.cardLocal)
+        localPill = findViewById(R.id.localPill)
+        localStatus = findViewById(R.id.localStatus)
+        btnBleScan = findViewById(R.id.btnBleScan)
+        btnBleDisconnect = findViewById(R.id.btnBleDisconnect)
+        scanList = findViewById(R.id.scanList)
+
+        cardRemote = findViewById(R.id.cardRemote)
+        editServer = findViewById(R.id.editServer)
+        editToken = findViewById(R.id.editToken)
+        editName = findViewById(R.id.editName)
+        btnConnect = findViewById(R.id.btnConnect)
+        connDetail = findViewById(R.id.connDetail)
+
+        badgeConn = findViewById(R.id.badgeConn)
+        badgeDevice = findViewById(R.id.badgeDevice)
+        badgeCapture = findViewById(R.id.badgeCapture)
+        warningBanner = findViewById(R.id.warningBanner)
+
+        btnSystemCapture = findViewById(R.id.btnSystemCapture)
+        btnMicCapture = findViewById(R.id.btnMicCapture)
+        btnOverlayPerm = findViewById(R.id.btnOverlayPerm)
+        overlayStatus = findViewById(R.id.overlayStatus)
+        captureStatus = findViewById(R.id.captureStatus)
+
+        liveSuction = findViewById(R.id.liveSuction)
+        liveVibration = findViewById(R.id.liveVibration)
+        liveElectric = findViewById(R.id.liveElectric)
+        barSuction = findViewById(R.id.barSuction)
+        barVibration = findViewById(R.id.barVibration)
+        barElectric = findViewById(R.id.barElectric)
+        btnStopAll = findViewById(R.id.btnStopAll)
+
+        seekSens = findViewById(R.id.seekSens)
+        sensValue = findViewById(R.id.sensValue)
+        btnDriveBoth = findViewById(R.id.btnDriveBoth)
+        btnDriveLoud = findViewById(R.id.btnDriveLoud)
+        btnDriveFreq = findViewById(R.id.btnDriveFreq)
+        driveHint = findViewById(R.id.driveHint)
+        switchSuction = findViewById(R.id.switchSuction)
+        switchVibration = findViewById(R.id.switchVibration)
+        switchElectric = findViewById(R.id.switchElectric)
+        seekMaxSuction = findViewById(R.id.seekMaxSuction)
+        seekMaxVibration = findViewById(R.id.seekMaxVibration)
+        seekMaxElectric = findViewById(R.id.seekMaxElectric)
+        valMaxSuction = findViewById(R.id.valMaxSuction)
+        valMaxVibration = findViewById(R.id.valMaxVibration)
+        valMaxElectric = findViewById(R.id.valMaxElectric)
+        rowMaxSuction = findViewById(R.id.rowMaxSuction)
+        rowMaxVibration = findViewById(R.id.rowMaxVibration)
+        rowMaxElectric = findViewById(R.id.rowMaxElectric)
+        electricWarning = findViewById(R.id.electricWarning)
+    }
+
+    private fun fillSavedConnection() {
+        val c = client.savedConfig
+        editServer.setText(c.rawUrl)
+        editToken.setText(c.token)
+        editName.setText(c.name)
+    }
+
+    // ============================================================ 声控映射设置
+    private fun setupConfigUi() {
+        val cfg = app.captureConfig.config
+        seekSens.progress = (cfg.sensitivity * 100f).roundToInt().coerceIn(40, 220)
+        seekMaxSuction.progress = cfg.maxSuction.coerceIn(0, 100)
+        seekMaxVibration.progress = cfg.maxVibration.coerceIn(0, 100)
+        seekMaxElectric.progress = cfg.maxElectric.coerceIn(0, 15)
+        switchSuction.isChecked = cfg.enabledSuction
+        switchVibration.isChecked = cfg.enabledVibration
+        switchElectric.isChecked = cfg.enabledElectric
+        refreshConfigLabels()
+
+        onSeek(seekSens) { applyConfigFromUi() }
+        onSeek(seekMaxSuction) { applyConfigFromUi() }
+        onSeek(seekMaxVibration) { applyConfigFromUi() }
+        onSeek(seekMaxElectric) { applyConfigFromUi() }
+        switchSuction.setOnCheckedChangeListener { _, _ -> applyConfigFromUi() }
+        switchVibration.setOnCheckedChangeListener { _, _ -> applyConfigFromUi() }
+        switchElectric.setOnCheckedChangeListener { _, _ -> applyConfigFromUi(showElectricToast = switchElectric.isChecked) }
+        btnDriveBoth.setOnClickListener { applyDriveSource(DriveSource.LOUDNESS_AND_FREQUENCY) }
+        btnDriveLoud.setOnClickListener { applyDriveSource(DriveSource.LOUDNESS) }
+        btnDriveFreq.setOnClickListener { applyDriveSource(DriveSource.FREQUENCY) }
+    }
+
+    private fun onSeek(seekBar: SeekBar, onChange: () -> Unit) {
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                onChange()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+    }
+
+    private fun applyConfigFromUi(showElectricToast: Boolean = false) {
+        app.captureConfig.update(
+            DspConfig(
+                sensitivity = seekSens.progress / 100f,
+                maxSuction = seekMaxSuction.progress,
+                maxVibration = seekMaxVibration.progress,
+                maxElectric = seekMaxElectric.progress,
+                enabledSuction = switchSuction.isChecked,
+                enabledVibration = switchVibration.isChecked,
+                enabledElectric = switchElectric.isChecked,
+                driveSource = app.captureConfig.config.driveSource,
+            )
+        )
+        val c = app.captureConfig.config
+        if (seekMaxSuction.progress != c.maxSuction) seekMaxSuction.progress = c.maxSuction
+        if (seekMaxVibration.progress != c.maxVibration) seekMaxVibration.progress = c.maxVibration
+        if (seekMaxElectric.progress != c.maxElectric) seekMaxElectric.progress = c.maxElectric
+        refreshConfigLabels()
+        if (showElectricToast && c.enabledElectric) {
+            toast("电流声控已启用：保持短脉冲输出，强度随所选运行强度与声控驱动变化，请从低强度试起")
+        }
+    }
+
+    private fun applyDriveSource(source: DriveSource) {
+        val current = app.captureConfig.config
+        val changed = current.driveSource != source
+        if (changed) {
+            app.captureConfig.update(current.copy(driveSource = source))
+        }
+        refreshConfigLabels()
+        if (changed) {
+            val label = when (source) {
+                DriveSource.LOUDNESS_AND_FREQUENCY -> "响度 + 频率"
+                DriveSource.LOUDNESS -> "仅响度"
+                DriveSource.FREQUENCY -> "仅频率"
+            }
+            toast("声控驱动依据已切换为「$label」，实时生效")
+        }
+    }
+
+    private fun refreshConfigLabels() {
+        val c = app.captureConfig.config
+        sensValue.text = String.format(Locale.US, "%.2f×", c.sensitivity)
+        valMaxSuction.text = "${c.maxSuction}%"
+        valMaxVibration.text = "${c.maxVibration}%"
+        valMaxElectric.text = "${c.maxElectric}%"
+        rowMaxSuction.alpha = if (c.enabledSuction) 1f else 0.38f
+        rowMaxVibration.alpha = if (c.enabledVibration) 1f else 0.38f
+        rowMaxElectric.alpha = if (c.enabledElectric) 1f else 0.38f
+        seekMaxSuction.isEnabled = c.enabledSuction
+        seekMaxVibration.isEnabled = c.enabledVibration
+        seekMaxElectric.isEnabled = c.enabledElectric
+        electricWarning.visibility = if (c.enabledElectric) View.VISIBLE else View.GONE
+
+        val accent = ContextCompat.getColor(this, R.color.accent)
+        val inactiveBg = Color.parseColor("#2A2233")
+        val muted = ContextCompat.getColor(this, R.color.muted)
+        fun styleDriver(button: MaterialButton, selected: Boolean) {
+            button.backgroundTintList = ColorStateList.valueOf(if (selected) accent else inactiveBg)
+            button.setTextColor(if (selected) Color.WHITE else muted)
+        }
+        styleDriver(btnDriveBoth, c.driveSource == DriveSource.LOUDNESS_AND_FREQUENCY)
+        styleDriver(btnDriveLoud, c.driveSource == DriveSource.LOUDNESS)
+        styleDriver(btnDriveFreq, c.driveSource == DriveSource.FREQUENCY)
+        driveHint.text = when (c.driveSource) {
+            DriveSource.LOUDNESS_AND_FREQUENCY ->
+                "默认：响度与频率各占一半。声音越响、音越高/高频越多 → 输出越高；越轻、越低沉 → 输出越低。"
+            DriveSource.LOUDNESS ->
+                "只看响度（音量）：越响越高，越轻越低，与音高/频率无关；音源整体偏小时可调高灵敏度。"
+            DriveSource.FREQUENCY ->
+                "只看频率（音高/频谱亮度）：高音、尖锐声、踩镲噪声越高；低沉鼓点/低音越低。"
+        }
+    }
+
+    // ============================================================ 小游戏设置 / WebView / 原生桥
+    private fun setupGameConfigUi() {
+        val cfg = app.gameConfig.config
+        seekGameSuction.progress = cfg.maxSuction.coerceIn(0, 100)
+        seekGameVibration.progress = cfg.maxVibration.coerceIn(0, 100)
+        seekGameElectric.progress = cfg.maxElectric.coerceIn(0, 15)
+        seekGamePenalty.progress = cfg.penaltyPercent.coerceIn(0, 100)
+        seekGamePenaltyTime.progress = cfg.penaltySeconds.coerceIn(5, 120)
+        refreshGameConfigLabels()
+
+        onSeek(seekGameSuction) { applyGameConfigFromUi() }
+        onSeek(seekGameVibration) { applyGameConfigFromUi() }
+        onSeek(seekGameElectric) { applyGameConfigFromUi() }
+        onSeek(seekGamePenalty) { applyGameConfigFromUi() }
+        onSeek(seekGamePenaltyTime) { applyGameConfigFromUi() }
+    }
+
+    private fun applyGameConfigFromUi() {
+        app.gameConfig.update(
+            GameConfig(
+                maxSuction = seekGameSuction.progress,
+                maxVibration = seekGameVibration.progress,
+                maxElectric = seekGameElectric.progress,
+                penaltyPercent = seekGamePenalty.progress,
+                penaltySeconds = seekGamePenaltyTime.progress,
+            )
+        )
+        val c = app.gameConfig.config
+        if (seekGameSuction.progress != c.maxSuction) seekGameSuction.progress = c.maxSuction
+        if (seekGameVibration.progress != c.maxVibration) seekGameVibration.progress = c.maxVibration
+        if (seekGameElectric.progress != c.maxElectric) seekGameElectric.progress = c.maxElectric
+        if (seekGamePenalty.progress != c.penaltyPercent) seekGamePenalty.progress = c.penaltyPercent
+        if (seekGamePenaltyTime.progress != c.penaltySeconds) seekGamePenaltyTime.progress = c.penaltySeconds
+        refreshGameConfigLabels()
+    }
+
+    private fun refreshGameConfigLabels() {
+        val c = app.gameConfig.config
+        valGameSuction.text = "${c.maxSuction}%"
+        valGameVibration.text = "${c.maxVibration}%"
+        valGameElectric.text = "${c.maxElectric}%"
+        valGamePenalty.text = "${c.penaltyPercent}%"
+        valGamePenaltyTime.text = "${c.penaltySeconds}秒"
+    }
+
+    private fun updateGameControlsEnabled(enabled: Boolean) {
+        gameControlsEnabledState = enabled
+        val alpha = if (enabled) 1f else 0.42f
+        listOf(seekGameSuction, seekGameVibration, seekGameElectric, seekGamePenalty, seekGamePenaltyTime).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+    }
+
+    // ============================================================ 贪吃蛇标定 UI
+    private fun setupSnakeConfigUi() {
+        val c = app.snakeConfig.config
+        seekSnakeDSuction.progress = c.dSuction.coerceIn(1, 100)
+        seekSnakePSuction.progress = c.pSuction.coerceIn(1, 100)
+        seekSnakeDVibration.progress = c.dVibration.coerceIn(1, 100)
+        seekSnakePVibration.progress = c.pVibration.coerceIn(1, 100)
+        seekSnakeCElectric.progress = c.cElectric.coerceIn(0, 100)
+        seekSnakePenaltyTime.progress = c.penaltySeconds.coerceIn(1, 120)
+        checkSnakeElectric.isChecked = c.electricEnabled
+        refreshSnakeConfigLabels()
+
+        onSeek(seekSnakeDSuction) { applySnakeConfigFromUi() }
+        onSeek(seekSnakePSuction) { applySnakeConfigFromUi() }
+        onSeek(seekSnakeDVibration) { applySnakeConfigFromUi() }
+        onSeek(seekSnakePVibration) { applySnakeConfigFromUi() }
+        onSeek(seekSnakeCElectric) { applySnakeConfigFromUi() }
+        onSeek(seekSnakePenaltyTime) { applySnakeConfigFromUi() }
+        checkSnakeElectric.setOnCheckedChangeListener { _, _ -> applySnakeConfigFromUi() }
+    }
+
+    private fun applySnakeConfigFromUi() {
+        if (snakeConfigSyncing) return
+        val prev = app.snakeConfig.config
+        var ds = seekSnakeDSuction.progress.coerceIn(1, 100)
+        var ps = seekSnakePSuction.progress.coerceIn(1, 100)
+        var dv = seekSnakeDVibration.progress.coerceIn(1, 100)
+        var pv = seekSnakePVibration.progress.coerceIn(1, 100)
+        if (ds > ps) {
+            // 拖高 D 时把 P 抬到 D；拖低 P 到 D 以下时把 D 降到 P（保持 D ≤ P）。
+            if (ds != prev.dSuction && ps == prev.pSuction) ps = ds else ds = ps
+        }
+        if (dv > pv) {
+            if (dv != prev.dVibration && pv == prev.pVibration) pv = dv else dv = pv
+        }
+        app.snakeConfig.update(
+            SnakeConfig(
+                dSuction = ds,
+                pSuction = ps,
+                dVibration = dv,
+                pVibration = pv,
+                cElectric = seekSnakeCElectric.progress.coerceIn(0, 100),
+                electricEnabled = checkSnakeElectric.isChecked,
+                penaltySeconds = seekSnakePenaltyTime.progress.coerceIn(1, 120),
+            )
+        )
+        val c = app.snakeConfig.config
+        snakeConfigSyncing = true
+        try {
+            if (seekSnakeDSuction.progress != c.dSuction) seekSnakeDSuction.progress = c.dSuction
+            if (seekSnakePSuction.progress != c.pSuction) seekSnakePSuction.progress = c.pSuction
+            if (seekSnakeDVibration.progress != c.dVibration) seekSnakeDVibration.progress = c.dVibration
+            if (seekSnakePVibration.progress != c.pVibration) seekSnakePVibration.progress = c.pVibration
+            if (seekSnakeCElectric.progress != c.cElectric) seekSnakeCElectric.progress = c.cElectric
+            if (seekSnakePenaltyTime.progress != c.penaltySeconds) seekSnakePenaltyTime.progress = c.penaltySeconds
+            if (checkSnakeElectric.isChecked != c.electricEnabled) checkSnakeElectric.isChecked = c.electricEnabled
+            refreshSnakeConfigLabels()
+        } finally {
+            snakeConfigSyncing = false
+        }
+    }
+
+    private fun refreshSnakeConfigLabels() {
+        val c = app.snakeConfig.config
+        valSnakeDSuction.text = c.dSuction.toString()
+        valSnakePSuction.text = c.pSuction.toString()
+        valSnakeDVibration.text = c.dVibration.toString()
+        valSnakePVibration.text = c.pVibration.toString()
+        valSnakeCElectric.text = if (c.electricEnabled) c.cElectric.toString() else "${c.cElectric}（未启用）"
+        valSnakePenaltyTime.text = "${c.penaltySeconds}秒"
+    }
+
+    private fun updateSnakeControlsEnabled(enabled: Boolean) {
+        snakeControlsEnabledState = enabled
+        val alpha = if (enabled) 1f else 0.42f
+        listOf(seekSnakeDSuction, seekSnakePSuction, seekSnakeDVibration, seekSnakePVibration, seekSnakeCElectric, seekSnakePenaltyTime, checkSnakeElectric).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupWebView() {
+        gameWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        gameWebView.setBackgroundColor(Color.parseColor("#0B0812"))
+        gameWebView.isLongClickable = false
+        gameWebView.setOnLongClickListener { true }
+        gameWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/game/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                gameWebLoaded = true
+                lastGameReadySig = null
+                updateGameReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+            }
+        }
+        gameWebView.webChromeClient = WebChromeClient()
+        gameWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
+        gameWebView.loadUrl("file:///android_asset/game/index.html")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupSnakeWebView() {
+        snakeWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        snakeWebView.setBackgroundColor(Color.parseColor("#0B0812"))
+        snakeWebView.isLongClickable = false
+        snakeWebView.setOnLongClickListener { true }
+        snakeWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/snake/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                snakeWebLoaded = true
+                lastSnakeReadySig = null
+                updateSnakeReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+            }
+        }
+        snakeWebView.webChromeClient = WebChromeClient()
+        snakeWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
+        snakeWebView.loadUrl("file:///android_asset/snake/index.html")
+    }
+
+    private inner class GameBridge {
+        @JavascriptInterface
+        fun requestStart(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartGameOnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("小游戏启动超时")
+            runOnUiThread {
+                try {
+                    result.set(tryStartGameOnUi())
+                } catch (e: Exception) {
+                    result.set("小游戏启动失败：${e.message}")
+                } finally {
+                    latch.countDown()
+                }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "小游戏启动超时"
+        }
+
+        @JavascriptInterface
+        fun onHit(combo: Int) {
+            runOnUiThread { handleGameHit(combo) }
+        }
+
+        @JavascriptInterface
+        fun onMiss(score: Int) {
+            runOnUiThread { handleGameMiss(score) }
+        }
+
+        @JavascriptInterface
+        fun onForfeit(score: Int) {
+            runOnUiThread { handleGameForfeit(score) }
+        }
+
+        @JavascriptInterface
+        fun onPenaltyEnd() {
+            runOnUiThread { handleGamePenaltyEnded() }
+        }
+
+        @JavascriptInterface
+        fun getPenaltySeconds(): Int {
+            synchronized(gameLock) {
+                val c = if (gameActive) activeGameConfig else app.gameConfig.config
+                return c.penaltySeconds.coerceIn(5, 120)
+            }
+        }
+
+        @JavascriptInterface
+        fun getSnakeConfig(): String {
+            synchronized(gameLock) {
+                val c = if (snakeActive) activeSnakeConfig else app.snakeConfig.config
+                return JSONObject()
+                    .put("dSuction", c.dSuction)
+                    .put("pSuction", c.pSuction)
+                    .put("dVibration", c.dVibration)
+                    .put("pVibration", c.pVibration)
+                    .put("cElectric", c.cElectric)
+                    .put("electricEnabled", c.electricEnabled)
+                    .put("penaltySeconds", c.penaltySeconds)
+                    .toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun snakeStart(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartSnakeOnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("贪吃蛇启动超时")
+            runOnUiThread {
+                try {
+                    result.set(tryStartSnakeOnUi())
+                } catch (e: Exception) {
+                    result.set("贪吃蛇启动失败：${e.message}")
+                } finally {
+                    latch.countDown()
+                }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "贪吃蛇启动超时"
+        }
+
+        @JavascriptInterface
+        fun snakeOutput(suction: Int, vibration: Int, electric: Int) {
+            if (!snakeActive) return
+            app.ble.snakeOutput(suction, vibration, electric)
+        }
+
+        @JavascriptInterface
+        fun snakeStop() {
+            // 先停止接受输出并立即排入三路归零，再回主线程做 UI 状态收尾。
+            snakeActive = false
+            app.ble.stopGame()
+            runOnUiThread { handleSnakeStoppedByJs() }
+        }
+    }
+
+    private fun tryStartGameOnUi(): String {
+        synchronized(gameLock) {
+            if (gameActive) return "游戏已在进行中"
+            if (snakeActive) return "贪吃蛇进行中，请先结束贪吃蛇"
+            val penaltyLeft = penaltyRemainingSeconds()
+            if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
+            if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
+            val s = app.controlSnapshot.value
+            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
+            val cap = app.captureState.value
+            if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
+            val cfg = app.gameConfig.config
+            if (cfg.maxSuction == 0 && cfg.maxVibration == 0 && cfg.maxElectric == 0) {
+                return "三路最大强度都是 0，请先至少设置一路"
+            }
+            activeGameConfig = cfg
+            gameActive = true
+            gamePenaltyUntilElapsed = 0
+            gameLastAction = "等待第一只地鼠…"
+            updateGameControlsEnabled(false)
+            lastGameReadySig = null
+            updateGameReadiness(s, cap, force = true)
+            return "OK"
+        }
+    }
+
+    private fun handleGameHit(combo: Int) {
+        if (!gameActive) return
+        val c = activeGameConfig
+        val comboValue = combo.coerceIn(1, 100)
+        val pct = (comboValue * 5).coerceAtMost(100)
+        val s = Math.round(c.maxSuction * pct / 100f).coerceIn(0, 100)
+        val v = Math.round(c.maxVibration * pct / 100f).coerceIn(0, 100)
+        val e = Math.round(c.maxElectric * pct / 100f).coerceIn(0, 15)
+        app.ble.gameHold(s, v, e)
+        Log.i(TAG, "hit combo=$comboValue pct=$pct hold outputs=$s/$v/$e")
+        gameLastAction = "第 $comboValue 连击 → 持续强度 $pct% · 输出 吮吸 $s / 震动 $v / 电流 $e"
+        gameReadyStatus.text = "进行中 · $gameLastAction"
+    }
+
+    private fun handleGameMiss(score: Int) {
+        triggerGamePenalty(score, byQuit = false)
+    }
+
+    private fun handleGameForfeit(score: Int) {
+        triggerGamePenalty(score, byQuit = true)
+    }
+
+    private fun penaltyRemainingSeconds(): Long {
+        val left = gamePenaltyUntilElapsed - SystemClock.elapsedRealtime()
+        return if (left > 0) (left + 999) / 1000 else 0
+    }
+
+    private fun triggerGamePenalty(score: Int, byQuit: Boolean) {
+        if (!gameActive) return
+        gameActive = false
+        val c = activeGameConfig
+        val factor = c.penaltyPercent.coerceIn(0, 100) / 100f
+        val s = Math.round(c.maxSuction * factor).coerceIn(0, 100)
+        val v = Math.round(c.maxVibration * factor).coerceIn(0, 100)
+        val e = Math.round(c.maxElectric * factor).coerceIn(0, 15)
+        val seconds = c.penaltySeconds.coerceIn(5, 120)
+        val durationMs = seconds * 1000L
+        app.ble.gamePenalty(s, v, e, durationMs)
+        gamePenaltyUntilElapsed = SystemClock.elapsedRealtime() + durationMs
+        Log.i(
+            TAG,
+            "${if (byQuit) "forfeit(as failure)" else "miss"} score=$score penaltyPercent=${c.penaltyPercent} seconds=$seconds outputs=$s/$v/$e",
+        )
+        gameLastAction = if (byQuit) {
+            "已结束本局（按失败处理，得分 $score）→ 惩罚模式 ${seconds} 秒：吮吸 $s / 震动 $v / 电流 $e"
+        } else {
+            "本局失败（得分 $score）→ 惩罚模式 ${seconds} 秒：吮吸 $s / 震动 $v / 电流 $e"
+        }
+        updateGameControlsEnabled(false)
+        lastGameReadySig = null
+        updateGameReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+        gameReadyStatus.text = gameLastAction
+    }
+
+    private fun handleGamePenaltyEnded() {
+        if (gameActive) return
+        Log.i(TAG, "penalty ended")
+        gamePenaltyUntilElapsed = 0
+        gameLastAction = ""
+        updateGameControlsEnabled(true)
+        lastGameReadySig = null
+        updateGameReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+    }
+
+    private fun updateGameReadiness(s: ControlSnapshot, c: CaptureUiState, force: Boolean = false) {
+        val capActive = c.running || c.starting
+        val penaltyLeftSec = penaltyRemainingSeconds()
+        val ready: Boolean
+        val reason: String
+        when {
+            gameActive -> {
+                ready = false
+                reason = ""
+            }
+            penaltyLeftSec > 0 -> {
+                ready = false
+                reason = "惩罚模式进行中，剩余 $penaltyLeftSec 秒，暂时不能重新开始"
+            }
+            s.mode != ControlMode.LOCAL -> {
+                ready = false
+                reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
+            }
+            !s.linkConnected -> {
+                ready = false
+                reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接"
+            }
+            !s.deviceReady -> {
+                ready = false
+                reason = "蓝牙设备尚未就绪，请重新连接"
+            }
+            capActive -> {
+                ready = false
+                reason = "声控采集进行中：请到「声控」页停止采集后再开始游戏"
+            }
+            else -> {
+                ready = true
+                reason = "连接就绪 · 无尽模式：打中触发，漏掉或结束本局即失败并进入惩罚"
+            }
+        }
+        val status = when {
+            gameActive -> "进行中 · $gameLastAction"
+            gameLastAction.isNotEmpty() -> gameLastAction
+            else -> reason
+        }
+        if (gameReadyStatus.text?.toString() != status) gameReadyStatus.text = status
+        val signature = "$ready|$reason"
+        if (force || signature != lastGameReadySig) {
+            lastGameReadySig = signature
+            val msgArg = JSONObject.quote(if (gameActive) "" else reason)
+            gameWebView.evaluateJavascript(
+                "window.BoboMole && window.BoboMole.setReady(${if (ready) "true" else "false"}, $msgArg)",
+                null,
+            )
+        }
+    }
+
+    private fun resetGameOnLeave(reason: String) {
+        val wasPenalty = SystemClock.elapsedRealtime() < gamePenaltyUntilElapsed
+        if (gameActive || wasPenalty) Log.i(TAG, "end: $reason")
+        gameActive = false
+        gamePenaltyUntilElapsed = 0
+        gameLastAction = ""
+        app.ble.stopGame()
+        updateGameControlsEnabled(true)
+        lastGameReadySig = null
+        if (gameWebLoaded) {
+            gameWebView.evaluateJavascript(
+                "window.BoboMole && window.BoboMole.stopForLeave(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    private fun endGameDueToNative(reason: String) {
+        val wasPenalty = SystemClock.elapsedRealtime() < gamePenaltyUntilElapsed
+        if (!gameActive && !wasPenalty) return
+        Log.i(TAG, "end: $reason")
+        gameActive = false
+        gamePenaltyUntilElapsed = 0
+        gameLastAction = ""
+        app.ble.stopGame()
+        updateGameControlsEnabled(true)
+        lastGameReadySig = null
+        if (gameWebLoaded) {
+            gameWebView.evaluateJavascript(
+                "window.BoboMole && window.BoboMole.forceStop(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    // ============================================================ 贪吃蛇《体温》原生联动
+    private fun tryStartSnakeOnUi(): String {
+        synchronized(gameLock) {
+            if (snakeActive) return "贪吃蛇已在进行中"
+            if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
+            if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
+            val s = app.controlSnapshot.value
+            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
+            val cap = app.captureState.value
+            if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
+            activeSnakeConfig = app.snakeConfig.config.normalized()
+            snakeActive = true
+            snakeLastAction = "进行中 · 贪吃蛇《体温》"
+            updateSnakeControlsEnabled(false)
+            lastSnakeReadySig = null
+            updateSnakeReadiness(s, cap, force = true)
+            app.ble.snakeBegin()
+            Log.i(
+                TAG,
+                "snake start D/P=${activeSnakeConfig.dSuction}/${activeSnakeConfig.pSuction} V=${activeSnakeConfig.dVibration}/${activeSnakeConfig.pVibration} E=${activeSnakeConfig.cElectric}/${activeSnakeConfig.electricEnabled} penalty=${activeSnakeConfig.penaltySeconds}s",
+            )
+            return "OK"
+        }
+    }
+
+    private fun handleSnakeStoppedByJs() {
+        Log.i(TAG, "snake stop (native zero)")
+        snakeActive = false
+        snakeLastAction = ""
+        app.ble.stopGame()
+        updateSnakeControlsEnabled(true)
+        lastSnakeReadySig = null
+        updateSnakeReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+    }
+
+    private fun resetSnakeOnLeave(reason: String) {
+        if (snakeActive) Log.i(TAG, "snake end: $reason")
+        snakeActive = false
+        snakeLastAction = ""
+        app.ble.stopGame()
+        updateSnakeControlsEnabled(true)
+        lastSnakeReadySig = null
+        if (snakeWebLoaded) {
+            snakeWebView.evaluateJavascript(
+                "window.BoboSnake && window.BoboSnake.forceStop(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    private fun updateSnakeReadiness(s: ControlSnapshot, c: CaptureUiState, force: Boolean = false) {
+        val capActive = c.running || c.starting
+        val ready: Boolean
+        val reason: String
+        when {
+            snakeActive -> {
+                ready = false
+                reason = ""
+            }
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE -> {
+                ready = false
+                reason = "请先在小游戏菜单进入「贪吃蛇」页"
+            }
+            gameActive || penaltyRemainingSeconds() > 0 -> {
+                ready = false
+                reason = "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
+            }
+            s.mode != ControlMode.LOCAL -> {
+                ready = false
+                reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
+            }
+            !s.linkConnected -> {
+                ready = false
+                reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接"
+            }
+            !s.deviceReady -> {
+                ready = false
+                reason = "蓝牙设备尚未就绪，请重新连接"
+            }
+            capActive -> {
+                ready = false
+                reason = "声控采集进行中：请到「声控」页停止采集后再开始游戏"
+            }
+            else -> {
+                ready = true
+                reason = "连接就绪 · 贪吃蛇《体温》：先在页面设定 D/P/C 上限，再点击开始游戏"
+            }
+        }
+        val status = when {
+            snakeActive -> snakeLastAction.ifEmpty { "进行中 · 贪吃蛇《体温》" }
+            snakeLastAction.isNotEmpty() -> snakeLastAction
+            else -> reason
+        }
+        if (snakeReadyStatus.text?.toString() != status) snakeReadyStatus.text = status
+        val signature = "$ready|$reason"
+        if (force || signature != lastSnakeReadySig) {
+            lastSnakeReadySig = signature
+            val msgArg = JSONObject.quote(if (snakeActive) "" else reason)
+            snakeWebView.evaluateJavascript(
+                "window.BoboSnake && window.BoboSnake.setReady(${if (ready) "true" else "false"}, $msgArg)",
+                null,
+            )
+        }
+    }
+
+    private fun showGameSubView(view: GameSubView) {
+        if (gameSubView == view) return
+        when (gameSubView) {
+            GameSubView.MOLE -> resetGameOnLeave("已返回小游戏菜单，本局已结束")
+            GameSubView.SNAKE -> resetSnakeOnLeave("已返回小游戏菜单，本局已中止")
+            GameSubView.MENU -> Unit
+        }
+        gameSubView = view
+        applyTabVisibility()
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
+        lastGameReadySig = null
+        lastSnakeReadySig = null
+        render(app.controlSnapshot.value, app.captureState.value)
+    }
+
+    private fun switchTab(tab: HomeTab) {
+        if (currentTab == tab) return
+        if (currentTab == HomeTab.GAME) {
+            resetGameOnLeave("已离开小游戏，本局已结束")
+            resetSnakeOnLeave("已离开小游戏，本局已中止")
+        }
+        currentTab = tab
+        if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
+        applyTabVisibility()
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
+        lastGameReadySig = null
+        lastSnakeReadySig = null
+        render(app.controlSnapshot.value, app.captureState.value)
+    }
+
+    private fun applyTabVisibility() {
+        val tab = currentTab
+        when (tab) {
+            HomeTab.CONNECT -> {
+                headerTitle.text = "连接设备"
+                headerSubtitle.text = "CONNECT DEVICE"
+            }
+            HomeTab.AUDIO -> {
+                headerTitle.text = "声控"
+                headerSubtitle.text = "SOUND CONTROL"
+            }
+            HomeTab.GAME -> {
+                headerTitle.text = "小游戏"
+                headerSubtitle.text = "MINI GAMES"
+            }
+        }
+        modeRow.visibility = if (tab == HomeTab.CONNECT) View.VISIBLE else View.GONE
+        cardCapture.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
+        cardLive.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
+        cardMapping.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
+        cardHowTo.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
+        pageGame.visibility = if (tab == HomeTab.GAME) View.VISIBLE else View.GONE
+        gameMenu.visibility = if (gameSubView == GameSubView.MENU) View.VISIBLE else View.GONE
+        pageMole.visibility = if (gameSubView == GameSubView.MOLE) View.VISIBLE else View.GONE
+        pageSnake.visibility = if (gameSubView == GameSubView.SNAKE) View.VISIBLE else View.GONE
+        if (tab == HomeTab.CONNECT) {
+            val local = app.controlMode.value == ControlMode.LOCAL
+            cardLocal.visibility = if (local) View.VISIBLE else View.GONE
+            cardRemote.visibility = if (local) View.GONE else View.VISIBLE
+        } else {
+            cardLocal.visibility = View.GONE
+            cardRemote.visibility = View.GONE
+        }
+        val accent = ContextCompat.getColor(this, R.color.accent)
+        val muted = ContextCompat.getColor(this, R.color.muted)
+        fun styleNav(label: TextView, indicator: View, selected: Boolean) {
+            label.setTextColor(if (selected) accent else muted)
+            indicator.alpha = if (selected) 1f else 0f
+        }
+        styleNav(navLabelConnect, navIndConnect, tab == HomeTab.CONNECT)
+        styleNav(navLabelAudio, navIndAudio, tab == HomeTab.AUDIO)
+        styleNav(navLabelGame, navIndGame, tab == HomeTab.GAME)
+    }
+
+    // ============================================================ 模式切换 / 蓝牙权限
+    private fun switchMode(newMode: ControlMode) {
+        val cap = app.captureState.value
+        if (cap.running || cap.starting) {
+            toast("声控进行中，请先停止采集再切换模式")
+            render(app.controlSnapshot.value, app.captureState.value)
+            return
+        }
+        val current = app.controlMode.value
+        if (current == newMode) return
+        app.setControlMode(newMode)
+        if (newMode == ControlMode.LOCAL) {
+            client.disconnect()
+            toast("已切换到直连本机：点击“扫描蓝牙设备”后自己选择啵啵贝")
+        } else {
+            if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
+            toast("已切换到远程中继：填写电脑服务地址与令牌后连接")
+        }
+    }
+
+    private fun withBleReady(action: () -> Unit) {
+        if (app.controlMode.value != ControlMode.LOCAL) return
+        if (!BoboBleManager.hasBlePermissions(this)) {
+            pendingBleAction = action
+            blePermissionLauncher.launch(BoboBleManager.requiredBlePermissions())
+            return
+        }
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter
+        if (adapter == null) {
+            toast("这台设备不支持蓝牙")
+            return
+        }
+        if (!adapter.isEnabled) {
+            pendingBleAction = action
+            try {
+                enableBluetoothLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+            } catch (e: Exception) {
+                pendingBleAction = null
+                toast("请先在系统设置中打开蓝牙")
+            }
+            return
+        }
+        if (Build.VERSION.SDK_INT < 31) {
+            val lm = getSystemService(LocationManager::class.java)
+            if (lm != null && !lm.isLocationEnabled) {
+                toast("Android 10/11 扫描 BLE 需要打开系统定位开关")
+                return
+            }
+        }
+        action()
+    }
+
+    // ============================================================ 监听器
+    private fun setupListeners() {
+        btnModeLocal.setOnClickListener { switchMode(ControlMode.LOCAL) }
+        btnModeRemote.setOnClickListener { switchMode(ControlMode.REMOTE) }
+        navConnect.setOnClickListener { switchTab(HomeTab.CONNECT) }
+        navAudio.setOnClickListener { switchTab(HomeTab.AUDIO) }
+        navGame.setOnClickListener { switchTab(HomeTab.GAME) }
+        btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
+        btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
+        btnMoleBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
+        btnSnakeBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
+
+        btnBleScan.setOnClickListener {
+            withBleReady {
+                if (app.ble.state.value.scanning) app.ble.stopScan() else app.ble.startScan()
+            }
+        }
+
+        btnBleDisconnect.setOnClickListener {
+            if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
+        }
+
+        btnConnect.setOnClickListener {
+            val s = client.state.value
+            if (s.conn == ConnState.CONNECTED || s.conn == ConnState.CONNECTING) {
+                client.disconnect()
+                toast("已断开与服务器的连接")
+                return@setOnClickListener
+            }
+            var url = editServer.text.toString().trim()
+            var token = editToken.text.toString().trim()
+            val name = editName.text.toString().trim()
+            if (url.isEmpty()) {
+                toast("请填写服务器地址，例如 http://192.168.1.10:8787")
+                return@setOnClickListener
+            }
+            if (token.isEmpty()) {
+                val normalized = when {
+                    url.startsWith("ws://", true) -> "http://" + url.substring(5)
+                    url.startsWith("wss://", true) -> "https://" + url.substring(6)
+                    url.contains("://") -> url
+                    else -> "http://$url"
+                }
+                token = Uri.parse(normalized).getQueryParameter("token").orEmpty().trim()
+                if (token.isNotEmpty()) editToken.setText(token)
+            }
+            if (token.isEmpty()) {
+                toast("请填写访问令牌（主人令牌或访客邀请链接里的 token）")
+                return@setOnClickListener
+            }
+            if (client.connect(url, token, name)) {
+                editServer.setText(client.savedConfig.rawUrl)
+                editToken.setText(client.savedConfig.token)
+                editName.setText(client.savedConfig.name)
+                hideKeyboard()
+            }
+        }
+
+        btnOverlayPerm.setOnClickListener { openOverlaySettings() }
+
+        btnSystemCapture.setOnClickListener {
+            val c = app.captureState.value
+            if (c.running || c.starting) {
+                stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = "正在停止声控并归零…")
+            } else {
+                beginCapture(CaptureMode.SYSTEM)
+            }
+        }
+
+        btnMicCapture.setOnClickListener {
+            val c = app.captureState.value
+            if (c.running || c.starting) {
+                stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = null)
+            } else {
+                beginCapture(CaptureMode.MIC)
+            }
+        }
+
+        btnStopAll.setOnClickListener {
+            val c = app.captureState.value
+            if (c.running || c.starting) {
+                stopCaptureService(AudioCaptureService.ACTION_STOP_ALL, toastText = null)
+                return@setOnClickListener
+            }
+            val s = app.controlSnapshot.value
+            when {
+                s.mode == ControlMode.LOCAL && s.linkConnected -> {
+                    app.ble.stopAll()
+                    toast("已发送全部停止")
+                }
+                s.mode == ControlMode.REMOTE && s.linkConnected -> {
+                    client.stopAll()
+                    toast("已发送全部停止")
+                }
+                else -> toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备未连接" else "尚未连接服务器")
+            }
+        }
+    }
+
+    // ============================================================ 启动采集流程
+    private fun beginCapture(mode: CaptureMode) {
+        val c = app.captureState.value
+        if (c.running || c.starting) return
+        val s = app.controlSnapshot.value
+        if (!s.linkConnected) {
+            toast(if (s.mode == ControlMode.LOCAL) "请先在上方扫描并连接啵啵贝蓝牙设备" else "请先连接声控台服务器（并确认电脑端服务正在运行）")
+            return
+        }
+        if (!s.deviceReady) {
+            toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备尚未就绪，请重新连接" else "服务器端设备未连接：请先在电脑端连接啵啵贝（或用 --mode simulate 演示）")
+            return
+        }
+        if (s.audioActive && !s.audioMine) {
+            toast("正在由 ${s.audioBy ?: "对方"} 进行声控，请先停止对方的声控")
+            return
+        }
+        pendingMode = mode
+        if (!Settings.canDrawOverlays(this)) {
+            toast("需要“显示在其他应用上层”权限，授权后会自动继续")
+            openOverlaySettings()
+            return
+        }
+        ensurePermissionsAndLaunch()
+    }
+
+    private fun ensurePermissionsAndLaunch() {
+        val mode = pendingMode ?: return
+        val needed = ArrayList<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (needed.isEmpty()) {
+            pendingMode = null
+            launchCapture(mode)
+        } else {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    private fun launchCapture(mode: CaptureMode) {
+        if (mode == CaptureMode.SYSTEM) {
+            startActivity(
+                Intent(this, CapturePermissionActivity::class.java)
+                    .putExtra(CapturePermissionActivity.EXTRA_MODE, CaptureMode.SYSTEM.name)
+            )
+        } else {
+            val svc = Intent(this, AudioCaptureService::class.java).setAction(AudioCaptureService.ACTION_START_MIC)
+            ContextCompat.startForegroundService(this, svc)
+        }
+    }
+
+    private fun stopCaptureService(action: String, toastText: String?) {
+        try {
+            startService(Intent(this, AudioCaptureService::class.java).setAction(action))
+            if (toastText != null) toast(toastText)
+        } catch (e: Exception) {
+            toast("停止采集失败：${e.message}")
+        }
+    }
+
+    private fun openOverlaySettings() {
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+            overlayLauncher.launch(intent)
+        } catch (e: Exception) {
+            toast("无法打开悬浮窗授权页：${e.message}")
+        }
+    }
+
+    private fun updateOverlayStatus() {
+        if (!::overlayStatus.isInitialized) return
+        val ok = Settings.canDrawOverlays(this)
+        overlayStatus.text = if (ok) "悬浮窗权限：已授予" else "悬浮窗权限：未授予（开始采集前需授权）"
+        overlayStatus.setTextColor(ContextCompat.getColor(this, if (ok) R.color.ok else R.color.vibration))
+        btnOverlayPerm.text = if (ok) "查看" else "去授权"
+    }
+
+    // ============================================================ 渲染：控制快照
+    private fun render(s: ControlSnapshot, c: CaptureUiState) {
+        // ----- 模式按钮 -----
+        val localSel = s.mode == ControlMode.LOCAL
+        val accent = ContextCompat.getColor(this, R.color.accent)
+        val inactiveBg = Color.parseColor("#2A2233")
+        val white = Color.WHITE
+        val muted = ContextCompat.getColor(this, R.color.muted)
+        btnModeLocal.backgroundTintList = ColorStateList.valueOf(if (localSel) accent else inactiveBg)
+        btnModeRemote.backgroundTintList = ColorStateList.valueOf(if (!localSel) accent else inactiveBg)
+        btnModeLocal.setTextColor(if (localSel) white else muted)
+        btnModeRemote.setTextColor(if (!localSel) white else muted)
+        if (currentTab == HomeTab.CONNECT) {
+            cardLocal.visibility = if (localSel) View.VISIBLE else View.GONE
+            cardRemote.visibility = if (localSel) View.GONE else View.VISIBLE
+        }
+
+        // ----- 徽章 -----
+        when (s.mode) {
+            ControlMode.LOCAL -> when (s.bleConn) {
+                BleConnState.READY -> setBadge(badgeConn, "蓝牙已连接", 0xFF4FE3A5.toInt())
+                BleConnState.CONNECTING -> setBadge(badgeConn, "蓝牙连接中…", 0xFFFFB45E.toInt())
+                else -> setBadge(badgeConn, "蓝牙未连接", 0xFFA59CAF.toInt())
+            }
+            ControlMode.REMOTE -> when (s.remoteConn) {
+                ConnState.CONNECTED -> setBadge(badgeConn, "已连接", 0xFF4FE3A5.toInt())
+                ConnState.CONNECTING -> setBadge(badgeConn, "连接中…", 0xFFFFB45E.toInt())
+                else -> setBadge(badgeConn, "未连接", 0xFFA59CAF.toInt())
+            }
+        }
+        if (s.deviceReady) {
+            val text = when {
+                s.mode == ControlMode.LOCAL -> "设备已就绪"
+                s.deviceMode == "simulate" -> "模拟设备"
+                else -> "设备已连接"
+            }
+            setBadge(badgeDevice, text, if (s.deviceMode == "simulate") 0xFFFFB45E.toInt() else 0xFF4FE3A5.toInt())
+        } else {
+            setBadge(badgeDevice, "设备离线", 0xFFA59CAF.toInt())
+        }
+        when {
+            c.running -> setBadge(badgeCapture, if (c.mode == CaptureMode.MIC) "采集：麦克风" else "采集：系统音频", 0xFF4FE3A5.toInt())
+            c.starting -> setBadge(badgeCapture, "采集启动中…", 0xFFFFB45E.toInt())
+            else -> setBadge(badgeCapture, "采集待机", 0xFFA59CAF.toInt())
+        }
+
+        // ----- 警告横幅 -----
+        val warning = s.warning
+        if (!warning.isNullOrBlank()) {
+            warningBanner.visibility = View.VISIBLE
+            warningBanner.text = "⚠ $warning"
+        } else {
+            warningBanner.visibility = View.GONE
+        }
+
+        // ----- 远程中继卡 -----
+        if (!localSel) {
+            val editable = s.remoteConn == ConnState.DISCONNECTED
+            editServer.isEnabled = editable
+            editToken.isEnabled = editable
+            editName.isEnabled = editable
+            btnConnect.text = when (s.remoteConn) {
+                ConnState.CONNECTED -> "断开连接"
+                ConnState.CONNECTING -> "取消连接"
+                else -> "连接并同步"
+            }
+            btnConnect.backgroundTintList = ColorStateList.valueOf(if (editable) accent else ContextCompat.getColor(this, R.color.surface))
+            connDetail.text = buildRemoteDetail(s)
+        }
+
+        // ----- 实时输出 -----
+        liveSuction.text = "${s.levels.suction}%"
+        liveVibration.text = "${s.levels.vibration}%"
+        liveElectric.text = "${s.levels.electric}%"
+        barSuction.progress = s.levels.suction.coerceIn(0, 100)
+        barVibration.progress = s.levels.vibration.coerceIn(0, 100)
+        barElectric.progress = s.levels.electric.coerceIn(0, 100)
+
+        // ----- 采集按钮 -----
+        val captureActive = c.running || c.starting
+        val otherAudio = s.audioActive && !s.audioMine
+        if (captureActive) {
+            btnSystemCapture.visibility = View.VISIBLE
+            btnMicCapture.visibility = View.GONE
+            btnSystemCapture.text = if (c.running) "停止声控并归零" else "正在启动…"
+            btnSystemCapture.isEnabled = c.running
+            btnSystemCapture.alpha = if (c.running) 1f else 0.6f
+            btnSystemCapture.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.danger))
+        } else {
+            btnSystemCapture.visibility = View.VISIBLE
+            btnMicCapture.visibility = View.VISIBLE
+            val canStart = s.linkConnected && s.deviceReady && !otherAudio
+            btnSystemCapture.text = "开始系统音频采集"
+            btnSystemCapture.backgroundTintList = ColorStateList.valueOf(accent)
+            btnSystemCapture.isEnabled = canStart
+            btnSystemCapture.alpha = if (canStart) 1f else 0.42f
+            btnMicCapture.isEnabled = canStart
+            btnMicCapture.alpha = if (canStart) 1f else 0.42f
+        }
+        captureStatus.text = when {
+            c.starting -> "正在启动采集…若出现系统授权弹窗请确认。"
+            c.running && c.mode == CaptureMode.MIC -> "麦克风拾音中 · 悬浮窗已显示；把手机靠近外放音源。"
+            c.running -> "系统音频采集中 · 悬浮窗已显示；切到音乐 App 播放即可跟随。"
+            otherAudio -> "正在由 ${s.audioBy ?: "对方"} 进行声控，本机暂不可开始；可点下方“全部停止”。"
+            !s.linkConnected -> if (s.mode == ControlMode.LOCAL) "采集未启动。请先在上方连接啵啵贝蓝牙设备。" else "采集未启动。请先连接服务器。"
+            !s.deviceReady -> if (s.mode == ControlMode.LOCAL) "采集未启动。蓝牙设备尚未就绪，请重新连接。" else "采集未启动。服务器端设备离线，请先在电脑端连接设备。"
+            c.message != null -> "采集未启动（${c.message}）。"
+            else -> "采集未启动。"
+        }
+        btnStopAll.isEnabled = true
+
+        // ----- 小游戏安全联动：任一条件失效立即结束本局并归零 -----
+        val invalidGameReason = when {
+            currentTab != HomeTab.GAME -> "已离开小游戏，本局已结束"
+            s.mode != ControlMode.LOCAL || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，本局已结束"
+            c.running || c.starting -> "声控采集已开始，本局已结束"
+            else -> null
+        }
+        val penaltyActiveNow = SystemClock.elapsedRealtime() < gamePenaltyUntilElapsed
+        if ((gameActive || penaltyActiveNow) && invalidGameReason != null) endGameDueToNative(invalidGameReason)
+        // 即使桥回调缺失，惩罚到期后的下一次渲染也会自动解锁滑杆（与 startBtn 解锁一致）。
+        val shouldEnableGameControls = !gameActive && penaltyRemainingSeconds() == 0L
+        if (shouldEnableGameControls != gameControlsEnabledState) {
+            updateGameControlsEnabled(shouldEnableGameControls)
+        }
+        updateGameReadiness(s, c)
+
+        // ----- 贪吃蛇安全联动：离开子页 / 断链 / 开始采集立即归零并中止本局 -----
+        val invalidSnakeReason = when {
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE -> "已离开贪吃蛇页面，本局已中止"
+            s.mode != ControlMode.LOCAL || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，本局已中止"
+            c.running || c.starting -> "声控采集已开始，本局已中止"
+            else -> null
+        }
+        if (snakeActive && invalidSnakeReason != null) resetSnakeOnLeave(invalidSnakeReason)
+        val shouldEnableSnakeControls = !snakeActive
+        if (shouldEnableSnakeControls != snakeControlsEnabledState) {
+            updateSnakeControlsEnabled(shouldEnableSnakeControls)
+        }
+        updateSnakeReadiness(s, c)
+        updateOverlayStatus()
+    }
+
+    private fun buildRemoteDetail(s: ControlSnapshot): String {
+        return when (s.remoteConn) {
+            ConnState.CONNECTED -> buildString {
+                append("已同步")
+                when (s.role) {
+                    "owner" -> append(" · 主人")
+                    "guest" -> append(" · 访客")
+                }
+                append(" · 在线端 ")
+                append(s.clients)
+                append("\n")
+                if (s.deviceReady) {
+                    append("设备：")
+                    append(s.deviceName ?: if (s.deviceMode == "simulate") "模拟设备" else "已连接")
+                    if (s.deviceMode == "simulate") append("（模拟）")
+                } else {
+                    append("设备：离线（电脑端尚未连接啵啵贝）")
+                }
+                if (s.audioActive) {
+                    append("\n声控主持：")
+                    append(s.audioBy ?: "—")
+                    if (s.audioMine) append("（本机）")
+                }
+                if (s.warning != null) append("\n⚠ 请按上方警告检查设备物理电源")
+            }
+            ConnState.CONNECTING -> s.statusText + "\n正在连接声控台服务器…"
+            else -> if (s.statusText.isBlank() || s.statusText == "未连接") "未连接。填写地址和令牌后点击连接。" else s.statusText
+        }
+    }
+
+    // ============================================================ 渲染：本机蓝牙卡
+    private fun renderBleUi(b: BleState) {
+        if (!::localPill.isInitialized) return
+        when (b.conn) {
+            BleConnState.READY -> setBadge(localPill, "已就绪", 0xFF4FE3A5.toInt())
+            BleConnState.CONNECTING -> setBadge(localPill, "连接中…", 0xFFFFB45E.toInt())
+            BleConnState.DISCONNECTED -> setBadge(localPill, "未连接", 0xFFA59CAF.toInt())
+        }
+        localStatus.text = when (b.conn) {
+            BleConnState.READY -> buildString {
+                append("已连接并已归零：")
+                append(b.deviceName ?: "SOSEXY")
+                b.address?.let { append("\n"); append(it) }
+                append("\n现在可以开始音频声控；离开时点“归零并断开”。")
+            }
+            BleConnState.CONNECTING -> b.statusText.ifBlank { "正在连接…" }
+            BleConnState.DISCONNECTED -> if (b.statusText.isBlank() || b.statusText == "未连接") {
+                "未连接。请确保玩具已开机，且没有被官方 App 或其他设备占用蓝牙；点击“扫描蓝牙设备”后从列表选择你的设备。"
+            } else {
+                b.statusText
+            }
+        }
+        val showScan = b.conn == BleConnState.DISCONNECTED
+        btnBleScan.visibility = if (showScan) View.VISIBLE else View.GONE
+        btnBleDisconnect.visibility = if (showScan) View.GONE else View.VISIBLE
+        if (showScan) {
+            btnBleScan.isEnabled = true
+            btnBleScan.alpha = 1f
+            btnBleScan.text = if (b.scanning) "停止扫描" else "扫描蓝牙设备"
+        } else {
+            btnBleDisconnect.isEnabled = true
+            btnBleDisconnect.alpha = 1f
+            btnBleDisconnect.text = if (b.conn == BleConnState.CONNECTING) "取消连接" else "归零并断开"
+        }
+        // 扫描结果列表（只在内容变化时重建，避免音频刷新引起列表闪动）
+        // 不把 RSSI 纳入签名：设备很多时只刷新条目集合/顺序，避免 250ms 一次整表重建造成闪动
+        val signature = b.conn.name + "|" + b.scanning + "|" + b.devices.joinToString(";") { "${it.address}:${it.name}:${it.likely}" }
+        if (signature == scanListSignature) return
+        scanListSignature = signature
+        scanList.removeAllViews()
+        if (b.conn != BleConnState.DISCONNECTED) return
+        if (b.devices.isEmpty() && b.scanning) {
+            scanList.addView(makeScanInfo("正在扫描附近蓝牙设备（约 8 秒）…"))
+            return
+        }
+        if (b.devices.isNotEmpty()) {
+            scanList.addView(makeScanInfo("请选择你要连接的蓝牙设备。带“疑似啵啵贝”的通常优先；其他蓝牙设备也都列出，可手动点选。"))
+        }
+        for (dev in b.devices) {
+            val tv = TextView(this).apply {
+                val rssi = dev.rssi?.let { "  ·  $it dBm" } ?: ""
+                val hint = if (dev.likely) "疑似啵啵贝 · 点击连接" else "其他蓝牙设备 · 点击连接"
+                text = "${dev.name}$rssi\n${dev.address}  ·  $hint"
+                setTextColor(Color.parseColor("#F7F1F5"))
+                textSize = 13f
+                setLineSpacing(0f, 1.25f)
+                setPadding(dp(14), dp(11), dp(14), dp(11))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(12).toFloat()
+                    setColor(Color.argb(30, 255, 255, 255))
+                    setStroke(dp(1), Color.argb(110, 255, 127, 168))
+                }
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+                setOnClickListener {
+                    withBleReady { app.ble.connect(dev.address) }
+                }
+            }
+            scanList.addView(tv)
+        }
+    }
+
+    private fun makeScanInfo(text: String): TextView = TextView(this).apply {
+        this.text = text
+        setTextColor(ContextCompat.getColor(this@MainActivity, R.color.muted))
+        textSize = 12f
+        setPadding(dp(8), dp(10), dp(8), dp(6))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun setBadge(view: TextView, text: String, color: Int) {
+        view.text = text
+        val bg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * resources.displayMetrics.density
+            setColor(Color.argb(38, Color.red(color), Color.green(color), Color.blue(color)))
+            setStroke((1f * resources.displayMetrics.density).roundToInt(), Color.argb(120, Color.red(color), Color.green(color), Color.blue(color)))
+        }
+        view.background = bg
+        view.setTextColor(Color.argb(255, minOf(255, Color.red(color) + 16), minOf(255, Color.green(color) + 16), minOf(255, Color.blue(color) + 16)))
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(currentFocus?.windowToken, 0)
+        currentFocus?.clearFocus()
+    }
+}

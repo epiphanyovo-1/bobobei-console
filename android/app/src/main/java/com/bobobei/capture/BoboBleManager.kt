@@ -1,0 +1,1089 @@
+package com.bobobei.capture
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.util.UUID
+
+enum class BleConnState { DISCONNECTED, CONNECTING, READY }
+
+data class BleDeviceInfo(
+    val name: String,
+    val address: String,
+    val rssi: Int?,
+    val likely: Boolean,
+)
+
+data class BleState(
+    val supported: Boolean = true,
+    val adapterEnabled: Boolean = false,
+    val scanning: Boolean = false,
+    val devices: List<BleDeviceInfo> = emptyList(),
+    val conn: BleConnState = BleConnState.DISCONNECTED,
+    val statusText: String = "未连接",
+    val deviceName: String? = null,
+    val address: String? = null,
+    val warning: String? = null,
+    val levels: Levels = Levels(),
+    val audioActive: Boolean = false,
+)
+
+/**
+ * 本机直连啵啵贝 Pro 的 BLE 中央设备实现（Android 10+）：
+ *  - 扫描广播名/服务匹配的 SOSEXY；连接后必须发现 ee01 服务并拿到 ee03 写入特征；
+ *  - 串行化 GATT 写入（Android 一次只能有一个未完成操作），自动合并只为最新目标值；
+ *  - 连接后先强制写三路 0，三路归零成功后才进入 READY；
+ *  - 10 秒同值保活；声控租约 1.6 秒看门狗（无帧自动归零）；连续写失败主动断链并告警；
+ *  - 手动断开前先尝试三路归零，成功后再断开；归零失败给出「设备可能仍在运行」警告。
+ *
+ * 所有内部状态只在专用 HandlerThread 上访问；公开方法 post 到该线程。
+ */
+class BoboBleManager(context: Context) {
+
+    companion object {
+        private const val TAG = "BoboBle"
+        const val SERVICE_UUID_STR = "0000ee01-0000-1000-8000-00805f9b34fb"
+        const val WRITE_UUID_STR = "0000ee03-0000-1000-8000-00805f9b34fb"
+        private val SERVICE_UUID: UUID = UUID.fromString(SERVICE_UUID_STR)
+        private val WRITE_UUID: UUID = UUID.fromString(WRITE_UUID_STR)
+
+        private val MOTOR_MODES = arrayOf(0x07 to 0x08, 0x01 to 0x02, 0x03 to 0x04) // 吮吸 / 震动 / 电流
+        private const val AUDIO_MAX_SUCTION = 100
+        private const val AUDIO_MAX_VIBRATION = 100
+        private const val AUDIO_MAX_ELECTRIC = 15
+        private const val LEASE_TTL_MS = 1600L
+        private const val KEEPALIVE_MS = 10_000L
+        private const val WATCHDOG_MS = 200L
+        private const val WRITE_TIMEOUT_MS = 500L
+        private const val GAME_ELECTRIC_PULSE_MS = 75L
+        private const val GAME_ELECTRIC_OFF_MS = 175L
+        private const val GAME_MAX_DURATION_MS = 120_000L
+
+        fun requiredBlePermissions(): Array<String> =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+
+        fun hasBlePermissions(context: Context): Boolean =
+            requiredBlePermissions().all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+
+        fun hasScanPermission(context: Context): Boolean =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
+            } else {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            }
+
+        fun hasConnectPermission(context: Context): Boolean =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+            } else {
+                true
+            }
+
+        fun buildFrame(motor: Int, level: Int): ByteArray {
+            val (m1, m2) = MOTOR_MODES[motor]
+            val lvl = level.coerceIn(0, 100)
+            return byteArrayOf(
+                0x01, 0x01, 0x00, 0x02, 0x00, m1.toByte(), 0x11, lvl.toByte(), 0x00, m2.toByte(), 0x11, 0x01,
+            )
+        }
+    }
+
+    private val appContext = context.applicationContext
+    private val btManager = appContext.getSystemService(BluetoothManager::class.java)
+    private val handlerThread = HandlerThread("bobo-ble").apply { start() }
+    private val handler = Handler(handlerThread.looper)
+
+    private val _state = MutableStateFlow(
+        BleState(
+            supported = btManager?.adapter != null,
+            adapterEnabled = btManager?.adapter?.isEnabled == true,
+        )
+    )
+    val state: StateFlow<BleState> = _state.asStateFlow()
+
+    // ------------------------------------------------------------------ 扫描
+    private var scanning = false
+    private val devicesByAddress = LinkedHashMap<String, BleDeviceInfo>()
+    private var devicesUpdateScheduled = false
+
+    private val scanCallback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            handler.post { handleScanResultLocked(result) }
+        }
+
+        override fun onBatchScanResults(results: MutableList<ScanResult>) {
+            handler.post { results.forEach { handleScanResultLocked(it) } }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            handler.post {
+                scanning = false
+                updateState { it.copy(scanning = false, statusText = "蓝牙扫描失败（错误码 $errorCode）") }
+            }
+        }
+    }
+
+    private val scanTimeoutRunnable = Runnable { stopScanLocked(finished = true) }
+
+    private val devicesUpdateRunnable = Runnable {
+        devicesUpdateScheduled = false
+        flushDevicesLocked()
+    }
+
+    // ------------------------------------------------------------------ 连接 / GATT
+    private var gatt: BluetoothGatt? = null
+    private var writeChar: BluetoothGattCharacteristic? = null
+    private var gattReadyForWrites = false
+    private var writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    private var pendingDeviceName = "蓝牙设备"
+
+    private var pendingInit = false
+    private var pendingDisconnect = false
+    private var manualDisconnectRequested = false
+    private var audioActive = false
+    private var leaseDeadline = 0L
+    private var manualActive = false
+    private var manualElectricRepeating = false
+    private var manualElectricLevel = 0
+    private var manualDeadline = 0L
+
+    // 引擎状态（只在 handler 线程访问）
+    private val desired = IntArray(3)
+    private val applied = IntArray(3) { -1 }
+    private val dirty = BooleanArray(3)
+    private var inFlight = -1
+    private var inFlightLevel = 0
+    private var inFlightFrame: ByteArray? = null
+    private var inFlightType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    private var inFlightTriedFallback = false
+    private var nextMotor = 0
+    private var failCount = 0
+    private var busyRetries = 0
+
+    private val gattCallback = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            handler.post { handleConnectionStateLocked(g, status, newState) }
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            handler.post { handleServicesDiscoveredLocked(g, status) }
+        }
+
+        override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            handler.post { handleCharacteristicWriteLocked(g, characteristic, status) }
+        }
+    }
+
+    private val connectTimeoutRunnable = Runnable {
+        if (_state.value.conn == BleConnState.CONNECTING && !pendingInit) {
+            connectFailedLocked("连接超时")
+        }
+    }
+
+    private val initTimeoutRunnable = Runnable {
+        if (_state.value.conn == BleConnState.CONNECTING) {
+            connectFailedLocked("连接后初始化或归零超时")
+        }
+    }
+
+    private val disconnectTimeoutRunnable = Runnable {
+        if (pendingDisconnect && _state.value.conn == BleConnState.READY) {
+            pendingDisconnect = false
+            failDisconnectedLocked("断开前归零超时，设备可能仍在运行，请立即用机身按键关机检查。")
+        }
+    }
+
+    private val writeTimeoutRunnable = Runnable {
+        if (inFlight >= 0) {
+            handleWriteFailureLocked(inFlight, "写入超时")
+        }
+    }
+
+    private val keepaliveRunnable = object : Runnable {
+        override fun run() {
+            if (_state.value.conn != BleConnState.READY || !gattReadyForWrites) return
+            if (!pendingDisconnect && !pendingInit) {
+                for (m in 0..2) dirty[m] = true // 同值重发，防止设备约 60s 闲置断链
+                pumpLocked()
+            }
+            handler.postDelayed(this, KEEPALIVE_MS)
+        }
+    }
+
+    private val watchdogRunnable = object : Runnable {
+        override fun run() {
+            if (_state.value.conn == BleConnState.READY) {
+                if (audioActive && SystemClock.elapsedRealtime() > leaseDeadline) {
+                    Log.w(TAG, "audio lease expired without frames; zeroing")
+                    stopAudioLocked()
+                }
+                handler.postDelayed(this, WATCHDOG_MS)
+            }
+        }
+    }
+
+    private val manualReleaseRunnable: Runnable = Runnable {
+        if (manualActive) finishManualPulseLocked()
+    }
+
+    private val manualElectricOffRunnable: Runnable = object : Runnable {
+        override fun run() {
+            if (!manualActive) return
+            if (desired[2] != 0) {
+                desired[2] = 0
+                dirty[2] = true
+                updateState { it.copy(levels = Levels(desired[0], desired[1], 0)) }
+                pumpLocked()
+            }
+            if (manualElectricRepeating && manualElectricLevel > 0 &&
+                SystemClock.elapsedRealtime() + GAME_ELECTRIC_PULSE_MS < manualDeadline
+            ) {
+                handler.postDelayed(manualElectricOnRunnable, GAME_ELECTRIC_OFF_MS)
+            }
+        }
+    }
+
+    private val manualElectricOnRunnable: Runnable = object : Runnable {
+        override fun run() {
+            if (!manualActive || manualElectricLevel <= 0) return
+            if (SystemClock.elapsedRealtime() + GAME_ELECTRIC_PULSE_MS >= manualDeadline) return
+            desired[2] = manualElectricLevel
+            dirty[2] = true
+            updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+            pumpLocked()
+            handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
+        }
+    }
+
+    init {
+        handler.post { refreshAdapterLocked() }
+    }
+
+    // ================================================================ 公开 API
+    fun refreshAdapter() = handler.post { refreshAdapterLocked() }
+
+    fun startScan() = handler.post { startScanLocked() }
+
+    fun stopScan() = handler.post { stopScanLocked(finished = true) }
+
+    fun connect(address: String) = handler.post { connectLocked(address) }
+
+    fun disconnect() = handler.post { disconnectLocked() }
+
+    fun startAudio() = handler.post { startAudioLocked() }
+
+    fun stopAudio() = handler.post { stopAudioLocked() }
+
+    fun stopAll() = handler.post { stopAudioLocked() }
+
+    /**
+     * 小游戏短触发：吮吸/震动持续 durationMs，电流只保持 75ms 短脉冲（不会持续通电）。
+     * 仅在 READY 且音频声控未运行时生效；到时会自动三路归零。
+     */
+    fun gamePulse(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
+        val s = suction.coerceIn(0, AUDIO_MAX_SUCTION)
+        val v = vibration.coerceIn(0, AUDIO_MAX_VIBRATION)
+        val e = electric.coerceIn(0, AUDIO_MAX_ELECTRIC)
+        handler.post { gamePulseLocked(s, v, e, durationMs) }
+    }
+
+    /**
+     * 惩罚模式长触发：吮吸/震动按 durationMs 持续；电流以 75ms 通 / 175ms 断循环，
+     * 既在整段惩罚期间保持强度，又不违反电流短脉冲保护。到时自动三路归零。
+     */
+    fun gamePenalty(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
+        val s = suction.coerceIn(0, AUDIO_MAX_SUCTION)
+        val v = vibration.coerceIn(0, AUDIO_MAX_VIBRATION)
+        val e = electric.coerceIn(0, AUDIO_MAX_ELECTRIC)
+        handler.post { gamePenaltyLocked(s, v, e, durationMs) }
+    }
+
+    /**
+     * 打地鼠「持续强度」：命中后保持吮吸/震动在当前强度，直到下一次命中更新强度、
+     * 或失败进入惩罚 / 停止游戏 / 离开页面。电流仍按 75ms 通 / 175ms 断循环脉冲。
+     */
+    fun gameHold(suction: Int, vibration: Int, electric: Int) {
+        val s = suction.coerceIn(0, AUDIO_MAX_SUCTION)
+        val v = vibration.coerceIn(0, AUDIO_MAX_VIBRATION)
+        val e = electric.coerceIn(0, AUDIO_MAX_ELECTRIC)
+        handler.post { gameHoldLocked(s, v, e) }
+    }
+
+    /**
+     * 贪吃蛇《体温》输出通道：由 JS 按规则书逐帧计算波形（含爆表期间的 0.25s 微电流窗口），
+     * 原生只负责保持/下发最近一次三路值；紧急停止、离开页面、断链、退后台由原生 stopGame() 归零。
+     * 规则书允许电流在 0..100 独立标定，因此本入口不对电流做 15 封顶；仅吸收异常值。
+     */
+    fun snakeBegin() = handler.post {
+        if (_state.value.conn != BleConnState.READY || audioActive) return@post
+        cancelManualTimersLocked()
+        manualActive = true
+        manualDeadline = Long.MAX_VALUE
+        for (m in 0..2) {
+            desired[m] = 0
+            dirty[m] = true
+        }
+        updateState { it.copy(levels = Levels()) }
+        pumpLocked()
+    }
+
+    fun snakeOutput(suction: Int, vibration: Int, electric: Int) {
+        val s = suction.coerceIn(0, 100)
+        val v = vibration.coerceIn(0, 100)
+        val e = electric.coerceIn(0, 100)
+        handler.post { snakeOutputLocked(s, v, e) }
+    }
+
+    /** 结束游戏输出并归零（与 stopAll 相同）。 */
+    fun stopGame() = handler.post { stopAudioLocked() }
+
+    fun sendAudioFrame(suction: Int, vibration: Int, electric: Int) {
+        val s = suction.coerceIn(0, AUDIO_MAX_SUCTION)
+        val v = vibration.coerceIn(0, AUDIO_MAX_VIBRATION)
+        val e = electric.coerceIn(0, AUDIO_MAX_ELECTRIC)
+        handler.post { sendAudioFrameLocked(s, v, e) }
+    }
+
+    // ================================================================ 工具
+    private fun updateState(transform: (BleState) -> BleState) {
+        _state.update(transform)
+    }
+
+    private fun adapterOrNull(): BluetoothAdapter? = btManager?.adapter
+
+    private fun refreshAdapterLocked() {
+        val adapter = adapterOrNull()
+        val enabled = adapter?.isEnabled == true
+        updateState { it.copy(supported = adapter != null, adapterEnabled = enabled) }
+        if (!enabled && _state.value.conn != BleConnState.DISCONNECTED) {
+            val wasReady = _state.value.conn == BleConnState.READY
+            loseLinkLocked(
+                statusText = "蓝牙已关闭",
+                warning = if (wasReady) {
+                    "蓝牙已关闭。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。"
+                } else null,
+            )
+        }
+    }
+
+    private fun isToyName(name: String): Boolean {
+        val upper = name.uppercase()
+        return upper.startsWith("SOSEXY") || upper.startsWith("FUNF") || name.contains("啵啵贝")
+    }
+
+    // ================================================================ 扫描实现
+    private fun startScanLocked() {
+        if (scanning) return
+        val adapter = adapterOrNull()
+        if (adapter == null) {
+            updateState { it.copy(supported = false, statusText = "这台设备不支持蓝牙") }
+            return
+        }
+        if (!adapter.isEnabled) {
+            updateState { it.copy(adapterEnabled = false, statusText = "请先打开系统蓝牙") }
+            return
+        }
+        if (!hasScanPermission(appContext)) {
+            updateState { it.copy(statusText = "缺少蓝牙扫描权限") }
+            return
+        }
+        val scanner = try { adapter.bluetoothLeScanner } catch (e: SecurityException) { null }
+        if (scanner == null) {
+            updateState { it.copy(statusText = "无法获取蓝牙扫描器") }
+            return
+        }
+        devicesByAddress.clear()
+        handler.removeCallbacks(devicesUpdateRunnable)
+        devicesUpdateScheduled = false
+        scanning = true
+        updateState { it.copy(scanning = true, devices = emptyList(), statusText = "正在扫描附近蓝牙设备（约 8 秒）…") }
+        try {
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setReportDelay(0)
+                .build()
+            scanner.startScan(null, settings, scanCallback)
+        } catch (e: Exception) {
+            Log.w(TAG, "startScan failed", e)
+            scanning = false
+            updateState { it.copy(scanning = false, statusText = "启动蓝牙扫描失败：${e.message}") }
+            return
+        }
+        handler.removeCallbacks(scanTimeoutRunnable)
+        handler.postDelayed(scanTimeoutRunnable, 8000)
+    }
+
+    private fun handleScanResultLocked(result: ScanResult) {
+        if (!scanning) return
+        val device = result.device
+        val recordName = result.scanRecord?.deviceName?.trim().orEmpty()
+        val deviceName = try { device.name?.trim().orEmpty() } catch (e: SecurityException) { "" }
+        val name = recordName.ifEmpty { deviceName }
+        val serviceMatch = result.scanRecord?.serviceUuids?.any { it.uuid == SERVICE_UUID } == true
+        val toyName = isToyName(name)
+        val likely = toyName || serviceMatch
+        // 不再只保留 SOSEXY：列出所有扫到的 BLE 设备，由用户自己认准并选择要连接的那一台。
+        // POS/手环/电视等都会出现；服务/名称命中啵啵贝特征的只加一个「疑似啵啵贝」提示，不隐藏其他设备。
+        val displayName = when {
+            name.isNotEmpty() && serviceMatch && !toyName -> "$name（服务匹配）"
+            name.isNotEmpty() -> name
+            serviceMatch -> "未命名设备（服务匹配）"
+            else -> "未命名设备"
+        }
+        val previous = devicesByAddress[device.address]
+        // 同地址的后续广播可能暂时缺少名称/服务信息：保留已经识别出的更强线索
+        val mergedLikely = likely || previous?.likely == true
+        val mergedName = if (
+            (displayName == "未命名设备" || displayName == "未命名设备（服务匹配）") &&
+            previous != null && !previous.name.startsWith("未命名设备")
+        ) previous.name else displayName
+        devicesByAddress[device.address] = BleDeviceInfo(mergedName, device.address, result.rssi, mergedLikely)
+        if (!devicesUpdateScheduled) {
+            devicesUpdateScheduled = true
+            handler.postDelayed(devicesUpdateRunnable, 250)
+        }
+    }
+
+    private fun flushDevicesLocked() {
+        val list = devicesByAddress.values
+            .sortedWith(compareByDescending<BleDeviceInfo> { it.likely }.thenByDescending { it.rssi ?: -999 })
+            .take(50)
+        updateState { it.copy(devices = list) }
+    }
+
+    private fun stopScanLocked(finished: Boolean) {
+        handler.removeCallbacks(scanTimeoutRunnable)
+        val wasScanning = scanning
+        if (wasScanning) {
+            scanning = false
+            val scanner = try { adapterOrNull()?.bluetoothLeScanner } catch (e: SecurityException) { null }
+            try { scanner?.stopScan(scanCallback) } catch (_: Exception) { }
+        }
+        if (devicesUpdateScheduled) {
+            handler.removeCallbacks(devicesUpdateRunnable)
+            devicesUpdateScheduled = false
+            flushDevicesLocked()
+        }
+        if (finished) {
+            val count = devicesByAddress.size
+            val text = if (count == 0) {
+                "未发现蓝牙设备。请确认系统蓝牙、附近设备/定位权限已开启，靠近啵啵贝后重试"
+            } else {
+                "扫描完成，发现 $count 个蓝牙设备；请从列表中自己选择你的啵啵贝"
+            }
+            updateState { it.copy(scanning = false, statusText = text) }
+        } else if (wasScanning) {
+            updateState { it.copy(scanning = false) }
+        }
+    }
+
+    // ================================================================ 连接实现
+    private fun connectLocked(address: String) {
+        if (!hasConnectPermission(appContext)) {
+            updateState { it.copy(statusText = "缺少附近设备/蓝牙连接权限") }
+            return
+        }
+        val adapter = adapterOrNull()
+        if (adapter == null) {
+            updateState { it.copy(supported = false, statusText = "这台设备不支持蓝牙") }
+            return
+        }
+        if (!adapter.isEnabled) {
+            updateState { it.copy(adapterEnabled = false, statusText = "请先打开系统蓝牙") }
+            return
+        }
+        if (_state.value.conn != BleConnState.DISCONNECTED) return
+        stopScanLocked(finished = false)
+
+        val device = try {
+            adapter.getRemoteDevice(address)
+        } catch (e: IllegalArgumentException) {
+            updateState { it.copy(statusText = "蓝牙设备地址无效") }
+            return
+        }
+        val name = devicesByAddress[address]?.name?.takeIf { it.isNotBlank() } ?: "蓝牙设备"
+        pendingDeviceName = name
+        manualDisconnectRequested = false
+        pendingInit = false
+        pendingDisconnect = false
+        clearEngineLocked()
+        closeGattLocked()
+        handler.removeCallbacks(connectTimeoutRunnable)
+        handler.removeCallbacks(initTimeoutRunnable)
+        handler.removeCallbacks(disconnectTimeoutRunnable)
+        updateState {
+            it.copy(
+                conn = BleConnState.CONNECTING,
+                statusText = "正在连接 $name…",
+                deviceName = name,
+                address = address,
+                // 不在这里清空 warning：只有真正连上并完成三路归零后才解除上一次的断链警告
+                levels = Levels(),
+                audioActive = false,
+            )
+        }
+        val newGatt = try {
+            device.connectGatt(appContext, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        } catch (e: Exception) {
+            Log.w(TAG, "connectGatt failed", e)
+            null
+        }
+        if (newGatt == null) {
+            connectFailedLocked("无法发起蓝牙连接")
+            return
+        }
+        gatt = newGatt
+        handler.postDelayed(connectTimeoutRunnable, 12_000L)
+        Log.i(TAG, "Connecting to $name ($address)")
+    }
+
+    private fun handleConnectionStateLocked(g: BluetoothGatt, status: Int, newState: Int) {
+        if (g !== gatt) return
+        if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+            handler.removeCallbacks(connectTimeoutRunnable)
+            updateState { it.copy(statusText = "已连接，正在发现服务…") }
+            handler.removeCallbacks(initTimeoutRunnable)
+            handler.postDelayed(initTimeoutRunnable, 8_000L)
+            try {
+                if (!g.discoverServices()) {
+                    connectFailedLocked("无法启动 GATT 服务发现")
+                }
+            } catch (e: SecurityException) {
+                connectFailedLocked("缺少蓝牙连接权限")
+            } catch (e: Exception) {
+                connectFailedLocked("服务发现失败：${e.message}")
+            }
+        } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+            handler.removeCallbacks(connectTimeoutRunnable)
+            handler.removeCallbacks(initTimeoutRunnable)
+            when (_state.value.conn) {
+                BleConnState.READY -> loseLinkLocked(
+                    statusText = "蓝牙链路断开",
+                    warning = "蓝牙链路意外断开。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。",
+                )
+                BleConnState.CONNECTING -> connectFailedLocked(
+                    if (manualDisconnectRequested) "已取消连接" else "蓝牙连接失败或被设备拒绝（状态 $status）。请确认选择的是可连接的啵啵贝设备"
+                )
+                BleConnState.DISCONNECTED -> closeGattLocked()
+            }
+        } else if (newState == BluetoothProfile.STATE_CONNECTED && status != BluetoothGatt.GATT_SUCCESS) {
+            connectFailedLocked("蓝牙连接失败（GATT 状态 $status）")
+        }
+    }
+
+    private fun handleServicesDiscoveredLocked(g: BluetoothGatt, status: Int) {
+        if (g !== gatt) return
+        if (_state.value.conn != BleConnState.CONNECTING) return
+        if (status != BluetoothGatt.GATT_SUCCESS) {
+            connectFailedLocked("GATT 服务发现失败（状态 $status）")
+            return
+        }
+        val service = try { g.getService(SERVICE_UUID) } catch (e: SecurityException) { null }
+        if (service == null) {
+            connectFailedLocked("该设备没有 SOSEXY 控制服务（ee01），请选择正确的啵啵贝设备")
+            return
+        }
+        val ch = try { service.getCharacteristic(WRITE_UUID) } catch (e: SecurityException) { null }
+        if (ch == null) {
+            connectFailedLocked("该设备没有写入特征（ee03），可能不是啵啵贝")
+            return
+        }
+        val props = ch.properties
+        val canWrite = (props and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0
+        if (!canWrite) {
+            connectFailedLocked("该设备的写入特征不支持写入，可能不是啵啵贝")
+            return
+        }
+        writeChar = ch
+        writeType = if ((props and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) {
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        } else {
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        }
+        gattReadyForWrites = true
+        clearEngineLocked()
+        pendingInit = true
+        for (m in 0..2) {
+            desired[m] = 0
+            applied[m] = -1
+            dirty[m] = true
+        }
+        updateState { it.copy(statusText = "正在初始化并归零…") }
+        handler.removeCallbacks(initTimeoutRunnable)
+        handler.postDelayed(initTimeoutRunnable, 8_000L)
+        Log.i(TAG, "Services discovered, writeType=$writeType; zeroing all motors")
+        pumpLocked()
+    }
+
+    private fun connectFailedLocked(reason: String) {
+        Log.w(TAG, "connect failed: $reason")
+        handler.removeCallbacks(connectTimeoutRunnable)
+        handler.removeCallbacks(initTimeoutRunnable)
+        handler.removeCallbacks(writeTimeoutRunnable)
+        handler.removeCallbacks(disconnectTimeoutRunnable)
+        stopTimersLocked()
+        pendingInit = false
+        pendingDisconnect = false
+        audioActive = false
+        leaseDeadline = 0L
+        closeGattLocked()
+        clearEngineLocked()
+        updateState {
+            it.copy(
+                conn = BleConnState.DISCONNECTED,
+                statusText = reason,
+                // 连接失败时保留上一次尚未解除的断链警告；成功归零进入 READY 时才清除
+                warning = it.warning,
+                levels = Levels(),
+                audioActive = false,
+                deviceName = null,
+                address = null,
+            )
+        }
+    }
+
+    /** 链路在 READY 状态下断开 / 写入失败：停止一切，给出「设备可能仍在运行」的警告。 */
+    private fun loseLinkLocked(statusText: String, warning: String?) {
+        Log.w(TAG, "link lost: $statusText / $warning")
+        handler.removeCallbacks(connectTimeoutRunnable)
+        handler.removeCallbacks(initTimeoutRunnable)
+        handler.removeCallbacks(writeTimeoutRunnable)
+        handler.removeCallbacks(disconnectTimeoutRunnable)
+        stopTimersLocked()
+        pendingInit = false
+        pendingDisconnect = false
+        audioActive = false
+        leaseDeadline = 0L
+        closeGattLocked()
+        clearEngineLocked()
+        updateState {
+            it.copy(
+                conn = BleConnState.DISCONNECTED,
+                statusText = statusText,
+                warning = warning,
+                levels = Levels(),
+                audioActive = false,
+                deviceName = null,
+                address = null,
+            )
+        }
+    }
+
+    private fun failDisconnectedLocked(warning: String) {
+        loseLinkLocked(statusText = "蓝牙连接异常", warning = warning)
+    }
+
+    // ================================================================ 写入队列
+    @Suppress("DEPRECATION")
+    private fun writeCharValue(g: BluetoothGatt, ch: BluetoothGattCharacteristic, frame: ByteArray, type: Int): Boolean {
+        ch.writeType = type
+        ch.value = frame
+        return g.writeCharacteristic(ch)
+    }
+
+    private fun pumpLocked() {
+        val g = gatt
+        val ch = writeChar
+        if (g == null || ch == null || !gattReadyForWrites || inFlight >= 0) return
+        var motor = -1
+        for (k in 0..2) {
+            val idx = (nextMotor + k) % 3
+            if (dirty[idx]) {
+                motor = idx
+                break
+            }
+        }
+        if (motor < 0) {
+            onQueueDrainedLocked()
+            return
+        }
+        dirty[motor] = false
+        nextMotor = (motor + 1) % 3
+        val level = desired[motor].coerceIn(0, 100)
+        val frame = buildFrame(motor, level)
+        inFlight = motor
+        inFlightLevel = level
+        inFlightFrame = frame
+        inFlightType = writeType
+        inFlightTriedFallback = false
+        val ok = try {
+            writeCharValue(g, ch, frame, writeType)
+        } catch (e: SecurityException) {
+            false
+        } catch (e: Exception) {
+            Log.w(TAG, "writeCharacteristic threw", e)
+            false
+        }
+        if (!ok) {
+            // GATT 栈暂时忙（极少见，因我们已严格串行）：保留脏标记，稍后重试；连续多次则计入失败
+            dirty[motor] = true
+            inFlight = -1
+            busyRetries += 1
+            if (busyRetries >= 12) {
+                busyRetries = 0
+                failCount += 1
+                Log.w(TAG, "writeCharacteristic kept returning false; failCount=$failCount")
+                if (failCount >= 3) {
+                    val disconnecting = pendingDisconnect
+                    if (disconnecting) {
+                        failDisconnectedLocked("断开前归零失败：GATT 写入请求被拒绝。设备可能仍在运行，请立即用机身按键关机检查。")
+                    } else {
+                        failDisconnectedLocked("控制写入失败：GATT 写入请求被拒绝。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。")
+                    }
+                    return
+                }
+                handler.postDelayed({ pumpLocked() }, 120L)
+            } else {
+                handler.postDelayed({ pumpLocked() }, 35L)
+            }
+            return
+        }
+        handler.removeCallbacks(writeTimeoutRunnable)
+        handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
+    }
+
+    private fun handleCharacteristicWriteLocked(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
+        if (g !== gatt) return
+        if (inFlight < 0) return
+        handler.removeCallbacks(writeTimeoutRunnable)
+        val motor = inFlight
+        if (status == BluetoothGatt.GATT_SUCCESS) {
+            applied[motor] = inFlightLevel
+            if (inFlightTriedFallback) writeType = inFlightType // 另一种写入方式有效，之后沿用
+            failCount = 0
+            busyRetries = 0
+            inFlight = -1
+            pumpLocked()
+        } else {
+            handleWriteFailureLocked(motor, "GATT 写入失败（状态 $status）")
+        }
+    }
+
+    private fun handleWriteFailureLocked(motor: Int, reason: String) {
+        if (inFlight < 0) return
+        handler.removeCallbacks(writeTimeoutRunnable)
+        // 先尝试另一种写入方式（带响应 <-> 无响应）一次
+        if (!inFlightTriedFallback) {
+            val alt = if (inFlightType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) {
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            } else {
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            }
+            val g = gatt
+            val ch = writeChar
+            val frame = inFlightFrame
+            if (g != null && ch != null && frame != null && gattReadyForWrites) {
+                inFlightTriedFallback = true
+                inFlightType = alt
+                val ok = try { writeCharValue(g, ch, frame, alt) } catch (e: Exception) { false }
+                if (ok) {
+                    handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
+                    return
+                }
+            }
+        }
+        // 两种方式都失败
+        val failedMotor = motor
+        inFlight = -1
+        failCount += 1
+        busyRetries = 0
+        dirty[failedMotor] = true
+        nextMotor = (failedMotor + 1) % 3
+        Log.w(TAG, "write failed motor=$failedMotor level=$inFlightLevel reason=$reason failCount=$failCount")
+        if (failCount >= 3) {
+            if (pendingDisconnect) {
+                failDisconnectedLocked("断开前归零失败：$reason。设备可能仍在运行，请立即用机身按键关机检查。")
+            } else if (pendingInit) {
+                failDisconnectedLocked("连接后归零失败：$reason。设备状态未知，请立即用机身按键关机检查。")
+            } else {
+                failDisconnectedLocked("控制写入失败：$reason。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。")
+            }
+            return
+        }
+        handler.postDelayed({ pumpLocked() }, 80L)
+    }
+
+    private fun onQueueDrainedLocked() {
+        if (pendingInit) {
+            pendingInit = false
+            handler.removeCallbacks(initTimeoutRunnable)
+            failCount = 0
+            busyRetries = 0
+            startTimersLocked()
+            updateState {
+                it.copy(
+                    conn = BleConnState.READY,
+                    statusText = "已连接并已归零",
+                    deviceName = it.deviceName ?: pendingDeviceName,
+                    warning = null,
+                    levels = Levels(),
+                    audioActive = false,
+                )
+            }
+            Log.i(TAG, "BLE ready: ${pendingDeviceName} (${_state.value.address})")
+            return
+        }
+        if (pendingDisconnect) {
+            pendingDisconnect = false
+            handler.removeCallbacks(disconnectTimeoutRunnable)
+            stopTimersLocked()
+            closeGattLocked()
+            clearEngineLocked()
+            pendingInit = false
+            audioActive = false
+            leaseDeadline = 0L
+            updateState {
+                it.copy(
+                    conn = BleConnState.DISCONNECTED,
+                    statusText = "已断开（已归零）",
+                    warning = null,
+                    levels = Levels(),
+                    audioActive = false,
+                    deviceName = null,
+                    address = null,
+                )
+            }
+            Log.i(TAG, "Disconnected gracefully")
+        }
+    }
+
+    // ================================================================ 断开
+    private fun disconnectLocked() {
+        manualDisconnectRequested = true
+        when (_state.value.conn) {
+            BleConnState.CONNECTING -> connectFailedLocked("已取消连接")
+            BleConnState.READY -> {
+                if (pendingDisconnect) return
+                handler.removeCallbacks(disconnectTimeoutRunnable)
+                audioActive = false
+                leaseDeadline = 0L
+                pendingDisconnect = true
+                failCount = 0
+                busyRetries = 0
+                for (m in 0..2) {
+                    desired[m] = 0
+                    dirty[m] = true
+                }
+                updateState { it.copy(statusText = "正在归零并断开…", audioActive = false, levels = Levels()) }
+                handler.postDelayed(disconnectTimeoutRunnable, 3000L)
+                pumpLocked()
+            }
+            BleConnState.DISCONNECTED -> Unit
+        }
+    }
+
+    private fun closeGattLocked() {
+        cancelManualTimersLocked()
+        val g = gatt
+        gatt = null
+        writeChar = null
+        gattReadyForWrites = false
+        inFlight = -1
+        inFlightFrame = null
+        busyRetries = 0
+        handler.removeCallbacks(writeTimeoutRunnable)
+        if (g != null) {
+            try { g.disconnect() } catch (_: Exception) { }
+            try { g.close() } catch (_: Exception) { }
+        }
+    }
+
+    private fun clearEngineLocked() {
+        cancelManualTimersLocked()
+        for (m in 0..2) {
+            desired[m] = 0
+            applied[m] = -1
+            dirty[m] = false
+        }
+        inFlight = -1
+        inFlightFrame = null
+        nextMotor = 0
+        failCount = 0
+        busyRetries = 0
+    }
+
+    private fun startTimersLocked() {
+        stopTimersLocked()
+        handler.postDelayed(keepaliveRunnable, KEEPALIVE_MS)
+        handler.postDelayed(watchdogRunnable, WATCHDOG_MS)
+    }
+
+    private fun stopTimersLocked() {
+        handler.removeCallbacks(keepaliveRunnable)
+        handler.removeCallbacks(watchdogRunnable)
+    }
+
+    // ================================================================ 声控 / 归零
+    private fun startAudioLocked() {
+        if (_state.value.conn != BleConnState.READY) return
+        cancelManualTimersLocked()
+        val now = SystemClock.elapsedRealtime()
+        audioActive = true
+        leaseDeadline = now + LEASE_TTL_MS
+        for (m in 0..2) {
+            desired[m] = 0
+            dirty[m] = true
+        }
+        updateState { it.copy(audioActive = true, levels = Levels()) }
+        pumpLocked()
+    }
+
+    private fun sendAudioFrameLocked(suction: Int, vibration: Int, electric: Int) {
+        if (_state.value.conn != BleConnState.READY || !audioActive) return
+        val now = SystemClock.elapsedRealtime()
+        leaseDeadline = now + LEASE_TTL_MS
+        val vals = intArrayOf(suction, vibration, electric)
+        var changed = false
+        for (m in 0..2) {
+            if (desired[m] != vals[m]) {
+                desired[m] = vals[m]
+                dirty[m] = true
+                changed = true
+            }
+        }
+        if (changed) {
+            updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+            pumpLocked()
+        }
+    }
+
+    private fun stopAudioLocked() {
+        cancelManualTimersLocked()
+        val now = SystemClock.elapsedRealtime()
+        audioActive = false
+        leaseDeadline = 0L
+        for (m in 0..2) {
+            desired[m] = 0
+            dirty[m] = true
+        }
+        if (_state.value.conn == BleConnState.READY) {
+            updateState { it.copy(levels = Levels(), audioActive = false) }
+            pumpLocked()
+        } else if (_state.value.levels != Levels() || _state.value.audioActive) {
+            updateState { it.copy(levels = Levels(), audioActive = false) }
+        }
+    }
+
+    // ================================================================ 小游戏短触发
+    private fun gamePulseLocked(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
+        if (_state.value.conn != BleConnState.READY || audioActive) return
+        val dur = durationMs.coerceIn(40L, GAME_MAX_DURATION_MS)
+        cancelManualTimersLocked()
+        val now = SystemClock.elapsedRealtime()
+        manualActive = true
+        manualElectricRepeating = false
+        manualElectricLevel = 0
+        manualDeadline = now + dur
+        desired[0] = suction
+        desired[1] = vibration
+        desired[2] = electric
+        for (m in 0..2) dirty[m] = true
+        updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+        handler.postDelayed(manualReleaseRunnable, dur)
+        if (desired[2] > 0 && dur > GAME_ELECTRIC_PULSE_MS) {
+            handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
+        }
+        pumpLocked()
+    }
+
+    private fun gamePenaltyLocked(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
+        if (_state.value.conn != BleConnState.READY || audioActive) return
+        val dur = durationMs.coerceIn(40L, GAME_MAX_DURATION_MS)
+        cancelManualTimersLocked()
+        val now = SystemClock.elapsedRealtime()
+        manualActive = true
+        manualElectricRepeating = electric > 0
+        manualElectricLevel = electric
+        manualDeadline = now + dur
+        desired[0] = suction
+        desired[1] = vibration
+        desired[2] = electric
+        for (m in 0..2) dirty[m] = true
+        updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+        handler.postDelayed(manualReleaseRunnable, dur)
+        if (electric > 0) handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
+        pumpLocked()
+    }
+
+    private fun gameHoldLocked(suction: Int, vibration: Int, electric: Int) {
+        if (_state.value.conn != BleConnState.READY || audioActive) return
+        cancelManualTimersLocked()
+        manualActive = true
+        manualElectricRepeating = electric > 0
+        manualElectricLevel = electric
+        manualDeadline = Long.MAX_VALUE // 持续保持，直到下一次命中/失败/停止
+        desired[0] = suction
+        desired[1] = vibration
+        desired[2] = electric
+        for (m in 0..2) dirty[m] = true
+        updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+        if (electric > 0) handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
+        pumpLocked()
+    }
+
+    private fun snakeOutputLocked(suction: Int, vibration: Int, electric: Int) {
+        if (_state.value.conn != BleConnState.READY || audioActive) return
+        cancelManualTimersLocked()
+        manualActive = true
+        manualElectricRepeating = false
+        manualElectricLevel = 0
+        manualDeadline = Long.MAX_VALUE
+        desired[0] = suction
+        desired[1] = vibration
+        desired[2] = electric
+        for (m in 0..2) dirty[m] = true
+        updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
+        pumpLocked()
+    }
+
+    private fun finishManualPulseLocked() {
+        cancelManualTimersLocked()
+        for (m in 0..2) {
+            desired[m] = 0
+            dirty[m] = true
+        }
+        if (_state.value.conn == BleConnState.READY) {
+            updateState { it.copy(levels = Levels()) }
+            pumpLocked()
+        } else if (_state.value.levels != Levels()) {
+            updateState { it.copy(levels = Levels()) }
+        }
+    }
+
+    private fun cancelManualTimersLocked() {
+        handler.removeCallbacks(manualReleaseRunnable)
+        handler.removeCallbacks(manualElectricOffRunnable)
+        handler.removeCallbacks(manualElectricOnRunnable)
+        manualActive = false
+        manualElectricRepeating = false
+        manualElectricLevel = 0
+        manualDeadline = 0L
+    }
+}

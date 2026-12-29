@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#0b0810">
+  <meta name="color-scheme" content="dark">
+  <title>啵啵贝 Pro · 声控台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23ff86ad'/%3E%3Cstop offset='1' stop-color='%238f7bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%23140f1c'/%3E%3Cpath d='M12 32c6-15 11-15 17 0s11 15 17 0' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body data-role="">
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M4 16c3.2-8 6-8 9 0s5.8 8 9 0 4.2-5 6-1.5"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>声控台</h1>
+        <p>BOBOBEI PRO <span>·</span> AUDIO STUDIO</p>
+      </div>
+    </div>
+    <div class="badges" id="badges">
+      <span class="badge badge-role" id="badge-role">—</span>
+      <span class="badge" id="badge-ws"><i class="dot dot-gray" id="dot-ws"></i><span id="ws-text">连接中</span></span>
+      <span class="badge" id="badge-device"><i class="dot dot-gray" id="dot-device"></i><span id="device-badge-text">设备未连接</span></span>
+    </div>
+  </header>
+
+  <div class="banner-wrap">
+    <div class="banner banner-warn hidden" id="secure-warning">
+      <strong>当前页面不是 HTTPS。</strong>本机 localhost 可直接用麦克风；手机通过局域网 IP 访问时浏览器会禁用麦克风与系统声采集，本地音乐 / 演示节拍仍然可用。远程使用请套一层 HTTPS 隧道。
+    </div>
+    <div class="banner banner-danger hidden" id="device-warning" role="alert">
+      <span class="banner-ico">!</span>
+      <span id="device-warning-text"></span>
+    </div>
+  </div>
+
+  <!-- 登录 / 输入令牌 -->
+  <section class="login-wrap hidden" id="login-view">
+    <form class="card login-card" id="login-form" autocomplete="off">
+      <div class="login-logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 16c3.2-8 6-8 9 0s5.8 8 9 0 4.2-5 6-1.5"/>
+        </svg>
+      </div>
+      <h2>进入声控台</h2>
+      <p class="login-sub">输入启动终端里打印的<strong>主人令牌</strong>；访客请直接打开收到的邀请链接。</p>
+      <label class="field">
+        <span>访问令牌</span>
+        <input type="password" id="login-token" placeholder="粘贴令牌" autocomplete="off" spellcheck="false" required>
+      </label>
+      <label class="field">
+        <span>昵称（可选，显示给远程伙伴）</span>
+        <input type="text" id="login-name" placeholder="主人 / 访客" maxlength="16" autocomplete="off">
+      </label>
+      <p class="form-error hidden" id="login-error" role="alert"></p>
+      <button class="btn btn-primary btn-block" id="login-submit" type="submit">进入</button>
+      <p class="fineprint">令牌只保存在本机浏览器 localStorage，不会上传到任何第三方服务。</p>
+    </form>
+  </section>
+
+  <!-- 主界面 -->
+  <main id="main-view" class="hidden">
+    <div class="layout">
+      <div class="col col-main">
+
+        <!-- 手动控制 -->
+        <section class="card control-card" id="control-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="title-ico ico-accent" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+              </span>
+              <div><h2>手动控制</h2><p>三路独立输出 · 拖动即刻生效</p></div>
+            </div>
+            <span class="pill pill-soft" id="control-mode-pill">待机</span>
+          </div>
+          <div class="lock-note hidden" id="manual-lock-note">
+            <span class="lock-dot"></span><span id="manual-lock-text">音频律动进行中，滑杆暂时由声控接管</span>
+          </div>
+
+          <div class="motors">
+            <div class="motor motor--suction" data-motor="suction">
+              <div class="motor-head">
+                <div class="motor-name">
+                  <span class="motor-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 12c2.4-5.6 4.8-5.6 7.2 0s4.8 5.6 7.2 0 3.6-4.2 5.2-1.6"/><path d="M3 17c2.4-3.6 4.8-3.6 7.2 0s4.8 3.6 7.2 0 3.6-2.8 5.2-1" opacity=".45"/></svg></span>
+                  <div><b>吮吸</b><small>SUCTION</small></div>
+                </div>
+                <div class="motor-value"><span id="val-suction">0</span><small>%</small></div>
+              </div>
+              <input type="range" id="range-suction" data-motor="suction" min="0" max="100" step="1" value="0" aria-label="吮吸强度">
+              <div class="motor-foot"><span>0</span><span id="cap-suction">上限 100</span></div>
+            </div>
+
+            <div class="motor motor--vibration" data-motor="vibration">
+              <div class="motor-head">
+                <div class="motor-name">
+                  <span class="motor-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="8.5" y="4" width="7" height="16" rx="2"/><path d="M4.5 8v8M2 10.5v3M19.5 8v8M22 10.5v3" opacity=".7"/></svg></span>
+                  <div><b>震动</b><small>VIBRATION</small></div>
+                </div>
+                <div class="motor-value"><span id="val-vibration">0</span><small>%</small></div>
+              </div>
+              <input type="range" id="range-vibration" data-motor="vibration" min="0" max="100" step="1" value="0" aria-label="震动强度">
+              <div class="motor-foot"><span>0</span><span id="cap-vibration">上限 100</span></div>
+            </div>
+
+            <div class="motor motor--electric" data-motor="electric">
+              <div class="motor-head">
+                <div class="motor-name">
+                  <span class="motor-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg></span>
+                  <div><b>电流</b><small>ELECTRIC</small></div>
+                </div>
+                <div class="motor-value"><span id="val-electric">0</span><small>%</small></div>
+              </div>
+              <input type="range" id="range-electric" data-motor="electric" min="0" max="30" step="1" value="0" aria-label="电流强度">
+              <div class="motor-foot"><span>0</span><span id="cap-electric">上限 30</span></div>
+            </div>
+          </div>
+          <p class="fineprint control-tip">微电流刺激请务必从低强度、短时间开始；感到不适立即点击底部「全部停止」。</p>
+        </section>
+
+        <!-- 音频律动 -->
+        <section class="card audio-card" id="audio-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="title-ico ico-accent" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 12v2M7 8v9M11 4v16M15 7v12M19 10v6M21.5 12v2" opacity=".95"/></svg>
+              </span>
+              <div><h2>音频律动</h2><p>低频吮吸 · 中频震动 · 高频脉冲</p></div>
+            </div>
+            <span class="pill pill-soft" id="audio-pill">未开启</span>
+          </div>
+
+          <div class="source-tabs" id="source-tabs" role="tablist" aria-label="音源">
+            <button type="button" class="source-tab active" data-source="demo" role="tab">演示节拍</button>
+            <button type="button" class="source-tab" data-source="file" role="tab">本地音乐</button>
+            <button type="button" class="source-tab" data-source="mic" id="tab-mic" role="tab">麦克风拾音</button>
+            <button type="button" class="source-tab" data-source="system" id="tab-system" role="tab">系统声音</button>
+          </div>
+
+          <div class="source-panel" id="source-panel-demo">
+            <p>内置 122 BPM 合成节拍（底鼓 + 贝斯 + 琶音 + 踩镲），<strong>无需任何权限</strong>，用来快速确认三路映射与手感。</p>
+          </div>
+          <div class="source-panel hidden" id="source-panel-file">
+            <p>选择手机或电脑里的音乐文件，在本页面内播放并实时分析频谱——<strong>最稳定、最贴合「当前播放声音」的方式</strong>。文件不会上传。</p>
+            <div class="file-row">
+              <label class="file-pick" for="file-input" id="file-pick">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                <span>选择音频文件</span>
+              </label>
+              <input type="file" id="file-input" accept="audio/*" hidden>
+              <span class="file-name" id="file-name">未选择文件</span>
+            </div>
+            <audio id="music-player" class="music-player hidden" controls playsinline preload="metadata"></audio>
+          </div>
+          <div class="source-panel hidden" id="source-panel-mic">
+            <p>用手机麦克风拾取外放的音乐 / 环境声。需要 <strong>HTTPS 或 localhost</strong> 且授权麦克风；请关闭静音、把音量外放到足够大。手机切到其他 App 后浏览器通常会暂停拾音，因此本模式需保持<strong>本页在前台</strong>。</p>
+          </div>
+          <div class="source-panel hidden" id="source-panel-system">
+            <p>桌面版 Chrome / Edge 的「共享标签页 / 窗口 / 整个屏幕声音」：选择正在放音乐的标签页并勾选<strong>分享音频</strong>。这是浏览器里最接近「捕获当前系统正在播放的声音」的方式；手机浏览器一般不支持。</p>
+          </div>
+
+          <div class="viz-shell">
+            <canvas id="viz-canvas" aria-label="频谱可视化"></canvas>
+            <div class="viz-idle" id="viz-idle"><span>等待音源 · 选择下方音源后开启声控</span></div>
+            <div class="viz-band-marks" aria-hidden="true"><span>40Hz</span><span>160Hz</span><span>2kHz</span><span>10kHz</span></div>
+          </div>
+          <div class="viz-legend">
+            <span class="lg lg-suction"><i></i>低频 40–160 Hz <em>→</em> 吮吸</span>
+            <span class="lg lg-vibration"><i></i>中频 250–2000 Hz <em>→</em> 震动</span>
+            <span class="lg lg-electric"><i></i>高频 3–10 kHz 瞬态 <em>→</em> 电流</span>
+          </div>
+
+          <div class="aout-grid" aria-label="实时输出">
+            <div class="aout aout--suction"><div class="aout-head"><span>吮吸输出</span><b><span id="aout-val-suction">0</span>%</b></div><div class="aout-track"><i id="aout-bar-suction"></i></div></div>
+            <div class="aout aout--vibration"><div class="aout-head"><span>震动输出</span><b><span id="aout-val-vibration">0</span>%</b></div><div class="aout-track"><i id="aout-bar-vibration"></i></div></div>
+            <div class="aout aout--electric"><div class="aout-head"><span>电流输出</span><b><span id="aout-val-electric">0</span>%</b></div><div class="aout-track"><i id="aout-bar-electric"></i></div></div>
+          </div>
+
+          <div class="audio-remote-note hidden" id="audio-remote-note"></div>
+
+          <details class="settings" id="audio-settings">
+            <summary>
+              <span>灵敏度 · 映射 · 限幅</span>
+              <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="settings-body">
+              <div class="setting-row">
+                <span class="setting-name">总灵敏度</span>
+                <input type="range" class="mini-range" id="audio-sensitivity" min="0.4" max="2.2" step="0.05" value="1">
+                <output id="sens-val">1.00×</output>
+              </div>
+              <div class="setting-row">
+                <span class="setting-name">监听音量 <small>仅演示 / 本地音乐</small></span>
+                <input type="range" class="mini-range" id="audio-volume" min="0" max="100" step="1" value="65">
+                <output id="vol-val">65%</output>
+              </div>
+              <div class="setting-sep"></div>
+
+              <div class="map-row map--suction">
+                <label class="switch" title="启用吮吸声控"><input type="checkbox" id="ae-suction" checked><span></span></label>
+                <div class="map-name"><b>吮吸</b><small>低频包络 · 慢起慢落</small></div>
+                <input type="range" class="mini-range" id="am-suction" min="0" max="100" step="1" value="85" aria-label="吮吸声控最大输出">
+                <output id="amv-suction">85</output>
+              </div>
+              <div class="map-row map--vibration">
+                <label class="switch" title="启用震动声控"><input type="checkbox" id="ae-vibration" checked><span></span></label>
+                <div class="map-name"><b>震动</b><small>中频能量 · 快速跟随</small></div>
+                <input type="range" class="mini-range" id="am-vibration" min="0" max="100" step="1" value="70" aria-label="震动声控最大输出">
+                <output id="amv-vibration">70</output>
+              </div>
+              <div class="map-row map--electric">
+                <label class="switch" title="启用电流声控"><input type="checkbox" id="ae-electric"><span></span></label>
+                <div class="map-name"><b>电流 <span class="tag-warn">谨慎启用</span></b><small>高频瞬态 · 限时短脉冲</small></div>
+                <input type="range" class="mini-range" id="am-electric" min="0" max="15" step="1" value="10" aria-label="电流声控最大输出">
+                <output id="amv-electric">10</output>
+              </div>
+              <div class="electric-warning hidden" id="electric-warning">
+                电流通道已启用：只有高频瞬态（如踩镲、尖锐音头）才触发短脉冲，两次脉冲之间有冷却。请从最大输出 ≤10% 试起，确认体感与设备接触良好后再考虑调高；服务器硬上限 <b id="electric-hard-cap">15</b>%。
+              </div>
+            </div>
+          </details>
+
+          <div class="audio-actions">
+            <button type="button" class="btn btn-primary btn-grow" id="btn-audio-start">
+              <span class="btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.53.85l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z"/></svg></span>
+              <span id="audio-start-label">开启声控</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-grow hidden" id="btn-audio-stop">停止声控并归零</button>
+          </div>
+          <p class="fineprint" id="audio-start-hint">先连接设备，再选音源并点击开启。声控运行期间请保持本页在前台、屏幕常亮。</p>
+        </section>
+      </div>
+
+      <aside class="col col-side">
+        <!-- 设备 -->
+        <section class="card device-card owner-only" id="device-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="title-ico ico-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg>
+              </span>
+              <div><h2>蓝牙设备</h2><p id="device-mode-sub">连接你的啵啵贝 Pro</p></div>
+            </div>
+            <span class="pill pill-soft" id="device-pill">未连接</span>
+          </div>
+          <div class="device-status" id="device-status-text">等待连接…</div>
+
+          <div class="device-actions" id="ble-actions">
+            <button type="button" class="btn btn-soft" id="btn-scan">扫描附近设备</button>
+            <button type="button" class="btn btn-ghost" id="btn-auto">直连 SOSEXY</button>
+          </div>
+          <div class="device-actions hidden" id="sim-actions">
+            <button type="button" class="btn btn-soft btn-grow" id="btn-sim-connect">连接模拟设备</button>
+          </div>
+          <div class="device-actions hidden" id="web-actions">
+            <a class="btn btn-soft btn-grow" id="link-bridge" href="/bridge.html" target="_blank" rel="noopener">打开蓝牙桥接页 ↗</a>
+          </div>
+          <button type="button" class="btn btn-ghost btn-danger-ghost hidden" id="btn-disconnect">断开设备</button>
+          <div class="scan-results hidden" id="scan-results"></div>
+          <p class="fineprint" id="device-mode-hint"></p>
+        </section>
+
+        <!-- 远程 -->
+        <section class="card remote-card owner-only" id="remote-card">
+          <div class="card-head">
+            <div class="card-title">
+              <span class="title-ico ico-soft" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.8 5.12"/><path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07l1.31-1.31"/></svg>
+              </span>
+              <div><h2>远程控制</h2><p>发一条邀请链接给对方</p></div>
+            </div>
+          </div>
+          <p class="remote-copy">对方打开链接后可以手动调三路、也能用自己的手机主持声控。<strong>访客令牌只能控制设备，不能扫描/连接/管理邀请</strong>；随时可撤销。</p>
+          <button type="button" class="btn btn-primary btn-block" id="btn-invite">生成远程邀请链接</button>
+          <div class="invite-result hidden" id="invite-result">
+            <div class="invite-link-box">
+              <input type="text" id="invite-link" readonly spellcheck="false" aria-label="访客邀请链接">
+              <button type="button" class="btn btn-soft btn-copy" id="btn-copy-invite">复制</button>
+            </div>
+            <p class="invite-meta" id="invite-expiry"></p>
+          </div>
+          <div class="invite-list" id="invite-list"></div>
+          <details class="info-details">
+            <summary>怎么让外面的人访问到这台机器？</summary>
+            <div class="info-body">
+              <p>服务本身监听 <code>0.0.0.0</code>，同一 Wi-Fi 下手机可直接打开局域网地址。跨网络时选一种：</p>
+              <p><b>① Cloudflare Tunnel（最简单，临时 HTTPS）</b><br><code>cloudflared tunnel --url http://localhost:8787</code><br>把输出的 <code>https://xxxx.trycloudflare.com</code> 发给自己，用该地址打开并生成邀请链接。</p>
+              <p><b>② Tailscale（自己的私有组网）</b><br>本机与对方设备装 Tailscale 后，用本机 Tailscale IP 访问。</p>
+              <p><b>③ 云服务器 / 反向代理</b><br>frp、nginx、Caddy 反代到本端口，记得开启 WebSocket 转发。</p>
+              <p class="fineprint">HTTPS 隧道还有个好处：远程页面也能用麦克风采集。访客令牌随服务器重启失效；主人令牌可通过 <code>--token</code> 固定。</p>
+            </div>
+          </details>
+        </section>
+
+        <!-- 提示 -->
+        <section class="card tips-card">
+          <h2 class="tips-title">使用前请知道</h2>
+          <ul class="tips">
+            <li><b>手机放歌</b>：最稳的是在本页「本地音乐」里播放；其他 App 正在播放的声音，手机浏览器拿不到系统级音频，只能用「麦克风 / 外放拾音」近似。</li>
+            <li><b>掉线保护</b>：声控依赖主持人持续发送帧；断网、切后台或关闭页面时，服务端约 1.6 秒内自动归零。</li>
+            <li><b>微电流</b>：声控电流默认关闭且限幅较低，只响应高频瞬态；绝不建议在高强度下长时间连续使用。</li>
+            <li><b>断链风险</b>：BLE 链路断开时设备可能保持最后强度继续运行，请确保能立即触及机身电源键。</li>
+          </ul>
+          <p class="fineprint tips-foot">仅限成年人在知情、自愿的前提下使用 · 本项目为非官方社区实现，与 FUNF 无关</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="stop-bar hidden" id="stop-bar">
+    <button type="button" class="btn-stop-big" id="btn-stop">
+      <span class="stop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg></span>
+      <span class="stop-main">全部停止</span>
+      <span class="stop-sub">STOP ALL</span>
+    </button>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1387 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_app"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:id="@+id/rootScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingTop="22dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="26dp">
+
+        <!-- ================= 顶部品牌 ================= -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_logo"
+                android:gravity="center"
+                android:text="〰"
+                android:textColor="@color/white"
+                android:textSize="25sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/headerTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.05"
+                    android:text="连接设备"
+                    android:textColor="@color/text"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/headerSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:letterSpacing="0.13"
+                    android:text="CONNECT DEVICE"
+                    android:textColor="@color/faint"
+                    android:textSize="9sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 状态徽章 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/badgeConn"
+                style="@style/Badge"
+                android:text="未连接" />
+
+            <TextView
+                android:id="@+id/badgeDevice"
+                style="@style/Badge"
+                android:layout_marginStart="6dp"
+                android:text="设备离线" />
+
+            <TextView
+                android:id="@+id/badgeCapture"
+                style="@style/Badge"
+                android:layout_marginStart="6dp"
+                android:text="采集待机" />
+        </LinearLayout>
+
+        <!-- 控制方式切换 -->
+        <LinearLayout
+            android:id="@+id/modeRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnModeLocal"
+                style="@style/BoboButton"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:text="直连本机（推荐）"
+                android:textSize="13sp" />
+
+            <Space
+                android:layout_width="8dp"
+                android:layout_height="1dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnModeRemote"
+                style="@style/BoboButton.Ghost"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:text="远程中继（电脑）"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 警告横幅 -->
+        <TextView
+            android:id="@+id/warningBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_warning"
+            android:lineSpacingExtra="3dp"
+            android:paddingStart="13dp"
+            android:paddingTop="11dp"
+            android:paddingEnd="13dp"
+            android:paddingBottom="11dp"
+            android:textColor="#FFDCE3"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <!-- ================= 直连啵啵贝（本机蓝牙） ================= -->
+        <LinearLayout
+            android:id="@+id/cardLocal"
+            style="@style/Card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="连接啵啵贝（本机蓝牙）" />
+
+                <TextView
+                    android:id="@+id/localPill"
+                    style="@style/Badge"
+                    android:text="未连接" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/CardSub"
+                android:text="App 直接通过蓝牙连接啵啵贝：扫描后会列出附近所有 BLE 蓝牙设备，由你自己选择要连接的那一台（通常名字以 SOSEXY 开头；带“疑似啵啵贝”的只是识别线索）。点选后直接建立连接，无需在系统设置里单独配对；也不需要电脑或 Python 服务。连接成功后会先强制把三路归零。" />
+
+            <TextView
+                android:id="@+id/localStatus"
+                style="@style/CardSub"
+                android:layout_marginTop="10dp"
+                android:text="未连接。请确保玩具已开机，且没有被官方 App 或其他设备占用蓝牙；点击“扫描蓝牙设备”后从列表选择你的设备。" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBleScan"
+                    style="@style/BoboButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="扫描蓝牙设备" />
+
+                <Space
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnBleDisconnect"
+                    style="@style/BoboButton.Danger"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="归零并断开"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/scanList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- ================= 连接声控台 ================= -->
+        <LinearLayout
+            android:id="@+id/cardRemote"
+            style="@style/Card"
+            android:visibility="gone">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="连接声控台" />
+
+            <TextView
+                style="@style/CardSub"
+                android:text="填写运行 Python 服务的电脑地址与访问令牌。采集端只向现有服务发送三路强度，蓝牙连接、限幅、租约归零仍由服务端负责。" />
+
+            <EditText
+                android:id="@+id/editServer"
+                style="@style/Input"
+                android:hint="服务器地址  http://192.168.1.10:8787"
+                android:inputType="textUri|textNoSuggestions" />
+
+            <EditText
+                android:id="@+id/editToken"
+                style="@style/Input"
+                android:hint="访问令牌（主人 token 或访客邀请 token）"
+                android:inputType="textNoSuggestions|textVisiblePassword" />
+
+            <EditText
+                android:id="@+id/editName"
+                style="@style/Input"
+                android:hint="昵称（显示给远程伙伴）"
+                android:inputType="textPersonName"
+                android:maxLength="16" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConnect"
+                style="@style/BoboButton"
+                android:layout_marginTop="13dp"
+                android:text="连接并同步" />
+
+            <TextView
+                android:id="@+id/connDetail"
+                style="@style/CardSub"
+                android:layout_marginTop="10dp"
+                android:text="未连接。填写地址和令牌后点击连接。" />
+        </LinearLayout>
+
+        <!-- ================= 声控采集 ================= -->
+        <LinearLayout
+            android:id="@+id/cardCapture"
+            style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="声控采集" />
+
+            <TextView
+                style="@style/CardSub"
+                android:text="系统音频采集可捕获其他 App 正在播放的音乐（Android 10+），并显示悬浮控制窗。每次开启都需要在系统弹窗中确认；受 DRM 保护或声明禁止采集的 App 可能只能采到静音。" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSystemCapture"
+                style="@style/BoboButton"
+                android:layout_marginTop="13dp"
+                android:text="开始系统音频采集" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMicCapture"
+                style="@style/BoboButton.Ghost"
+                android:layout_marginTop="9dp"
+                android:text="麦克风拾音（兜底）" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/overlayStatus"
+                    style="@style/CardSub"
+                    android:layout_width="0dp"
+                    android:layout_marginTop="0dp"
+                    android:layout_weight="1"
+                    android:text="悬浮窗权限：检测中…" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnOverlayPerm"
+                    style="@style/BoboButton.Ghost"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="去授权"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/captureStatus"
+                style="@style/CardSub"
+                android:layout_marginTop="8dp"
+                android:text="采集未启动。" />
+        </LinearLayout>
+
+        <!-- ================= 实时输出 ================= -->
+        <LinearLayout
+            android:id="@+id/cardLive"
+            style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="实时输出" />
+
+            <TextView
+                style="@style/CardSub"
+                android:text="当前控制通道的实时强度（直连蓝牙，或远程中继服务器）。声控开启后，三路数值随播放的音乐起伏。" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="15dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/MotorLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="吮吸"
+                    android:textColor="@color/suction" />
+
+                <TextView
+                    android:id="@+id/liveSuction"
+                    style="@style/MotorValue"
+                    android:text="0%"
+                    android:textColor="@color/suction" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/barSuction"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:padding="0dp"
+                android:progress="0"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/suction" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="13dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/MotorLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="震动"
+                    android:textColor="@color/vibration" />
+
+                <TextView
+                    android:id="@+id/liveVibration"
+                    style="@style/MotorValue"
+                    android:text="0%"
+                    android:textColor="@color/vibration" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/barVibration"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:padding="0dp"
+                android:progress="0"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/vibration" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="13dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/MotorLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="电流"
+                    android:textColor="@color/electric" />
+
+                <TextView
+                    android:id="@+id/liveElectric"
+                    style="@style/MotorValue"
+                    android:text="0%"
+                    android:textColor="@color/electric" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/barElectric"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:padding="0dp"
+                android:progress="0"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/electric" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnStopAll"
+                style="@style/BoboButton.Danger"
+                android:layout_marginTop="16dp"
+                android:text="全部停止" />
+        </LinearLayout>
+
+        <!-- ================= 声控映射 ================= -->
+        <LinearLayout
+            android:id="@+id/cardMapping"
+            style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="声控映射与运行强度" />
+
+            <TextView
+                style="@style/CardSub"
+                android:text="先人工选定吮吸、震动、电流的“运行强度”（声控最强时的输出）；捕获声音的响度或频率越高，实际输出越接近所选强度，声音越轻或频率越低，输出越低（最低归零）。电流默认关闭，保持短脉冲保护。" />
+
+            <TextView
+                style="@style/SettingLabel"
+                android:layout_marginTop="14dp"
+                android:text="声控驱动依据（什么让运行强度升高）" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDriveBoth"
+                    style="@style/BoboButton.Ghost"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="响度 + 频率"
+                    android:textSize="12sp" />
+
+                <Space
+                    android:layout_width="6dp"
+                    android:layout_height="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDriveLoud"
+                    style="@style/BoboButton.Ghost"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="仅响度"
+                    android:textSize="12sp" />
+
+                <Space
+                    android:layout_width="6dp"
+                    android:layout_height="1dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDriveFreq"
+                    style="@style/BoboButton.Ghost"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="1"
+                    android:text="仅频率"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/driveHint"
+                style="@style/FinePrint"
+                android:layout_marginTop="6dp"
+                android:text="默认：响度与频率各占一半。声音越响、音越高/高频越多 → 输出越高；声音越轻、越低沉 → 输出越低。" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="灵敏度（响应增益）" />
+
+                <TextView
+                    android:id="@+id/sensValue"
+                    style="@style/SettingValue"
+                    android:text="1.00×" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekSens"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:layout_marginTop="2dp"
+                android:max="220"
+                android:min="40"
+                android:progress="100"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/accent"
+                android:thumbTint="@color/accent" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="4dp"
+                android:background="#14FFFFFF" />
+
+            <!-- 吮吸 -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchSuction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="吮吸 · 启用（慢起慢落跟随）"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowMaxSuction"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="运行强度（声控最强时）"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/valMaxSuction"
+                    style="@style/SettingValue"
+                    android:textColor="@color/suction"
+                    android:text="85%" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekMaxSuction"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:max="100"
+                android:progress="85"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/suction"
+                android:thumbTint="@color/suction" />
+
+            <!-- 震动 -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchVibration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="震动 · 启用（快速跟随）"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowMaxVibration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="运行强度（声控最强时）"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/valMaxVibration"
+                    style="@style/SettingValue"
+                    android:textColor="@color/vibration"
+                    android:text="70%" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekMaxVibration"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:max="100"
+                android:progress="70"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/vibration"
+                android:thumbTint="@color/vibration" />
+
+            <!-- 电流 -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchElectric"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="电流 · 启用（脉冲保护，谨慎）"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/rowMaxElectric"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="运行强度（声控最强时）"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/valMaxElectric"
+                    style="@style/SettingValue"
+                    android:textColor="@color/electric"
+                    android:text="10%" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekMaxElectric"
+                android:layout_width="match_parent"
+                android:layout_height="32dp"
+                android:max="15"
+                android:progress="10"
+                android:progressBackgroundTint="#26FFFFFF"
+                android:progressTint="@color/electric"
+                android:thumbTint="@color/electric" />
+
+            <TextView
+                android:id="@+id/electricWarning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_warning_violet"
+                android:lineSpacingExtra="3dp"
+                android:paddingStart="12dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="10dp"
+                android:text="电流通道已启用：仍以安全短脉冲输出（最长 75ms、两次至少间隔 200ms，每秒最多 5 次）；脉冲高度 = 所选电流运行强度 × 声控驱动值，声音越响或频率越高脉冲越强。请从 ≤10% 试起；直连模式本地硬上限 15%，远程中继还会由服务端再次限幅。"
+                android:textColor="#EFE1FF"
+                android:textSize="11.5sp"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/FinePrint"
+                android:layout_marginTop="12dp"
+                android:text="设置会自动保存，并在下一次采集时生效；采集中修改也会实时生效。" />
+        </LinearLayout>
+
+        <!-- ================= 小游戏 · 打地鼠 ================= -->
+        <LinearLayout
+            android:id="@+id/pageGame"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <!-- 小游戏菜单：打地鼠 / 贪吃蛇 -->
+            <LinearLayout
+                android:id="@+id/gameMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="小游戏 · 选择游戏" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="选择一款小游戏。两者都仅支持「直连本机」模式，并且需要蓝牙已连接就绪、声控采集未运行；游玩中离开小游戏页或退到后台会立即停止并归零。" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGameMole"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="16dp"
+                        android:text="打地鼠" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGameSnake"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/vibration"
+                        android:text="贪吃蛇"
+                        android:textColor="#1B1020" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="12dp"
+                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表（吮吸/震动满档节拍，可选微电流）；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 子页面 1：打地鼠 -->
+            <LinearLayout
+                android:id="@+id/pageMole"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMoleBack"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="← 返回小游戏菜单" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginStart="12dp"
+                        android:text="打地鼠 · 无尽模式"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="小游戏 · 打地鼠" />
+
+                <TextView
+                    style="@style/CardSub"
+                    android:text="无尽模式（默认）：漏掉一只地鼠或点「结束本局」都视为失败，立即启动惩罚模式，惩罚期间不能重新开始。先为三路选定最大强度、惩罚强度与惩罚时间；打中后强度持续输出，第 1 击为最大强度 5%，每连击 +5%，持续到下一次命中或失败。" />
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:layout_marginTop="14dp"
+                    android:text="先选定三路最大强度（人工设置）" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="吮吸最大强度"
+                        android:textColor="@color/muted" />
+
+                    <TextView
+                        android:id="@+id/valGameSuction"
+                        style="@style/SettingValue"
+                        android:textColor="@color/suction"
+                        android:text="40%" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekGameSuction"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:max="100"
+                    android:progress="40"
+                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressTint="@color/suction"
+                    android:thumbTint="@color/suction" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="震动最大强度"
+                        android:textColor="@color/muted" />
+
+                    <TextView
+                        android:id="@+id/valGameVibration"
+                        style="@style/SettingValue"
+                        android:textColor="@color/vibration"
+                        android:text="40%" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekGameVibration"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:max="100"
+                    android:progress="40"
+                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressTint="@color/vibration"
+                    android:thumbTint="@color/vibration" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="电流最大强度（0 = 不启用）"
+                        android:textColor="@color/muted" />
+
+                    <TextView
+                        android:id="@+id/valGameElectric"
+                        style="@style/SettingValue"
+                        android:textColor="@color/electric"
+                        android:text="0%" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekGameElectric"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:max="15"
+                    android:progress="0"
+                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressTint="@color/electric"
+                    android:thumbTint="@color/electric" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="#14FFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="惩罚模式强度（相对三路最大强度）"
+                        android:textColor="@color/text" />
+
+                    <TextView
+                        android:id="@+id/valGamePenalty"
+                        style="@style/SettingValue"
+                        android:textColor="@color/accent"
+                        android:text="100%" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekGamePenalty"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:max="100"
+                    android:progress="100"
+                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressTint="@color/accent"
+                    android:thumbTint="@color/accent" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="惩罚模式时间（默认 30 秒，惩罚期间不可重新开始）"
+                        android:textColor="@color/muted" />
+
+                    <TextView
+                        android:id="@+id/valGamePenaltyTime"
+                        style="@style/SettingValue"
+                        android:textColor="@color/accent"
+                        android:text="30秒" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekGamePenaltyTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="32dp"
+                    android:max="120"
+                    android:min="5"
+                    android:progress="30"
+                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressTint="@color/accent"
+                    android:thumbTint="@color/accent" />
+
+                <TextView
+                    style="@style/FinePrint"
+                    android:layout_marginTop="4dp"
+                    android:text="惩罚强度 100% 即“最高强度”：惩罚期间三路按各自最大强度 × 惩罚强度% 输出；吮吸/震动持续整个惩罚时间，电流仍以 75ms 通 / 175ms 断的安全脉冲循环。\n打中后持续输出：第 1 击为最大强度 5%，每连击 +5%，第 20 连击达到 100% 并保持；吮吸/震动保持当前强度直到下一次命中或失败，电流仍为 75ms 通 / 175ms 断的安全脉冲。\n漏掉一只地鼠，或点「结束本局」，都等同本局失败并立即进入惩罚模式；惩罚倒计时期间不能重新开始，结束后才能再来一局。" />
+
+                <TextView
+                    style="@style/CardSub"
+                    android:layout_marginTop="8dp"
+                    android:text="游戏模式：无尽模式（默认）—— 没有时间上限；漏掉一只地鼠或选择「结束本局」即失败并启动惩罚模式。" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="打地鼠" />
+
+                <TextView
+                    android:id="@+id/gameReadyStatus"
+                    style="@style/CardSub"
+                    android:text="正在加载小游戏…" />
+
+                <WebView
+                    android:id="@+id/gameWebView"
+                    android:layout_width="match_parent"
+                    android:layout_height="600dp"
+                    android:layout_marginTop="10dp"
+                    android:background="#0B0812" />
+
+                <TextView
+                    style="@style/FinePrint"
+                    android:layout_marginTop="8dp"
+                android:text="打地鼠界面基于开源项目 hudazaan/whack-a-mole（MIT License，Copyright (c) 2023 Piyush K. Das）改编，已改为无尽模式/连击强度/失败惩罚计时并接入本 App。\n仅支持「直连本机」模式，且需先停止声控采集；离开本页或退到后台会结束本局或惩罚并归零。" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <!-- 子页面 2：贪吃蛇《体温》 -->
+            <LinearLayout
+                android:id="@+id/pageSnake"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSnakeBack"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="← 返回小游戏菜单" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginStart="12dp"
+                        android:text="贪吃蛇 · 体温"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="贪吃蛇 · 每局标定（规则书 v3）" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="每局开始前设定，局中锁定不可改；一局结束（蜕皮 / 爆表结束 / 中止）后可调整下一局参数并直接重新开始。以下均为设备原始值 0–100（爆表可越过日常上限，直达惩罚上限）；惩罚模式时间可自选 1–120 秒，默认 10 秒。" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D吸 · 吮吸日常上限（1–100）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valSnakeDSuction"
+                            style="@style/SettingValue"
+                            android:text="20" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakeDSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="20"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P吸 · 吮吸惩罚上限（≥ D吸）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valSnakePSuction"
+                            style="@style/SettingValue"
+                            android:text="45" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakePSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="45"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D震 · 震动日常上限（1–100）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valSnakeDVibration"
+                            style="@style/SettingValue"
+                            android:text="30" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakeDVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="30"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P震 · 震动惩罚上限（≥ D震）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valSnakePVibration"
+                            style="@style/SettingValue"
+                            android:text="70" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakePVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="70"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="惩罚模式时间（爆表高压持续，默认 10 秒）"
+                            android:textColor="@color/accent" />
+
+                        <TextView
+                            android:id="@+id/valSnakePenaltyTime"
+                            style="@style/SettingValue"
+                            android:text="10秒" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakePenaltyTime"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="120"
+                        android:min="1"
+                        android:progress="10"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/accent"
+                        android:thumbTint="@color/accent" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="C电 · 微电流上限（0–100，0 = 关闭）"
+                            android:textColor="@color/electric" />
+
+                        <TextView
+                            android:id="@+id/valSnakeCElectric"
+                            style="@style/SettingValue"
+                            android:text="0" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekSnakeCElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="0"
+                        android:progress="0"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/electric"
+                        android:thumbTint="@color/electric" />
+
+                    <CheckBox
+                        android:id="@+id/checkSnakeElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="启用电流加罚（单独授权；默认关闭，仅在爆表期间按 C电 输出）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="4dp"
+                        android:text="约束：1 ≤ D吸 ≤ P吸 ≤ 100；1 ≤ D震 ≤ P震 ≤ 100；C电 独立 0–100；惩罚模式时间 1–120 秒（默认 10 秒，滑杆会自动保持 D ≤ P）。\n惩罚模式时间：撞毁爆表时满档高压持续的秒数，自选值替代规则书原来的按档位时长表（薄凉撞毁仍不触发爆表、记为中止）；爆表结束立即三路归零并可马上重开，无强制冷却。\n试起值（规则书建议，非推荐）：D吸 15–25、P吸 40–60、D震 20–35、P震 60–80、首次标定请把 C电 保持 0；原始值体感因人而异，按自身实测调整。" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="贪吃蛇 · 体温" />
+
+                    <TextView
+                        android:id="@+id/snakeReadyStatus"
+                        style="@style/CardSub"
+                        android:text="正在加载贪吃蛇…" />
+
+                    <WebView
+                        android:id="@+id/snakeWebView"
+                        android:layout_width="match_parent"
+                        android:layout_height="760dp"
+                        android:layout_marginTop="10dp"
+                        android:background="#0B0812" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="8dp"
+                        android:text="操作：方向键 / WASD / 滑屏 / 方向按钮控制方向；空格或界面按钮 = 蜕皮结算；X / 红色按钮 = 紧急停止（任何阶段有效，本局作废、不计成绩、无冷却）。本版本已删除暂停与强制冷却机制。\n规则书 v3 基础玩法：20×20 场地、五档体温、红果/金果/冰莓、吮吸呼吸与浪形、震动节拍、爆表满档；惩罚模式时间可自选（1–120 秒，默认 10 秒）。离开本页、退后台、断链或开始声控采集会立即三路归零并中止本局。" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ================= 使用步骤 ================= -->
+        <LinearLayout
+            android:id="@+id/cardHowTo"
+            style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="怎么用" />
+
+            <TextView
+                style="@style/CardSub"
+                android:text="1. 底部「连接设备」：确保啵啵贝开机 → 点“扫描蓝牙设备” → 授权后从附近蓝牙设备列表中选择自己的啵啵贝（直连本机，推荐）；或切“远程中继（电脑）”填地址 / 令牌连接。\n2. 底部「声控」：点“开始系统音频采集”并确认系统授权；在“声控映射与运行强度”里先选三路运行强度与驱动依据（响度 / 频率 / 两者）。\n3. 切到音乐 App 放歌：声音越响或频率越高，输出越接近所选强度；越轻或越低，输出越低。拖动悬浮窗标题可以移动，点标题可以收起 / 展开。\n4. 结束后点悬浮窗或本页“全部停止”；直连模式可在「连接设备」页点“归零并断开”。底部「小游戏」先进入菜单，可选打地鼠或贪吃蛇·体温（均需使用直连本机并先停止声控采集）。" />
+
+            <TextView
+                style="@style/CardSub"
+                android:layout_marginTop="12dp"
+                android:text="• 悬浮窗只是界面；真正抓取系统播放音频的是 Android 的 MediaProjection + AudioPlaybackCapture（Android 10 及以上）。\n• 通话、微信 / QQ 语音、铃声、DRM 内容以及声明禁止采集的 App 不会被采集。\n• 采集期间必须保留前台服务通知，系统会显示投屏 / 录音类状态提示；这不是隐藏或窃听工具。\n• 手机切后台或断网时服务端约 1.6 秒自动归零；若蓝牙链路断开设备可能继续运行，请保持能按到机身电源键。\n• 国产系统请在设置里允许本 App 自启动 / 后台运行并关闭电池优化，否则悬浮窗服务可能被清理。" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/FinePrint"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:text="仅限成年人在知情、自愿的前提下使用\n非官方社区实现 · 与 FUNF 无关" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ================= 底部导航 ================= -->
+    <LinearLayout
+        android:id="@+id/bottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0F0B18"
+        android:elevation="12dp"
+        android:orientation="vertical"
+        android:paddingBottom="4dp">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#22FFFFFF" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="5dp">
+
+            <LinearLayout
+                android:id="@+id/navConnect"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="连接设备"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <View
+                    android:id="@+id/navIndConnect"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:background="@drawable/bg_nav_indicator" />
+
+                <TextView
+                    android:id="@+id/navLabelConnect"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="连接设备"
+                    android:textColor="@color/accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navAudio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="声控"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <View
+                    android:id="@+id/navIndAudio"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:alpha="0"
+                    android:background="@drawable/bg_nav_indicator" />
+
+                <TextView
+                    android:id="@+id/navLabelAudio"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="声控"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navGame"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="小游戏"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <View
+                    android:id="@+id/navIndGame"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:alpha="0"
+                    android:background="@drawable/bg_nav_indicator" />
+
+                <TextView
+                    android:id="@+id/navLabelGame"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="小游戏"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
