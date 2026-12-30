@@ -52,6 +52,7 @@ class BoboApp : Application() {
     lateinit var snakeConfig: SnakeConfigStore
     lateinit var match3Config: Match3ConfigStore
     lateinit var flapConfig: FlapConfigStore
+    lateinit var jumpConfig: JumpConfigStore
 
     /** 采集服务写入，主界面与悬浮窗读取。 */
     val captureState = MutableStateFlow(CaptureUiState())
@@ -72,6 +73,7 @@ class BoboApp : Application() {
         snakeConfig = SnakeConfigStore(this)
         match3Config = Match3ConfigStore(this)
         flapConfig = FlapConfigStore(this)
+        jumpConfig = JumpConfigStore(this)
         client = StudioClient(this)
         ble = BoboBleManager(this)
         _controlMode.value = if (prefs.getString(KEY_MODE, "local") == "remote") ControlMode.REMOTE else ControlMode.LOCAL

@@ -1,0 +1,7 @@
+﻿Upstream project: tycofficial/tiaoyitiao
+URL: https://github.com/tycofficial/tiaoyitiao
+Commit: 16a52c13d045cbf5415954d0a3986c0427bcb9b8
+License: the upstream repository declares no project-level license; it states that the game is a browser compatibility fix of a user-provided single-file copy and that third-party rights are not cleared. See THIRD_PARTY_NOTICES-upstream.md.
+Files reviewed/adapted: index.html (embedded game logic, NOT the embedded fonts/images/audio/Three.js assets).
+Adapted concepts/constants: hold-to-charge input timing, bottle jump physics (gravity 720, velocityY 135+15*hold, velocityZ 70*hold, vertical velocity cap 180, forward velocity cap 150), block radius/distance and perfect-center tolerance idea, 2-second special-platform bonus timing, light grey-blue scene palette.
+What was NOT copied: the upstream bundle, Three.js, embedded fonts/images/audio, shop/skin/ranking/relay/invincible-mode code and assets. This WebView implementation is a fresh Canvas-2D adaptation for 啵啵贝 Pro and bundles no upstream binary/resource files.

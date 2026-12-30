@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private enum class HomeTab { CONNECT, AUDIO, GAME }
-    private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP }
+    private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP, JUMP }
 
     private lateinit var app: BoboApp
     private val client get() = app.client
@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageSnake: LinearLayout
     private lateinit var pageMatch3: LinearLayout
     private lateinit var pageFlap: LinearLayout
+    private lateinit var pageJump: LinearLayout
     private lateinit var btnGameMole: MaterialButton
     private lateinit var btnGameSnake: MaterialButton
     private lateinit var btnMoleBack: MaterialButton
@@ -96,6 +97,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMatch3Back: MaterialButton
     private lateinit var btnGameFlap: MaterialButton
     private lateinit var btnFlapBack: MaterialButton
+    private lateinit var btnGameJump: MaterialButton
+    private lateinit var btnJumpBack: MaterialButton
     private lateinit var headerTitle: TextView
     private lateinit var headerSubtitle: TextView
 
@@ -268,6 +271,47 @@ class MainActivity : AppCompatActivity() {
     private var activeFlapConfig = FlapConfig()
     private var flapConfigSyncing = false
 
+    // 跳一跳《蓄力》
+    private lateinit var seekJumpDSuction: SeekBar
+    private lateinit var seekJumpPSuction: SeekBar
+    private lateinit var seekJumpDVibration: SeekBar
+    private lateinit var seekJumpPVibration: SeekBar
+    private lateinit var seekJumpCElectric: SeekBar
+    private lateinit var seekJumpBaseT: SeekBar
+    private lateinit var seekJumpBurstT: SeekBar
+    private lateinit var valJumpDSuction: TextView
+    private lateinit var valJumpPSuction: TextView
+    private lateinit var valJumpDVibration: TextView
+    private lateinit var valJumpPVibration: TextView
+    private lateinit var valJumpCElectric: TextView
+    private lateinit var valJumpBaseT: TextView
+    private lateinit var valJumpBurstT: TextView
+    private lateinit var checkJumpElectric: CheckBox
+    private lateinit var checkJumpDwell: CheckBox
+    private lateinit var checkJumpTick: CheckBox
+    private lateinit var radioJumpMode: RadioGroup
+    private lateinit var radioJumpStandard: RadioButton
+    private lateinit var radioJumpHardcore: RadioButton
+    private lateinit var btnJumpBaseT2: MaterialButton
+    private lateinit var btnJumpBaseT4: MaterialButton
+    private lateinit var btnJumpBaseT6: MaterialButton
+    private lateinit var btnJumpBaseT8: MaterialButton
+    private lateinit var btnJumpBaseT10: MaterialButton
+    private lateinit var btnJumpBurstT5: MaterialButton
+    private lateinit var btnJumpBurstT10: MaterialButton
+    private lateinit var btnJumpBurstT15: MaterialButton
+    private lateinit var btnJumpBurstT20: MaterialButton
+    private lateinit var jumpReadyStatus: TextView
+    private lateinit var jumpWebView: WebView
+    @Volatile
+    private var jumpActive = false
+    private var jumpWebLoaded = false
+    private var lastJumpReadySig: String? = null
+    private var jumpLastAction: String = ""
+    private var jumpControlsEnabledState: Boolean? = null
+    private var activeJumpConfig = JumpConfig()
+    private var jumpConfigSyncing = false
+
     private var pendingMode: CaptureMode? = null
     private var pendingBleAction: (() -> Unit)? = null
     private var scanListSignature: String = ""
@@ -341,10 +385,12 @@ class MainActivity : AppCompatActivity() {
         setupSnakeConfigUi()
         setupMatch3ConfigUi()
         setupFlapConfigUi()
+        setupJumpConfigUi()
         setupWebView()
         setupSnakeWebView()
         setupMatch3WebView()
         setupFlapWebView()
+        setupJumpWebView()
         setupListeners()
         fillSavedConnection()
         updateOverlayStatus()
@@ -385,6 +431,7 @@ class MainActivity : AppCompatActivity() {
             resetSnakeOnLeave("App 已切到后台，本局已中止")
             resetMatch3OnLeave("App 已切到后台，本局已中止")
             resetFlapOnLeave("App 已切到后台，本局已中止")
+            resetJumpOnLeave("App 已切到后台，本局已中止")
         }
         super.onPause()
     }
@@ -411,6 +458,7 @@ class MainActivity : AppCompatActivity() {
         pageSnake = findViewById(R.id.pageSnake)
         pageMatch3 = findViewById(R.id.pageMatch3)
         pageFlap = findViewById(R.id.pageFlap)
+        pageJump = findViewById(R.id.pageJump)
         btnGameMole = findViewById(R.id.btnGameMole)
         btnGameSnake = findViewById(R.id.btnGameSnake)
         btnMoleBack = findViewById(R.id.btnMoleBack)
@@ -419,6 +467,8 @@ class MainActivity : AppCompatActivity() {
         btnMatch3Back = findViewById(R.id.btnMatch3Back)
         btnGameFlap = findViewById(R.id.btnGameFlap)
         btnFlapBack = findViewById(R.id.btnFlapBack)
+        btnGameJump = findViewById(R.id.btnGameJump)
+        btnJumpBack = findViewById(R.id.btnJumpBack)
         headerTitle = findViewById(R.id.headerTitle)
         headerSubtitle = findViewById(R.id.headerSubtitle)
 
@@ -489,6 +539,38 @@ class MainActivity : AppCompatActivity() {
         btnFlapT20 = findViewById(R.id.btnFlapT20)
         flapReadyStatus = findViewById(R.id.flapReadyStatus)
         flapWebView = findViewById(R.id.flapWebView)
+
+        seekJumpDSuction = findViewById(R.id.seekJumpDSuction)
+        seekJumpPSuction = findViewById(R.id.seekJumpPSuction)
+        seekJumpDVibration = findViewById(R.id.seekJumpDVibration)
+        seekJumpPVibration = findViewById(R.id.seekJumpPVibration)
+        seekJumpCElectric = findViewById(R.id.seekJumpCElectric)
+        seekJumpBaseT = findViewById(R.id.seekJumpBaseT)
+        seekJumpBurstT = findViewById(R.id.seekJumpBurstT)
+        valJumpDSuction = findViewById(R.id.valJumpDSuction)
+        valJumpPSuction = findViewById(R.id.valJumpPSuction)
+        valJumpDVibration = findViewById(R.id.valJumpDVibration)
+        valJumpPVibration = findViewById(R.id.valJumpPVibration)
+        valJumpCElectric = findViewById(R.id.valJumpCElectric)
+        valJumpBaseT = findViewById(R.id.valJumpBaseT)
+        valJumpBurstT = findViewById(R.id.valJumpBurstT)
+        checkJumpElectric = findViewById(R.id.checkJumpElectric)
+        checkJumpDwell = findViewById(R.id.checkJumpDwell)
+        checkJumpTick = findViewById(R.id.checkJumpTick)
+        radioJumpMode = findViewById(R.id.radioJumpMode)
+        radioJumpStandard = findViewById(R.id.radioJumpStandard)
+        radioJumpHardcore = findViewById(R.id.radioJumpHardcore)
+        btnJumpBaseT2 = findViewById(R.id.btnJumpBaseT2)
+        btnJumpBaseT4 = findViewById(R.id.btnJumpBaseT4)
+        btnJumpBaseT6 = findViewById(R.id.btnJumpBaseT6)
+        btnJumpBaseT8 = findViewById(R.id.btnJumpBaseT8)
+        btnJumpBaseT10 = findViewById(R.id.btnJumpBaseT10)
+        btnJumpBurstT5 = findViewById(R.id.btnJumpBurstT5)
+        btnJumpBurstT10 = findViewById(R.id.btnJumpBurstT10)
+        btnJumpBurstT15 = findViewById(R.id.btnJumpBurstT15)
+        btnJumpBurstT20 = findViewById(R.id.btnJumpBurstT20)
+        jumpReadyStatus = findViewById(R.id.jumpReadyStatus)
+        jumpWebView = findViewById(R.id.jumpWebView)
 
         btnModeLocal = findViewById(R.id.btnModeLocal)
         btnModeRemote = findViewById(R.id.btnModeRemote)
@@ -1001,6 +1083,165 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // ============================================================ 跳一跳标定 UI
+    private fun setupJumpConfigUi() {
+        val c = app.jumpConfig.config
+        seekJumpDSuction.progress = c.dSuction.coerceIn(1, 100)
+        seekJumpPSuction.progress = c.pSuction.coerceIn(1, 100)
+        seekJumpDVibration.progress = c.dVibration.coerceIn(1, 100)
+        seekJumpPVibration.progress = c.pVibration.coerceIn(1, 100)
+        seekJumpCElectric.progress = c.cElectric.coerceIn(0, 100)
+        seekJumpBaseT.progress = c.baseT.coerceIn(1, 120)
+        seekJumpBurstT.progress = c.burstSeconds.coerceIn(1, 120)
+        checkJumpElectric.isChecked = c.electricEnabled
+        checkJumpDwell.isChecked = c.dwellWave
+        checkJumpTick.isChecked = c.chargeTick
+        radioJumpStandard.isChecked = c.mode != "hardcore"
+        radioJumpHardcore.isChecked = c.mode == "hardcore"
+        refreshJumpConfigLabels()
+
+        onSeek(seekJumpDSuction) { applyJumpConfigFromUi() }
+        onSeek(seekJumpPSuction) { applyJumpConfigFromUi() }
+        onSeek(seekJumpDVibration) { applyJumpConfigFromUi() }
+        onSeek(seekJumpPVibration) { applyJumpConfigFromUi() }
+        onSeek(seekJumpCElectric) { applyJumpConfigFromUi() }
+        onSeek(seekJumpBaseT) { applyJumpConfigFromUi() }
+        onSeek(seekJumpBurstT) { applyJumpConfigFromUi() }
+        checkJumpElectric.setOnCheckedChangeListener { _, _ -> applyJumpConfigFromUi() }
+        checkJumpDwell.setOnCheckedChangeListener { _, _ -> applyJumpConfigFromUi() }
+        checkJumpTick.setOnCheckedChangeListener { _, _ -> applyJumpConfigFromUi() }
+        radioJumpMode.setOnCheckedChangeListener { _, _ -> applyJumpConfigFromUi() }
+        btnJumpBaseT2.setOnClickListener { setJumpBasePreset(2) }
+        btnJumpBaseT4.setOnClickListener { setJumpBasePreset(4) }
+        btnJumpBaseT6.setOnClickListener { setJumpBasePreset(6) }
+        btnJumpBaseT8.setOnClickListener { setJumpBasePreset(8) }
+        btnJumpBaseT10.setOnClickListener { setJumpBasePreset(10) }
+        btnJumpBurstT5.setOnClickListener { setJumpBurstPreset(5) }
+        btnJumpBurstT10.setOnClickListener { setJumpBurstPreset(10) }
+        btnJumpBurstT15.setOnClickListener { setJumpBurstPreset(15) }
+        btnJumpBurstT20.setOnClickListener { setJumpBurstPreset(20) }
+        updateJumpTControlsEnabled(true)
+    }
+
+    private fun setJumpBasePreset(seconds: Int) {
+        if (jumpActive || jumpConfigSyncing || radioJumpHardcore.isChecked) return
+        seekJumpBaseT.progress = seconds.coerceIn(1, 120)
+        applyJumpConfigFromUi()
+    }
+
+    private fun setJumpBurstPreset(seconds: Int) {
+        if (jumpActive || jumpConfigSyncing || !radioJumpHardcore.isChecked) return
+        seekJumpBurstT.progress = seconds.coerceIn(1, 120)
+        applyJumpConfigFromUi()
+    }
+
+    private fun applyJumpConfigFromUi() {
+        if (jumpConfigSyncing || jumpActive) return
+        val prev = app.jumpConfig.config
+        var ds = seekJumpDSuction.progress.coerceIn(1, 100)
+        var ps = seekJumpPSuction.progress.coerceIn(1, 100)
+        var dv = seekJumpDVibration.progress.coerceIn(1, 100)
+        var pv = seekJumpPVibration.progress.coerceIn(1, 100)
+        if (ds > ps) { if (ds != prev.dSuction && ps == prev.pSuction) ps = ds else ds = ps }
+        if (dv > pv) { if (dv != prev.dVibration && pv == prev.pVibration) pv = dv else dv = pv }
+        app.jumpConfig.update(
+            JumpConfig(
+                dSuction = ds, pSuction = ps, dVibration = dv, pVibration = pv,
+                cElectric = seekJumpCElectric.progress.coerceIn(0, 100),
+                electricEnabled = checkJumpElectric.isChecked,
+                mode = if (radioJumpHardcore.isChecked) "hardcore" else "standard",
+                baseT = seekJumpBaseT.progress.coerceIn(1, 120),
+                burstSeconds = seekJumpBurstT.progress.coerceIn(1, 120),
+                dwellWave = checkJumpDwell.isChecked,
+                chargeTick = checkJumpTick.isChecked,
+            )
+        )
+        val c = app.jumpConfig.config
+        jumpConfigSyncing = true
+        try {
+            if (seekJumpDSuction.progress != c.dSuction) seekJumpDSuction.progress = c.dSuction
+            if (seekJumpPSuction.progress != c.pSuction) seekJumpPSuction.progress = c.pSuction
+            if (seekJumpDVibration.progress != c.dVibration) seekJumpDVibration.progress = c.dVibration
+            if (seekJumpPVibration.progress != c.pVibration) seekJumpPVibration.progress = c.pVibration
+            if (seekJumpCElectric.progress != c.cElectric) seekJumpCElectric.progress = c.cElectric
+            if (seekJumpBaseT.progress != c.baseT) seekJumpBaseT.progress = c.baseT
+            if (seekJumpBurstT.progress != c.burstSeconds) seekJumpBurstT.progress = c.burstSeconds
+            if (checkJumpElectric.isChecked != c.electricEnabled) checkJumpElectric.isChecked = c.electricEnabled
+            if (checkJumpDwell.isChecked != c.dwellWave) checkJumpDwell.isChecked = c.dwellWave
+            if (checkJumpTick.isChecked != c.chargeTick) checkJumpTick.isChecked = c.chargeTick
+            if (radioJumpHardcore.isChecked != (c.mode == "hardcore")) {
+                radioJumpStandard.isChecked = c.mode != "hardcore"
+                radioJumpHardcore.isChecked = c.mode == "hardcore"
+            }
+            refreshJumpConfigLabels()
+        } finally {
+            jumpConfigSyncing = false
+        }
+        updateJumpTControlsEnabled(jumpControlsEnabledState != false)
+        pushJumpConfigToWeb()
+    }
+
+    private fun refreshJumpConfigLabels() {
+        val c = app.jumpConfig.config
+        valJumpDSuction.text = c.dSuction.toString()
+        valJumpPSuction.text = c.pSuction.toString()
+        valJumpDVibration.text = c.dVibration.toString()
+        valJumpPVibration.text = c.pVibration.toString()
+        valJumpCElectric.text = if (c.electricEnabled) c.cElectric.toString() else "${c.cElectric}（未启用）"
+        val basePreset = c.baseT == 2 || c.baseT == 4 || c.baseT == 6 || c.baseT == 8 || c.baseT == 10
+        val burstPreset = c.burstSeconds == 5 || c.burstSeconds == 10 || c.burstSeconds == 15 || c.burstSeconds == 20
+        valJumpBaseT.text = "${c.baseT} 秒" + if (basePreset) "（预设）" else "（自定义）"
+        valJumpBurstT.text = "${c.burstSeconds} 秒" + if (burstPreset) "（预设）" else "（自定义）"
+    }
+
+    private fun updateJumpTControlsEnabled(controlsEnabled: Boolean) {
+        val hard = radioJumpHardcore.isChecked
+        val stdActive = controlsEnabled && !hard
+        val hardActive = controlsEnabled && hard
+        listOf(seekJumpBaseT, btnJumpBaseT2, btnJumpBaseT4, btnJumpBaseT6, btnJumpBaseT8, btnJumpBaseT10, valJumpBaseT).forEach {
+            it.isEnabled = stdActive
+            it.alpha = if (stdActive) 1f else (if (!controlsEnabled) 0.42f else 0.5f)
+        }
+        listOf(seekJumpBurstT, btnJumpBurstT5, btnJumpBurstT10, btnJumpBurstT15, btnJumpBurstT20, valJumpBurstT).forEach {
+            it.isEnabled = hardActive
+            it.alpha = if (hardActive) 1f else (if (!controlsEnabled) 0.42f else 0.5f)
+        }
+    }
+
+    private fun updateJumpControlsEnabled(enabled: Boolean) {
+        jumpControlsEnabledState = enabled
+        val alpha = if (enabled) 1f else 0.42f
+        listOf(seekJumpDSuction, seekJumpPSuction, seekJumpDVibration, seekJumpPVibration, seekJumpCElectric,
+            checkJumpElectric, checkJumpDwell, checkJumpTick, radioJumpStandard, radioJumpHardcore).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+        updateJumpTControlsEnabled(enabled)
+    }
+
+    private fun jumpConfigJson(c: JumpConfig): String = JSONObject()
+        .put("dSuction", c.dSuction)
+        .put("pSuction", c.pSuction)
+        .put("dVibration", c.dVibration)
+        .put("pVibration", c.pVibration)
+        .put("cElectric", c.cElectric)
+        .put("electricEnabled", c.electricEnabled)
+        .put("mode", c.mode)
+        .put("baseT", c.baseT)
+        .put("burstSeconds", c.burstSeconds)
+        .put("dwellWave", c.dwellWave)
+        .put("chargeTick", c.chargeTick)
+        .toString()
+
+    private fun pushJumpConfigToWeb() {
+        if (!jumpWebLoaded) return
+        val c = if (jumpActive) activeJumpConfig else app.jumpConfig.config
+        jumpWebView.evaluateJavascript(
+            "window.BoboJump && window.BoboJump.setConfig(${JSONObject.quote(jumpConfigJson(c))})",
+            null,
+        )
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         gameWebView.settings.apply {
@@ -1164,6 +1405,48 @@ class MainActivity : AppCompatActivity() {
         flapWebView.webChromeClient = WebChromeClient()
         flapWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
         flapWebView.loadUrl("file:///android_asset/flap/index.html")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupJumpWebView() {
+        jumpWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        jumpWebView.setBackgroundColor(Color.parseColor("#0B0812"))
+        jumpWebView.isLongClickable = false
+        jumpWebView.setOnLongClickListener { true }
+        jumpWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/jump/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                jumpWebLoaded = true
+                lastJumpReadySig = null
+                pushJumpConfigToWeb()
+                updateJumpReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+            }
+        }
+        jumpWebView.webChromeClient = WebChromeClient()
+        jumpWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
+        jumpWebView.loadUrl("file:///android_asset/jump/index.html")
     }
 
     private inner class GameBridge {
@@ -1331,6 +1614,38 @@ class MainActivity : AppCompatActivity() {
             app.ble.stopGame()
             runOnUiThread { handleFlapStoppedByJs() }
         }
+
+        @JavascriptInterface
+        fun getJumpConfig(): String {
+            synchronized(gameLock) {
+                val c = if (jumpActive) activeJumpConfig else app.jumpConfig.config
+                return jumpConfigJson(c)
+            }
+        }
+
+        @JavascriptInterface
+        fun jumpStart(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartJumpOnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("跳一跳启动超时")
+            runOnUiThread {
+                try { result.set(tryStartJumpOnUi()) } catch (e: Exception) { result.set("跳一跳启动失败：${e.message}") } finally { latch.countDown() }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "跳一跳启动超时"
+        }
+
+        @JavascriptInterface
+        fun jumpOutput(suction: Int, vibration: Int, electric: Int) {
+            if (!jumpActive) return
+            app.ble.snakeOutput(suction, vibration, electric)
+        }
+
+        @JavascriptInterface
+        fun jumpStop() {
+            jumpActive = false
+            app.ble.stopGame()
+            runOnUiThread { handleJumpStoppedByJs() }
+        }
     }
 
     private fun tryStartGameOnUi(): String {
@@ -1339,6 +1654,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束贪吃蛇"
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
+            if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
@@ -1440,7 +1756,7 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "惩罚模式进行中，剩余 $penaltyLeftSec 秒，暂时不能重新开始"
             }
-            snakeActive || match3Active || flapActive -> {
+            snakeActive || match3Active || flapActive || jumpActive -> {
                 ready = false
                 reason = "其他小游戏进行中，请先结束后再开始打地鼠"
             }
@@ -1523,6 +1839,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇已在进行中"
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
+            if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
@@ -1595,6 +1912,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "扑翅进行中，请先结束后再开始贪吃蛇"
             }
+            jumpActive -> {
+                ready = false
+                reason = "跳一跳进行中，请先结束后再开始贪吃蛇"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -1640,6 +1961,7 @@ class MainActivity : AppCompatActivity() {
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐"
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始消消乐"
             if (flapActive) return "扑翅进行中，请先结束后再开始消消乐"
+            if (jumpActive) return "跳一跳进行中，请先结束后再开始消消乐"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -1696,6 +2018,7 @@ class MainActivity : AppCompatActivity() {
             gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐" }
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始消消乐" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始消消乐" }
+            jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始消消乐" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -1726,6 +2049,7 @@ class MainActivity : AppCompatActivity() {
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始扑翅"
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始扑翅"
             if (match3Active) return "消消乐进行中，请先结束后再开始扑翅"
+            if (jumpActive) return "跳一跳进行中，请先结束后再开始扑翅"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -1783,6 +2107,7 @@ class MainActivity : AppCompatActivity() {
             gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始扑翅" }
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始扑翅" }
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始扑翅" }
+            jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始扑翅" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -1806,6 +2131,95 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ============================================================ 跳一跳《蓄力》原生联动
+    private fun tryStartJumpOnUi(): String {
+        synchronized(gameLock) {
+            if (jumpActive) return "跳一跳已在进行中"
+            if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始跳一跳"
+            if (snakeActive) return "贪吃蛇进行中，请先结束后再开始跳一跳"
+            if (match3Active) return "消消乐进行中，请先结束后再开始跳一跳"
+            if (flapActive) return "扑翅进行中，请先结束后再开始跳一跳"
+            if (currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP) return "请先在小游戏菜单进入「跳一跳」页"
+            val s = app.controlSnapshot.value
+            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
+            val cap = app.captureState.value
+            if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
+            activeJumpConfig = app.jumpConfig.config.normalized()
+            jumpActive = true
+            jumpLastAction = "进行中 · 跳一跳《蓄力》"
+            updateJumpControlsEnabled(false)
+            lastJumpReadySig = null
+            updateJumpReadiness(s, cap, force = true)
+            pushJumpConfigToWeb()
+            app.ble.snakeBegin()
+            Log.i(
+                TAG,
+                "jump start D/P=${activeJumpConfig.dSuction}/${activeJumpConfig.pSuction} V=${activeJumpConfig.dVibration}/${activeJumpConfig.pVibration} E=${activeJumpConfig.cElectric}/${activeJumpConfig.electricEnabled} mode=${activeJumpConfig.mode} baseT=${activeJumpConfig.baseT}s Tburst=${activeJumpConfig.burstSeconds}s dwell=${activeJumpConfig.dwellWave} tick=${activeJumpConfig.chargeTick}",
+            )
+            return "OK"
+        }
+    }
+
+    private fun handleJumpStoppedByJs() {
+        Log.i(TAG, "jump stop (native zero)")
+        jumpActive = false
+        jumpLastAction = ""
+        app.ble.stopGame()
+        updateJumpControlsEnabled(true)
+        lastJumpReadySig = null
+        updateJumpReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+    }
+
+    private fun resetJumpOnLeave(reason: String) {
+        if (jumpActive) Log.i(TAG, "jump end: $reason")
+        jumpActive = false
+        jumpLastAction = ""
+        app.ble.stopGame()
+        updateJumpControlsEnabled(true)
+        lastJumpReadySig = null
+        if (jumpWebLoaded) {
+            jumpWebView.evaluateJavascript(
+                "window.BoboJump && window.BoboJump.forceStop(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    private fun updateJumpReadiness(s: ControlSnapshot, c: CaptureUiState, force: Boolean = false) {
+        val capActive = c.running || c.starting
+        val ready: Boolean
+        val reason: String
+        when {
+            jumpActive -> { ready = false; reason = "" }
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP -> { ready = false; reason = "请先在小游戏菜单进入「跳一跳」页" }
+            gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始跳一跳" }
+            snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始跳一跳" }
+            match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始跳一跳" }
+            flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始跳一跳" }
+            s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
+            !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
+            !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
+            capActive -> { ready = false; reason = "声控采集进行中：请到「声控」页停止采集后再开始游戏" }
+            else -> { ready = true; reason = "连接就绪 · 跳一跳《蓄力》：可在上方设定模式与上限，按住画面 / 空格 / 按钮蓄力" }
+        }
+        val status = when {
+            jumpActive -> jumpLastAction.ifEmpty { "进行中 · 跳一跳《蓄力》" }
+            jumpLastAction.isNotEmpty() -> jumpLastAction
+            else -> reason
+        }
+        if (jumpReadyStatus.text?.toString() != status) jumpReadyStatus.text = status
+        val signature = "$ready|$reason"
+        if (force || signature != lastJumpReadySig) {
+            lastJumpReadySig = signature
+            val msgArg = JSONObject.quote(if (jumpActive) "" else reason)
+            jumpWebView.evaluateJavascript(
+                "window.BoboJump && window.BoboJump.setReady(${if (ready) "true" else "false"}, $msgArg)",
+                null,
+            )
+        }
+    }
+
     private fun showGameSubView(view: GameSubView) {
         if (gameSubView == view) return
         when (gameSubView) {
@@ -1813,6 +2227,7 @@ class MainActivity : AppCompatActivity() {
             GameSubView.SNAKE -> resetSnakeOnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.MATCH3 -> resetMatch3OnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.FLAP -> resetFlapOnLeave("已返回小游戏菜单，本局已中止")
+            GameSubView.JUMP -> resetJumpOnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.MENU -> Unit
         }
         gameSubView = view
@@ -1822,6 +2237,7 @@ class MainActivity : AppCompatActivity() {
         lastSnakeReadySig = null
         lastMatch3ReadySig = null
         lastFlapReadySig = null
+        lastJumpReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1832,6 +2248,7 @@ class MainActivity : AppCompatActivity() {
             resetSnakeOnLeave("已离开小游戏，本局已中止")
             resetMatch3OnLeave("已离开小游戏，本局已中止")
             resetFlapOnLeave("已离开小游戏，本局已中止")
+            resetJumpOnLeave("已离开小游戏，本局已中止")
         }
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
@@ -1841,6 +2258,7 @@ class MainActivity : AppCompatActivity() {
         lastSnakeReadySig = null
         lastMatch3ReadySig = null
         lastFlapReadySig = null
+        lastJumpReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1871,6 +2289,7 @@ class MainActivity : AppCompatActivity() {
         pageSnake.visibility = if (gameSubView == GameSubView.SNAKE) View.VISIBLE else View.GONE
         pageMatch3.visibility = if (gameSubView == GameSubView.MATCH3) View.VISIBLE else View.GONE
         pageFlap.visibility = if (gameSubView == GameSubView.FLAP) View.VISIBLE else View.GONE
+        pageJump.visibility = if (gameSubView == GameSubView.JUMP) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -1953,10 +2372,12 @@ class MainActivity : AppCompatActivity() {
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
         btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
         btnGameFlap.setOnClickListener { showGameSubView(GameSubView.FLAP) }
+        btnGameJump.setOnClickListener { showGameSubView(GameSubView.JUMP) }
         btnMoleBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnSnakeBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnMatch3Back.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnFlapBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
+        btnJumpBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
 
         btnBleScan.setOnClickListener {
             withBleReady {
@@ -2296,6 +2717,20 @@ class MainActivity : AppCompatActivity() {
             updateFlapControlsEnabled(shouldEnableFlapControls)
         }
         updateFlapReadiness(s, c)
+
+        // ----- 跳一跳安全联动：离开子页 / 断链 / 开始采集立即归零并中止本局 -----
+        val invalidJumpReason = when {
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP -> "已离开跳一跳页面，本局已中止"
+            s.mode != ControlMode.LOCAL || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，本局已中止"
+            c.running || c.starting -> "声控采集已开始，本局已中止"
+            else -> null
+        }
+        if (jumpActive && invalidJumpReason != null) resetJumpOnLeave(invalidJumpReason)
+        val shouldEnableJumpControls = !jumpActive
+        if (shouldEnableJumpControls != jumpControlsEnabledState) {
+            updateJumpControlsEnabled(shouldEnableJumpControls)
+        }
+        updateJumpReadiness(s, c)
         updateOverlayStatus()
     }
 

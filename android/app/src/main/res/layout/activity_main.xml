@@ -746,10 +746,483 @@
                         android:text="扑翅"
                         android:textColor="#1B1020" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGameJump"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/suction"
+                        android:text="跳一跳"
+                        android:textColor="#1B1020" />
+
                     <TextView
                         style="@style/FinePrint"
                         android:layout_marginTop="12dp"
-                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。\n消消乐 · 回甘：规则书 v1。8×8 五色三消；糖度 H 越高吮吸底噪越高，每颗特殊糖先释放回甘 G 再清场；待机可封罐兑现奖励浪，糖度超过 100 溢罐则爆表并按累计回甘分档惩罚，随后强制冷却 60 秒。\n扑翅 · 高度驱动：规则书 v1。经典 Flappy Bird 玩法；点一下向上扑翅，松手受重力下落，飞得越高吮吸越强。穿管给震动两连点，逢五三连点并触发穿云浪；标准版可收翅滑翔，安全落地领落地浪+余韵；硬核版撞毁必爆表，T爆开局前自选；无暂停、无冷却。" />
+                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。\n消消乐 · 回甘：规则书 v1。8×8 五色三消；糖度 H 越高吮吸底噪越高，每颗特殊糖先释放回甘 G 再清场；待机可封罐兑现奖励浪，糖度超过 100 溢罐则爆表并按累计回甘分档惩罚，随后强制冷却 60 秒。\n扑翅 · 高度驱动：规则书 v1。经典 Flappy Bird 玩法；点一下向上扑翅，松手受重力下落，飞得越高吮吸越强。穿管给震动两连点，逢五三连点并触发穿云浪；标准版可收翅滑翔，安全落地领落地浪+余韵；硬核版撞毁必爆表，T爆开局前自选；无暂停、无冷却。\n跳一跳 · 蓄力：规则书 v1。按住蓄力、松开起跳；按住越久吮吸越强，腾空降至 15% 底噪。普通/完美落地各有落地浪与震动；完美连击拉长落地浪。标准版可站立收手领取收官浪，摔落按 T基+N 爆表；硬核版无收手、固定 T爆；可选特殊平台逗留浪与蓄力滴答；无暂停、无冷却。" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 子页面 5：跳一跳《蓄力》 -->
+            <LinearLayout
+                android:id="@+id/pageJump"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnJumpBack"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="← 返回小游戏菜单" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginStart="12dp"
+                        android:text="跳一跳 · 蓄力"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="跳一跳 · 每局标定（规则书 v1）" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="每局第一次按住蓄力起飞前设定，局中锁定；一局结束（收手/爆表结束/试跳失败/中止）后回到待机可改下一局参数。D吸/P吸=吮吸日常/惩罚上限；D震/P震=震动日常/惩罚上限；C电独立，开启「电流加罚」后仅爆表窗口输出。标准版默认（可收手、T基默认 4 秒）；硬核版无收手、撞毁必爆表（T爆默认 10 秒）。" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D吸 · 吮吸日常上限（1–100）"
+                            android:textColor="@color/suction" />
+                        <TextView
+                            android:id="@+id/valJumpDSuction"
+                            style="@style/SettingValue"
+                            android:text="20" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpDSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="20"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P吸 · 吮吸惩罚上限（≥ D吸）"
+                            android:textColor="@color/suction" />
+                        <TextView
+                            android:id="@+id/valJumpPSuction"
+                            style="@style/SettingValue"
+                            android:text="45" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpPSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="45"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D震 · 震动日常上限（1–100）"
+                            android:textColor="@color/vibration" />
+                        <TextView
+                            android:id="@+id/valJumpDVibration"
+                            style="@style/SettingValue"
+                            android:text="30" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpDVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="30"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P震 · 震动惩罚上限（≥ D震）"
+                            android:textColor="@color/vibration" />
+                        <TextView
+                            android:id="@+id/valJumpPVibration"
+                            style="@style/SettingValue"
+                            android:text="70" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpPVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="70"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="C电 · 微电流上限（0–100，0 = 关闭）"
+                            android:textColor="@color/electric" />
+                        <TextView
+                            android:id="@+id/valJumpCElectric"
+                            style="@style/SettingValue"
+                            android:text="0" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpCElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="0"
+                        android:progress="0"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/electric"
+                        android:thumbTint="@color/electric" />
+
+                    <CheckBox
+                        android:id="@+id/checkJumpElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="启用电流加罚（单独授权；默认关闭，仅爆表期间与震动开窗口同步按 C电 输出）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginTop="6dp"
+                        android:text="模式（仅待机/结算页可改）"
+                        android:textColor="@color/text" />
+
+                    <RadioGroup
+                        android:id="@+id/radioJumpMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <RadioButton
+                            android:id="@+id/radioJumpStandard"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:checked="true"
+                            android:text="标准版（可收手）"
+                            android:textColor="@color/text"
+                            android:textSize="13sp" />
+                        <RadioButton
+                            android:id="@+id/radioJumpHardcore"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="硬核版（必爆表）"
+                            android:textColor="@color/text"
+                            android:textSize="13sp" />
+                    </RadioGroup>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="标准版 · T基（爆表公式 T=min(15, T基+N)，默认 4 秒）"
+                            android:textColor="@color/accent" />
+                        <TextView
+                            android:id="@+id/valJumpBaseT"
+                            style="@style/SettingValue"
+                            android:text="4 秒（预设）" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBaseT2"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="2 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBaseT4"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="4 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBaseT6"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="6 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBaseT8"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="8 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBaseT10"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="10 秒"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpBaseT"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="120"
+                        android:min="1"
+                        android:progress="4"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/accent"
+                        android:thumbTint="@color/accent" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="硬核版 · T爆（固定爆表秒数，默认 10 秒）"
+                            android:textColor="@color/vibration" />
+                        <TextView
+                            android:id="@+id/valJumpBurstT"
+                            style="@style/SettingValue"
+                            android:text="10 秒（预设）" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBurstT5"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="5 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBurstT10"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="10 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBurstT15"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="15 秒"
+                            android:textSize="12sp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnJumpBurstT20"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="20 秒"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekJumpBurstT"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="120"
+                        android:min="1"
+                        android:progress="10"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <CheckBox
+                        android:id="@+id/checkJumpDwell"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="可选 · 特殊平台逗留浪（默认关闭；站满 2.0 秒触发 2.0s/100% 浪 + 震动三连点，不改变 N/c，每块平台一次）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/checkJumpTick"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="可选 · 蓄力滴答（默认关闭；蓄力中每 0.25 秒 80ms 轻点，强度 20%→50%×D震）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="4dp"
+                        android:text="约束：1 ≤ D吸 ≤ P吸 ≤ 100；1 ≤ D震 ≤ P震 ≤ 100；C电 独立 0–100；T基 1–120 整数秒（预设 2/4/6/8/10，默认 4）；T爆 1–120 整数秒（预设 5/10/15/20，默认 10）。滑杆自动保持 D ≤ P。\n规则书 v1 要点：蓄力 q=按住秒/2.5s；满蓄后再按住 2.0 秒自动脱手。腾空时吮吸约 0.15 秒降到 15%×D吸；普通落地 1.2s/80%/200ms·40%×D震；完美落地 1.5+0.2×(c−1)s（封顶 2.5s）/100%/双连点 2×150ms 间隔 100ms·60%×D震，普通落地清零 c。标准版站立且 N≥1 可按 ↓/收手：收官浪 1.5–6.0s + 4s 余韵；标准版摔落 N=0 试跳失败、N≥1 爆表 T=min(15,T基+N)；硬核版任何摔落固定 T爆。任何阶段 X 紧急停止；全游戏无暂停、无冷却。" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="跳一跳 · 蓄力" />
+
+                    <TextView
+                        android:id="@+id/jumpReadyStatus"
+                        style="@style/CardSub"
+                        android:text="正在加载跳一跳…" />
+
+                    <WebView
+                        android:id="@+id/jumpWebView"
+                        android:layout_width="match_parent"
+                        android:layout_height="860dp"
+                        android:layout_marginTop="10dp"
+                        android:background="#0B0812" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="8dp"
+                        android:text="操作：按住画面 / 空格 / 「按住蓄力」按钮蓄力；松开起跳（腾空中输入无效）。↓ / 「收手」= 仅标准版站立稳定且 N≥1 时领取收官浪；X / 红色按钮 = 紧急停止（任何进行中阶段立即三路归零并中止）；P / Esc 不绑定（无暂停）。结算页出现后，空格或「再来一局」只重置到起始平台站立待机，随后按住才蓄力。离开本页、退后台、断链或开始声控采集会立即归零并中止本局。\n玩法与蓄力物理参考 tycofficial/tiaoyitiao（https://github.com/tycofficial/tiaoyitiao，commit 16a52c13d045cbf5415954d0a3986c0427bcb9b8）；该仓库说明其为用户提供单文件的浏览器修复整理，未声明项目级许可、第三方素材权利未逐项确认（见 assets/jump/THIRD_PARTY_NOTICES-upstream.md 与 UPSTREAM.txt）。本 App 仅借鉴玩法思路/物理关系，用独立 Canvas 2D 重写，不包含上游内嵌的 Three.js、字体、图片、音频、商城/排行/皮肤/无敌模式等资源或代码。" />
                 </LinearLayout>
             </LinearLayout>
 
