@@ -9,6 +9,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -78,10 +79,11 @@ class BoboBleManager(context: Context) {
         // GATT 回调在部分机型/固件上可能因连接间隔抖动晚到；超时太短会误判为写失败并触发断链。
         private const val WRITE_TIMEOUT_MS = 1200L
         // 两次发起 GATT 写入之间的最小间隔：避免无响应写回调过快时连续 3 路背靠背灌满设备/协议栈。
-        private const val MIN_WRITE_INTERVAL_MS = 30L
+        private const val MIN_WRITE_INTERVAL_MS = 40L
         private const val BUSY_RETRY_LIMIT = 24
         // 运行期偶发拒绝/超时重试容忍度（连续成功一次即清零）；初始归零/断开归零仍用更严格的 3 次。
         private const val RUNTIME_FAIL_LIMIT = 5
+        private const val AUTO_RECONNECT_MAX = 5
         private const val GAME_ELECTRIC_PULSE_MS = 75L
         private const val GAME_ELECTRIC_OFF_MS = 175L
         private const val GAME_MAX_DURATION_MS = 120_000L
@@ -173,6 +175,13 @@ class BoboBleManager(context: Context) {
     private var pendingInit = false
     private var pendingDisconnect = false
     private var manualDisconnectRequested = false
+    // 自动重连（仅针对曾进入 READY 的链路；手动断开/切换设备/蓝牙关闭不重连）
+    private var lastConnectedAddress: String? = null
+    private var lastConnectedName: String = ""
+    private var reconnectTargetAddress: String? = null
+    private var reconnectTargetName: String = ""
+    private var reconnectInProgress = false
+    private var autoReconnectAttempts = 0
     private var audioActive = false
     private var leaseDeadline = 0L
     private var manualActive = false
@@ -209,13 +218,13 @@ class BoboBleManager(context: Context) {
 
     private val connectTimeoutRunnable = Runnable {
         if (_state.value.conn == BleConnState.CONNECTING && !pendingInit) {
-            connectFailedLocked("连接超时")
+            connectFailedLocked("连接超时", retryable = true)
         }
     }
 
     private val initTimeoutRunnable = Runnable {
         if (_state.value.conn == BleConnState.CONNECTING) {
-            connectFailedLocked("连接后初始化或归零超时")
+            connectFailedLocked("连接后初始化或归零超时", retryable = true)
         }
     }
 
@@ -293,6 +302,18 @@ class BoboBleManager(context: Context) {
     private val pumpRunnable = Runnable {
         pumpScheduled = false
         pumpLocked()
+    }
+    private val autoReconnectRunnable = Runnable {
+        if (_state.value.conn != BleConnState.DISCONNECTED || manualDisconnectRequested) return@Runnable
+        val addr = reconnectTargetAddress ?: return@Runnable
+        val adapter = adapterOrNull()
+        if (adapter == null || !adapter.isEnabled || !hasConnectPermission(appContext)) {
+            reconnectInProgress = false
+            return@Runnable
+        }
+        reconnectInProgress = true
+        Log.i(TAG, "auto reconnect attempt $autoReconnectAttempts/$AUTO_RECONNECT_MAX -> $addr")
+        openConnectionLocked(addr, reconnectTargetName.ifEmpty { lastConnectedName.ifEmpty { "蓝牙设备" } }, fromAuto = true)
     }
 
     init {
@@ -518,6 +539,50 @@ class BoboBleManager(context: Context) {
     }
 
     // ================================================================ 连接实现
+    private fun autoReconnectDelayMs(attempt: Int): Long = when (attempt) {
+        1 -> 800L
+        2 -> 1_500L
+        3 -> 2_500L
+        4 -> 4_000L
+        else -> 6_000L
+    }
+
+    private fun cancelAutoReconnectLocked() {
+        handler.removeCallbacks(autoReconnectRunnable)
+        reconnectInProgress = false
+        autoReconnectAttempts = 0
+        reconnectTargetAddress = null
+        reconnectTargetName = ""
+    }
+
+    /** 链路意外断/写失败后安排指数退避自动重连；手动断开或蓝牙关闭不会走到这里。 */
+    private fun scheduleAutoReconnectLocked() {
+        if (manualDisconnectRequested || _state.value.conn != BleConnState.DISCONNECTED) return
+        reconnectInProgress = false
+        val adapter = adapterOrNull()
+        if (adapter == null || !adapter.isEnabled) return
+        if (!hasConnectPermission(appContext)) return
+        val addr = (reconnectTargetAddress ?: lastConnectedAddress ?: return).takeIf { it.isNotBlank() } ?: return
+        reconnectTargetAddress = addr
+        if (reconnectTargetName.isBlank()) {
+            reconnectTargetName = lastConnectedName.ifEmpty { pendingDeviceName.ifEmpty { "蓝牙设备" } }
+        }
+        if (autoReconnectAttempts >= AUTO_RECONNECT_MAX) {
+            updateState { it.copy(statusText = "自动重连失败（已尝试 $AUTO_RECONNECT_MAX 次），请检查设备后手动重新连接") }
+            Log.w(TAG, "auto reconnect gave up after $AUTO_RECONNECT_MAX attempts")
+            return
+        }
+        autoReconnectAttempts += 1
+        val delay = autoReconnectDelayMs(autoReconnectAttempts)
+        handler.removeCallbacks(autoReconnectRunnable)
+        handler.postDelayed(autoReconnectRunnable, delay)
+        updateState {
+            it.copy(statusText = "连接中断，${delay}ms 后自动重连并归零（${autoReconnectAttempts}/$AUTO_RECONNECT_MAX）…")
+        }
+        Log.i(TAG, "auto reconnect scheduled attempt=$autoReconnectAttempts delay=$delay target=$addr")
+    }
+
+    /** 用户主动选择设备连接：清除之前的自动重连任务并走普通连接流程。 */
     private fun connectLocked(address: String) {
         if (!hasConnectPermission(appContext)) {
             updateState { it.copy(statusText = "缺少附近设备/蓝牙连接权限") }
@@ -533,17 +598,41 @@ class BoboBleManager(context: Context) {
             return
         }
         if (_state.value.conn != BleConnState.DISCONNECTED) return
-        stopScanLocked(finished = false)
+        val name = devicesByAddress[address]?.name?.takeIf { it.isNotBlank() } ?: "蓝牙设备"
+        cancelAutoReconnectLocked()
+        manualDisconnectRequested = false
+        reconnectTargetAddress = address
+        reconnectTargetName = name
+        openConnectionLocked(address, name, fromAuto = false)
+    }
 
+    private fun openConnectionLocked(address: String, name: String, fromAuto: Boolean) {
+        if (!hasConnectPermission(appContext)) {
+            if (fromAuto) reconnectInProgress = false
+            updateState { it.copy(statusText = "缺少附近设备/蓝牙连接权限") }
+            return
+        }
+        val adapter = adapterOrNull()
+        if (adapter == null) {
+            if (fromAuto) reconnectInProgress = false
+            updateState { it.copy(supported = false, statusText = "这台设备不支持蓝牙") }
+            return
+        }
+        if (!adapter.isEnabled) {
+            if (fromAuto) reconnectInProgress = false
+            updateState { it.copy(adapterEnabled = false, statusText = "请先打开系统蓝牙") }
+            return
+        }
+        if (_state.value.conn != BleConnState.DISCONNECTED) return
+        stopScanLocked(finished = false)
         val device = try {
             adapter.getRemoteDevice(address)
         } catch (e: IllegalArgumentException) {
-            updateState { it.copy(statusText = "蓝牙设备地址无效") }
+            connectFailedLocked("蓝牙设备地址无效", retryable = false)
             return
         }
-        val name = devicesByAddress[address]?.name?.takeIf { it.isNotBlank() } ?: "蓝牙设备"
         pendingDeviceName = name
-        manualDisconnectRequested = false
+        if (!fromAuto) manualDisconnectRequested = false
         pendingInit = false
         pendingDisconnect = false
         clearEngineLocked()
@@ -554,7 +643,11 @@ class BoboBleManager(context: Context) {
         updateState {
             it.copy(
                 conn = BleConnState.CONNECTING,
-                statusText = "正在连接 $name…",
+                statusText = if (fromAuto) {
+                    "正在自动重连 $name…（${autoReconnectAttempts}/$AUTO_RECONNECT_MAX）"
+                } else {
+                    "正在连接 $name…"
+                },
                 deviceName = name,
                 address = address,
                 // 不在这里清空 warning：只有真正连上并完成三路归零后才解除上一次的断链警告
@@ -569,12 +662,12 @@ class BoboBleManager(context: Context) {
             null
         }
         if (newGatt == null) {
-            connectFailedLocked("无法发起蓝牙连接")
+            connectFailedLocked("无法发起蓝牙连接", retryable = true)
             return
         }
         gatt = newGatt
         handler.postDelayed(connectTimeoutRunnable, 12_000L)
-        Log.i(TAG, "Connecting to $name ($address)")
+        Log.i(TAG, "Connecting to $name ($address)" + if (fromAuto) " (auto #$autoReconnectAttempts)" else "")
     }
 
     private fun handleConnectionStateLocked(g: BluetoothGatt, status: Int, newState: Int) {
@@ -586,12 +679,12 @@ class BoboBleManager(context: Context) {
             handler.postDelayed(initTimeoutRunnable, 8_000L)
             try {
                 if (!g.discoverServices()) {
-                    connectFailedLocked("无法启动 GATT 服务发现")
+                    connectFailedLocked("无法启动 GATT 服务发现", retryable = true)
                 }
             } catch (e: SecurityException) {
                 connectFailedLocked("缺少蓝牙连接权限")
             } catch (e: Exception) {
-                connectFailedLocked("服务发现失败：${e.message}")
+                connectFailedLocked("服务发现失败：${e.message}", retryable = true)
             }
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             handler.removeCallbacks(connectTimeoutRunnable)
@@ -602,12 +695,13 @@ class BoboBleManager(context: Context) {
                     warning = "蓝牙链路意外断开。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。",
                 )
                 BleConnState.CONNECTING -> connectFailedLocked(
-                    if (manualDisconnectRequested) "已取消连接" else "蓝牙连接失败或被设备拒绝（状态 $status）。请确认选择的是可连接的啵啵贝设备"
+                    if (manualDisconnectRequested) "已取消连接" else "蓝牙连接失败或被设备拒绝（状态 $status）。请确认选择的是可连接的啵啵贝设备",
+                    retryable = !manualDisconnectRequested,
                 )
                 BleConnState.DISCONNECTED -> closeGattLocked()
             }
         } else if (newState == BluetoothProfile.STATE_CONNECTED && status != BluetoothGatt.GATT_SUCCESS) {
-            connectFailedLocked("蓝牙连接失败（GATT 状态 $status）")
+            connectFailedLocked("蓝牙连接失败（GATT 状态 $status）", retryable = true)
         }
     }
 
@@ -635,10 +729,12 @@ class BoboBleManager(context: Context) {
             return
         }
         writeChar = ch
-        writeType = if ((props and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        } else {
+        // 优先无响应写：Android 上带响应写会等待设备 ACK/回调，遇到固件回复慢或高频控制时
+        // 更容易出现 GATT 栈忙/超时；特征声明支持 WRITE_NO_RESPONSE 时先用它（失败仍自动回退带响应写）。
+        writeType = if ((props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
             BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        } else {
+            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         }
         gattReadyForWrites = true
         clearEngineLocked()
@@ -656,8 +752,9 @@ class BoboBleManager(context: Context) {
         pumpLocked()
     }
 
-    private fun connectFailedLocked(reason: String) {
+    private fun connectFailedLocked(reason: String, retryable: Boolean = false) {
         Log.w(TAG, "connect failed: $reason")
+        val wasAutoAttempt = reconnectInProgress
         handler.removeCallbacks(connectTimeoutRunnable)
         handler.removeCallbacks(initTimeoutRunnable)
         handler.removeCallbacks(writeTimeoutRunnable)
@@ -681,11 +778,26 @@ class BoboBleManager(context: Context) {
                 address = null,
             )
         }
+        if (wasAutoAttempt) {
+            reconnectInProgress = false
+            if (retryable && !manualDisconnectRequested) {
+                scheduleAutoReconnectLocked()
+            }
+        }
     }
 
     /** 链路在 READY 状态下断开 / 写入失败：停止一切，给出「设备可能仍在运行」的警告。 */
     private fun loseLinkLocked(statusText: String, warning: String?) {
         Log.w(TAG, "link lost: $statusText / $warning")
+        val oldState = _state.value
+        val oldAddress = oldState.address
+        if (!oldAddress.isNullOrBlank()) {
+            lastConnectedAddress = oldAddress
+            reconnectTargetAddress = oldAddress
+            lastConnectedName = oldState.deviceName ?: pendingDeviceName
+            reconnectTargetName = lastConnectedName
+        }
+        reconnectInProgress = false
         handler.removeCallbacks(connectTimeoutRunnable)
         handler.removeCallbacks(initTimeoutRunnable)
         handler.removeCallbacks(writeTimeoutRunnable)
@@ -708,6 +820,7 @@ class BoboBleManager(context: Context) {
                 address = null,
             )
         }
+        scheduleAutoReconnectLocked()
     }
 
     private fun failDisconnectedLocked(warning: String) {
@@ -719,7 +832,17 @@ class BoboBleManager(context: Context) {
     private fun writeCharValue(g: BluetoothGatt, ch: BluetoothGattCharacteristic, frame: ByteArray, type: Int): Boolean {
         ch.writeType = type
         ch.value = frame
-        return g.writeCharacteristic(ch)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Android 13+ 使用带返回码的新接口：能准确区分 SUCCESS / GATT 忙 / 参数错误，
+            // 避免旧 boolean 接口在部分 OEM 协议栈上误返回 false 导致误判断链。
+            val status = g.writeCharacteristic(ch, frame, type)
+            if (status != BluetoothStatusCodes.SUCCESS) {
+                Log.w(TAG, "writeCharacteristic status=$status type=$type")
+            }
+            status == BluetoothStatusCodes.SUCCESS
+        } else {
+            g.writeCharacteristic(ch)
+        }
     }
 
     private fun schedulePumpLocked(delayMs: Long) {
@@ -876,22 +999,31 @@ class BoboBleManager(context: Context) {
 
     private fun onQueueDrainedLocked() {
         if (pendingInit) {
+            val wasAutoReconnect = reconnectInProgress
             pendingInit = false
             handler.removeCallbacks(initTimeoutRunnable)
             failCount = 0
             busyRetries = 0
+            reconnectInProgress = false
+            autoReconnectAttempts = 0
+            reconnectTargetAddress = null
+            reconnectTargetName = ""
+            val readyState = _state.value
+            readyState.address?.let { lastConnectedAddress = it }
+            lastConnectedName = readyState.deviceName ?: pendingDeviceName
+            lastConnectedName = lastConnectedName.ifBlank { "蓝牙设备" }
             startTimersLocked()
             updateState {
                 it.copy(
                     conn = BleConnState.READY,
-                    statusText = "已连接并已归零",
+                    statusText = if (wasAutoReconnect) "已自动重连并归零" else "已连接并已归零",
                     deviceName = it.deviceName ?: pendingDeviceName,
                     warning = null,
                     levels = Levels(),
                     audioActive = false,
                 )
             }
-            Log.i(TAG, "BLE ready: ${pendingDeviceName} (${_state.value.address})")
+            Log.i(TAG, "BLE ready: ${pendingDeviceName} (${_state.value.address})" + if (wasAutoReconnect) " after auto reconnect" else "")
             return
         }
         if (pendingDisconnect) {
@@ -920,7 +1052,9 @@ class BoboBleManager(context: Context) {
 
     // ================================================================ 断开
     private fun disconnectLocked() {
+        val hadAutoReconnect = reconnectInProgress || autoReconnectAttempts > 0
         manualDisconnectRequested = true
+        cancelAutoReconnectLocked()
         when (_state.value.conn) {
             BleConnState.CONNECTING -> connectFailedLocked("已取消连接")
             BleConnState.READY -> {
@@ -939,7 +1073,11 @@ class BoboBleManager(context: Context) {
                 handler.postDelayed(disconnectTimeoutRunnable, 3000L)
                 pumpLocked()
             }
-            BleConnState.DISCONNECTED -> Unit
+            BleConnState.DISCONNECTED -> {
+                if (hadAutoReconnect) {
+                    updateState { it.copy(statusText = "已取消自动重连；请检查设备后手动重新连接") }
+                }
+            }
         }
     }
 

@@ -312,7 +312,11 @@ class AudioCaptureService : Service() {
                         }
                         if (capturing) {
                             if (captureControlMode == ControlMode.LOCAL) {
-                                if (app.ble.state.value.audioActive) {
+                                val ble = app.ble.state.value
+                                if (ble.conn == BleConnState.READY && !ble.audioActive) {
+                                    // 断链后自动重连成功：重新建立声控会话并归零，随后继续按最新帧输出。
+                                    app.ble.startAudio()
+                                } else if (ble.audioActive) {
                                     app.ble.sendAudioFrame(lv.suction, lv.vibration, lv.electric)
                                 }
                             } else if (app.client.state.value.audioMine) {
