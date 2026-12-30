@@ -45,8 +45,8 @@ h1 { margin: 0; font-size: 21px; letter-spacing: 0.03em; }
 #cfgSummary { color: var(--faint); font-variant-numeric: tabular-nums; }
 
 .controls { display: flex; align-items: stretch; justify-content: center; gap: 18px; margin-top: 11px; flex-wrap: wrap; }
-.dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 48px); gap: 6px; }
-.dpad-btn { border: 1px solid rgba(255, 255, 255, 0.12); background: var(--card2); color: var(--text); border-radius: 12px; font-size: 19px; font-weight: 800; touch-action: manipulation; cursor: pointer; }
+.dpad { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 54px); gap: 6px; }
+.dpad-btn { border: 1px solid rgba(255, 255, 255, 0.12); background: var(--card2); color: var(--text); border-radius: 13px; font-size: 21px; font-weight: 800; touch-action: manipulation; cursor: pointer; }
 .dpad-btn:active { background: #342651; transform: scale(0.96); }
 .dpad-btn.up { grid-column: 2; grid-row: 1; }
 .dpad-btn.left { grid-column: 1; grid-row: 2; }
@@ -54,6 +54,7 @@ h1 { margin: 0; font-size: 21px; letter-spacing: 0.03em; }
 .dpad-btn.right { grid-column: 3; grid-row: 2; }
 .actions { flex: 1 1 290px; max-width: 470px; display: flex; flex-direction: column; gap: 7px; }
 .action-row { display: flex; gap: 7px; }
+.actions > .action.primary, .actions > .action-row { flex: 0 0 auto; }
 .action { flex: 1; min-height: 44px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-size: 14px; font-weight: 700; letter-spacing: 0.02em; cursor: pointer; touch-action: manipulation; }
 .action small { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 500; opacity: 0.62; letter-spacing: 0.04em; }
 .action:active:not(:disabled) { transform: scale(0.985); }
@@ -64,7 +65,7 @@ h1 { margin: 0; font-size: 21px; letter-spacing: 0.03em; }
 .tip { margin-top: 10px; color: var(--faint); font-size: 10.5px; line-height: 1.65; text-align: center; }
 
 @media (max-width: 620px) {
-  /* 手机：把开始/蜕皮/暂停/紧急停止按钮与方向键放到棋盘上方，整屏可见，无需在 WebView 内滚动 */
+  /* 手机：操作按钮在棋盘上方；方向键移到棋盘下方并放大，方便拇指按压 */
   #app { display: flex; flex-direction: column; padding: 6px 8px 8px; }
   .top { order: 1; flex-wrap: nowrap; gap: 6px; }
   .brand { gap: 8px; }
@@ -80,10 +81,10 @@ h1 { margin: 0; font-size: 21px; letter-spacing: 0.03em; }
   .hud-cell span { font-size: 9.5px; }
   .hud-cell b { font-size: 14px; margin-top: 1px; }
 
-  .controls { order: 3; flex-wrap: nowrap; align-items: stretch; justify-content: space-between; gap: 8px; margin-top: 6px; }
-  .dpad { order: 1; flex: 0 0 auto; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(3, 35px); gap: 4px; align-self: center; }
-  .dpad-btn { font-size: 14px; border-radius: 9px; }
-  .actions { order: 2; flex: 1 1 auto; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .controls { display: contents; }
+  .dpad { order: 5; flex: 0 0 auto; width: max-content; margin: 8px auto 0; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 54px); gap: 6px; align-self: center; }
+  .dpad-btn { font-size: 21px; border-radius: 13px; }
+  .actions { order: 3; flex: 0 0 auto; width: 100%; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
   .actions .action-row { display: contents; }
   .action { min-height: 35px; padding: 4px 5px; border-radius: 10px; font-size: 12.5px; }
   .action small { font-size: 8px; margin-top: 0; }
@@ -96,6 +97,6 @@ h1 { margin: 0; font-size: 21px; letter-spacing: 0.03em; }
   .ov-sub { font-size: 11.5px; line-height: 1.6; margin-top: 6px; }
   .ov-countdown { font-size: 22px; margin-top: 6px; }
 
-  .status-line { order: 5; margin-top: 6px; gap: 3px; font-size: 10.5px; }
-  .tip { order: 6; display: none; }
+  .status-line { order: 6; margin-top: 6px; gap: 3px; font-size: 10.5px; }
+  .tip { order: 7; display: none; }
 }

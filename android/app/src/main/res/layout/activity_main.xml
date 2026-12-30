@@ -714,7 +714,7 @@
 
                     <TextView
                         style="@style/CardSub"
-                        android:text="选择一款小游戏。两者都仅支持「直连本机」模式，并且需要蓝牙已连接就绪、声控采集未运行；游玩中离开小游戏页或退到后台会立即停止并归零。" />
+                        android:text="选择一款小游戏。全部仅支持「直连本机」模式，并且需要蓝牙已连接就绪、声控采集未运行；游玩中离开小游戏页或退到后台会立即停止并归零。" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameMole"
@@ -730,10 +730,267 @@
                         android:text="贪吃蛇"
                         android:textColor="#1B1020" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGameMatch3"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/electric"
+                        android:text="消消乐"
+                        android:textColor="#1B1020" />
+
                     <TextView
                         style="@style/FinePrint"
                         android:layout_marginTop="12dp"
-                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表（吮吸/震动满档节拍，可选微电流）；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。" />
+                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。\n消消乐 · 回甘：规则书 v1。8×8 五色三消；糖度 H 越高吮吸底噪越高，每颗特殊糖先释放回甘 G 再清场；待机可封罐兑现奖励浪，糖度超过 100 溢罐则爆表并按累计回甘分档惩罚，随后强制冷却 60 秒。" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 子页面 3：消消乐《回甘》 -->
+            <LinearLayout
+                android:id="@+id/pageMatch3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMatch3Back"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="← 返回小游戏菜单" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginStart="12dp"
+                        android:text="消消乐 · 回甘"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="消消乐 · 每局标定（规则书 v1）" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="每局开始前设定，局中锁定不可改；一局结束（封罐 / 爆表冷却结束 / 中止）后可调整下一局参数。以下均为设备原始值 0–100（爆表可越过日常上限，直达惩罚上限）。慢品模式无落子计时；焦糖模式待机每一步限时 10 秒。" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D吸 · 吮吸日常上限（1–100）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valM3DSuction"
+                            style="@style/SettingValue"
+                            android:text="20" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekM3DSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="20"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P吸 · 吮吸惩罚上限（≥ D吸）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valM3PSuction"
+                            style="@style/SettingValue"
+                            android:text="45" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekM3PSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="45"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D震 · 震动日常上限（1–100）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valM3DVibration"
+                            style="@style/SettingValue"
+                            android:text="30" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekM3DVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="30"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P震 · 震动惩罚上限（≥ D震）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valM3PVibration"
+                            style="@style/SettingValue"
+                            android:text="70" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekM3PVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="70"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="C电 · 微电流上限（0–100，0 = 关闭）"
+                            android:textColor="@color/electric" />
+
+                        <TextView
+                            android:id="@+id/valM3CElectric"
+                            style="@style/SettingValue"
+                            android:text="0" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekM3CElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="0"
+                        android:progress="0"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/electric"
+                        android:thumbTint="@color/electric" />
+
+                    <CheckBox
+                        android:id="@+id/checkM3Electric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="启用电流加罚（单独授权；默认关闭，仅爆表期间按 C电 输出）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/checkM3Inventory"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="存货加成（默认关闭；每颗未引爆特殊糖使吮吸底噪 +5%×D吸，最多 +15%）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <CheckBox
+                        android:id="@+id/checkM3Caramel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="焦糖模式（默认关闭=慢品；开启后待机每步限时 10 秒，超时 H+2 并震动警示）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="4dp"
+                        android:text="约束：1 ≤ D吸 ≤ P吸 ≤ 100；1 ≤ D震 ≤ P震 ≤ 100；C电 独立 0–100。滑杆自动保持 D ≤ P。\n规则书 v1 要点：8×8、五色三消；每移除一颗糖 H+1，H 超过 100 即溢罐爆表（按累计回甘 G 分档 6/8/10/12/15 秒），爆表后强制冷却 60 秒并需冷却结束手动确认重开。特殊糖（直线/炸弹/彩虹）先按额定值释放糖度（减少 H、增加 G 并播释放浪），再清场。封罐（仅待机、空格/按钮）按当前 H 播封罐浪+4 秒余韵。暂停仅在待机可用。" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="消消乐 · 回甘" />
+
+                    <TextView
+                        android:id="@+id/match3ReadyStatus"
+                        style="@style/CardSub"
+                        android:text="正在加载消消乐…" />
+
+                    <WebView
+                        android:id="@+id/match3WebView"
+                        android:layout_width="match_parent"
+                        android:layout_height="860dp"
+                        android:layout_marginTop="10dp"
+                        android:background="#0B0812" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="8dp"
+                        android:text="操作：点选或拖动交换相邻两格糖果；空格或界面按钮 = 封罐结算（仅待机）；P / Esc = 暂停与继续（仅待机）；X / 红色按钮 = 紧急停止（任何阶段有效，本局作废、不计成绩、不进入奖励或爆表）。\n规则书 v1：8×8 五色三消；直线糖 / 炸弹 / 彩虹糖先释放回甘再清场；糖度 H 满 100 未溢安全，超过 100 溢罐爆表，爆表后强制冷却 60 秒。离开本页、退后台、断链或开始声控采集会立即三路归零并中止本局。" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -1233,7 +1490,7 @@
                     <WebView
                         android:id="@+id/snakeWebView"
                         android:layout_width="match_parent"
-                        android:layout_height="760dp"
+                        android:layout_height="860dp"
                         android:layout_marginTop="10dp"
                         android:background="#0B0812" />
 

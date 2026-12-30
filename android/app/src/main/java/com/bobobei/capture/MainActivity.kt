@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private enum class HomeTab { CONNECT, AUDIO, GAME }
-    private enum class GameSubView { MENU, MOLE, SNAKE }
+    private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3 }
 
     private lateinit var app: BoboApp
     private val client get() = app.client
@@ -84,10 +84,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gameMenu: LinearLayout
     private lateinit var pageMole: LinearLayout
     private lateinit var pageSnake: LinearLayout
+    private lateinit var pageMatch3: LinearLayout
     private lateinit var btnGameMole: MaterialButton
     private lateinit var btnGameSnake: MaterialButton
     private lateinit var btnMoleBack: MaterialButton
     private lateinit var btnSnakeBack: MaterialButton
+    private lateinit var btnGameMatch3: MaterialButton
+    private lateinit var btnMatch3Back: MaterialButton
     private lateinit var headerTitle: TextView
     private lateinit var headerSubtitle: TextView
 
@@ -203,6 +206,31 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var gameSubView = GameSubView.MENU
 
+    // 消消乐《回甘》
+    private lateinit var seekM3DSuction: SeekBar
+    private lateinit var seekM3PSuction: SeekBar
+    private lateinit var seekM3DVibration: SeekBar
+    private lateinit var seekM3PVibration: SeekBar
+    private lateinit var seekM3CElectric: SeekBar
+    private lateinit var valM3DSuction: TextView
+    private lateinit var valM3PSuction: TextView
+    private lateinit var valM3DVibration: TextView
+    private lateinit var valM3PVibration: TextView
+    private lateinit var valM3CElectric: TextView
+    private lateinit var checkM3Electric: CheckBox
+    private lateinit var checkM3Inventory: CheckBox
+    private lateinit var checkM3Caramel: CheckBox
+    private lateinit var match3ReadyStatus: TextView
+    private lateinit var match3WebView: WebView
+    @Volatile
+    private var match3Active = false
+    private var match3WebLoaded = false
+    private var lastMatch3ReadySig: String? = null
+    private var match3LastAction: String = ""
+    private var match3ControlsEnabledState: Boolean? = null
+    private var activeMatch3Config = Match3Config()
+    private var match3ConfigSyncing = false
+
     private var pendingMode: CaptureMode? = null
     private var pendingBleAction: (() -> Unit)? = null
     private var scanListSignature: String = ""
@@ -274,8 +302,10 @@ class MainActivity : AppCompatActivity() {
         setupConfigUi()
         setupGameConfigUi()
         setupSnakeConfigUi()
+        setupMatch3ConfigUi()
         setupWebView()
         setupSnakeWebView()
+        setupMatch3WebView()
         setupListeners()
         fillSavedConnection()
         updateOverlayStatus()
@@ -314,6 +344,7 @@ class MainActivity : AppCompatActivity() {
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("App 已切到后台，本局已结束")
             resetSnakeOnLeave("App 已切到后台，本局已中止")
+            resetMatch3OnLeave("App 已切到后台，本局已中止")
         }
         super.onPause()
     }
@@ -338,10 +369,13 @@ class MainActivity : AppCompatActivity() {
         gameMenu = findViewById(R.id.gameMenu)
         pageMole = findViewById(R.id.pageMole)
         pageSnake = findViewById(R.id.pageSnake)
+        pageMatch3 = findViewById(R.id.pageMatch3)
         btnGameMole = findViewById(R.id.btnGameMole)
         btnGameSnake = findViewById(R.id.btnGameSnake)
         btnMoleBack = findViewById(R.id.btnMoleBack)
         btnSnakeBack = findViewById(R.id.btnSnakeBack)
+        btnGameMatch3 = findViewById(R.id.btnGameMatch3)
+        btnMatch3Back = findViewById(R.id.btnMatch3Back)
         headerTitle = findViewById(R.id.headerTitle)
         headerSubtitle = findViewById(R.id.headerSubtitle)
 
@@ -373,6 +407,22 @@ class MainActivity : AppCompatActivity() {
         checkSnakeElectric = findViewById(R.id.checkSnakeElectric)
         snakeReadyStatus = findViewById(R.id.snakeReadyStatus)
         snakeWebView = findViewById(R.id.snakeWebView)
+
+        seekM3DSuction = findViewById(R.id.seekM3DSuction)
+        seekM3PSuction = findViewById(R.id.seekM3PSuction)
+        seekM3DVibration = findViewById(R.id.seekM3DVibration)
+        seekM3PVibration = findViewById(R.id.seekM3PVibration)
+        seekM3CElectric = findViewById(R.id.seekM3CElectric)
+        valM3DSuction = findViewById(R.id.valM3DSuction)
+        valM3PSuction = findViewById(R.id.valM3PSuction)
+        valM3DVibration = findViewById(R.id.valM3DVibration)
+        valM3PVibration = findViewById(R.id.valM3PVibration)
+        valM3CElectric = findViewById(R.id.valM3CElectric)
+        checkM3Electric = findViewById(R.id.checkM3Electric)
+        checkM3Inventory = findViewById(R.id.checkM3Inventory)
+        checkM3Caramel = findViewById(R.id.checkM3Caramel)
+        match3ReadyStatus = findViewById(R.id.match3ReadyStatus)
+        match3WebView = findViewById(R.id.match3WebView)
 
         btnModeLocal = findViewById(R.id.btnModeLocal)
         btnModeRemote = findViewById(R.id.btnModeRemote)
@@ -682,6 +732,82 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ============================================================ 消消乐标定 UI
+    private fun setupMatch3ConfigUi() {
+        val c = app.match3Config.config
+        seekM3DSuction.progress = c.dSuction.coerceIn(1, 100)
+        seekM3PSuction.progress = c.pSuction.coerceIn(1, 100)
+        seekM3DVibration.progress = c.dVibration.coerceIn(1, 100)
+        seekM3PVibration.progress = c.pVibration.coerceIn(1, 100)
+        seekM3CElectric.progress = c.cElectric.coerceIn(0, 100)
+        checkM3Electric.isChecked = c.electricEnabled
+        checkM3Inventory.isChecked = c.inventoryBonus
+        checkM3Caramel.isChecked = c.caramelMode
+        refreshMatch3ConfigLabels()
+
+        onSeek(seekM3DSuction) { applyMatch3ConfigFromUi() }
+        onSeek(seekM3PSuction) { applyMatch3ConfigFromUi() }
+        onSeek(seekM3DVibration) { applyMatch3ConfigFromUi() }
+        onSeek(seekM3PVibration) { applyMatch3ConfigFromUi() }
+        onSeek(seekM3CElectric) { applyMatch3ConfigFromUi() }
+        checkM3Electric.setOnCheckedChangeListener { _, _ -> applyMatch3ConfigFromUi() }
+        checkM3Inventory.setOnCheckedChangeListener { _, _ -> applyMatch3ConfigFromUi() }
+        checkM3Caramel.setOnCheckedChangeListener { _, _ -> applyMatch3ConfigFromUi() }
+    }
+
+    private fun applyMatch3ConfigFromUi() {
+        if (match3ConfigSyncing) return
+        val prev = app.match3Config.config
+        var ds = seekM3DSuction.progress.coerceIn(1, 100)
+        var ps = seekM3PSuction.progress.coerceIn(1, 100)
+        var dv = seekM3DVibration.progress.coerceIn(1, 100)
+        var pv = seekM3PVibration.progress.coerceIn(1, 100)
+        if (ds > ps) { if (ds != prev.dSuction && ps == prev.pSuction) ps = ds else ds = ps }
+        if (dv > pv) { if (dv != prev.dVibration && pv == prev.pVibration) pv = dv else dv = pv }
+        app.match3Config.update(
+            Match3Config(
+                dSuction = ds, pSuction = ps, dVibration = dv, pVibration = pv,
+                cElectric = seekM3CElectric.progress.coerceIn(0, 100),
+                electricEnabled = checkM3Electric.isChecked,
+                inventoryBonus = checkM3Inventory.isChecked,
+                caramelMode = checkM3Caramel.isChecked,
+            )
+        )
+        val c = app.match3Config.config
+        match3ConfigSyncing = true
+        try {
+            if (seekM3DSuction.progress != c.dSuction) seekM3DSuction.progress = c.dSuction
+            if (seekM3PSuction.progress != c.pSuction) seekM3PSuction.progress = c.pSuction
+            if (seekM3DVibration.progress != c.dVibration) seekM3DVibration.progress = c.dVibration
+            if (seekM3PVibration.progress != c.pVibration) seekM3PVibration.progress = c.pVibration
+            if (seekM3CElectric.progress != c.cElectric) seekM3CElectric.progress = c.cElectric
+            if (checkM3Electric.isChecked != c.electricEnabled) checkM3Electric.isChecked = c.electricEnabled
+            if (checkM3Inventory.isChecked != c.inventoryBonus) checkM3Inventory.isChecked = c.inventoryBonus
+            if (checkM3Caramel.isChecked != c.caramelMode) checkM3Caramel.isChecked = c.caramelMode
+            refreshMatch3ConfigLabels()
+        } finally {
+            match3ConfigSyncing = false
+        }
+    }
+
+    private fun refreshMatch3ConfigLabels() {
+        val c = app.match3Config.config
+        valM3DSuction.text = c.dSuction.toString()
+        valM3PSuction.text = c.pSuction.toString()
+        valM3DVibration.text = c.dVibration.toString()
+        valM3PVibration.text = c.pVibration.toString()
+        valM3CElectric.text = if (c.electricEnabled) c.cElectric.toString() else "${c.cElectric}（未启用）"
+    }
+
+    private fun updateMatch3ControlsEnabled(enabled: Boolean) {
+        match3ControlsEnabledState = enabled
+        val alpha = if (enabled) 1f else 0.42f
+        listOf(seekM3DSuction, seekM3PSuction, seekM3DVibration, seekM3PVibration, seekM3CElectric, checkM3Electric, checkM3Inventory, checkM3Caramel).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         gameWebView.settings.apply {
@@ -762,6 +888,47 @@ class MainActivity : AppCompatActivity() {
         snakeWebView.webChromeClient = WebChromeClient()
         snakeWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
         snakeWebView.loadUrl("file:///android_asset/snake/index.html")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupMatch3WebView() {
+        match3WebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        match3WebView.setBackgroundColor(Color.parseColor("#0B0812"))
+        match3WebView.isLongClickable = false
+        match3WebView.setOnLongClickListener { true }
+        match3WebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/match3/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                match3WebLoaded = true
+                lastMatch3ReadySig = null
+                updateMatch3Readiness(app.controlSnapshot.value, app.captureState.value, force = true)
+            }
+        }
+        match3WebView.webChromeClient = WebChromeClient()
+        match3WebView.addJavascriptInterface(GameBridge(), "AndroidGame")
+        match3WebView.loadUrl("file:///android_asset/match3/index.html")
     }
 
     private inner class GameBridge {
@@ -856,12 +1023,54 @@ class MainActivity : AppCompatActivity() {
             app.ble.stopGame()
             runOnUiThread { handleSnakeStoppedByJs() }
         }
+
+        @JavascriptInterface
+        fun getMatch3Config(): String {
+            synchronized(gameLock) {
+                val c = if (match3Active) activeMatch3Config else app.match3Config.config
+                return JSONObject()
+                    .put("dSuction", c.dSuction)
+                    .put("pSuction", c.pSuction)
+                    .put("dVibration", c.dVibration)
+                    .put("pVibration", c.pVibration)
+                    .put("cElectric", c.cElectric)
+                    .put("electricEnabled", c.electricEnabled)
+                    .put("inventoryBonus", c.inventoryBonus)
+                    .put("caramelMode", c.caramelMode)
+                    .toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun match3Start(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartMatch3OnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("消消乐启动超时")
+            runOnUiThread {
+                try { result.set(tryStartMatch3OnUi()) } catch (e: Exception) { result.set("消消乐启动失败：${e.message}") } finally { latch.countDown() }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "消消乐启动超时"
+        }
+
+        @JavascriptInterface
+        fun match3Output(suction: Int, vibration: Int, electric: Int) {
+            if (!match3Active) return
+            app.ble.snakeOutput(suction, vibration, electric)
+        }
+
+        @JavascriptInterface
+        fun match3Stop() {
+            match3Active = false
+            app.ble.stopGame()
+            runOnUiThread { handleMatch3StoppedByJs() }
+        }
     }
 
     private fun tryStartGameOnUi(): String {
         synchronized(gameLock) {
             if (gameActive) return "游戏已在进行中"
             if (snakeActive) return "贪吃蛇进行中，请先结束贪吃蛇"
+            if (match3Active) return "消消乐进行中，请先结束消消乐"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
@@ -1040,6 +1249,7 @@ class MainActivity : AppCompatActivity() {
     private fun tryStartSnakeOnUi(): String {
         synchronized(gameLock) {
             if (snakeActive) return "贪吃蛇已在进行中"
+            if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
@@ -1104,6 +1314,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             }
+            match3Active -> {
+                ready = false
+                reason = "消消乐进行中，请先结束后再开始贪吃蛇"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -1142,11 +1356,96 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ============================================================ 消消乐《回甘》原生联动
+    private fun tryStartMatch3OnUi(): String {
+        synchronized(gameLock) {
+            if (match3Active) return "消消乐已在进行中"
+            if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐"
+            if (snakeActive) return "贪吃蛇进行中，请先结束后再开始消消乐"
+            if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
+            val s = app.controlSnapshot.value
+            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
+            val cap = app.captureState.value
+            if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
+            activeMatch3Config = app.match3Config.config.normalized()
+            match3Active = true
+            match3LastAction = "进行中 · 消消乐《回甘》"
+            updateMatch3ControlsEnabled(false)
+            lastMatch3ReadySig = null
+            updateMatch3Readiness(s, cap, force = true)
+            app.ble.snakeBegin()
+            Log.i(
+                TAG,
+                "match3 start D/P=${activeMatch3Config.dSuction}/${activeMatch3Config.pSuction} V=${activeMatch3Config.dVibration}/${activeMatch3Config.pVibration} E=${activeMatch3Config.cElectric}/${activeMatch3Config.electricEnabled} inv=${activeMatch3Config.inventoryBonus} caramel=${activeMatch3Config.caramelMode}",
+            )
+            return "OK"
+        }
+    }
+
+    private fun handleMatch3StoppedByJs() {
+        Log.i(TAG, "match3 stop (native zero)")
+        match3Active = false
+        match3LastAction = ""
+        app.ble.stopGame()
+        updateMatch3ControlsEnabled(true)
+        lastMatch3ReadySig = null
+        updateMatch3Readiness(app.controlSnapshot.value, app.captureState.value, force = true)
+    }
+
+    private fun resetMatch3OnLeave(reason: String) {
+        if (match3Active) Log.i(TAG, "match3 end: $reason")
+        match3Active = false
+        match3LastAction = ""
+        app.ble.stopGame()
+        updateMatch3ControlsEnabled(true)
+        lastMatch3ReadySig = null
+        if (match3WebLoaded) {
+            match3WebView.evaluateJavascript(
+                "window.BoboMatch3 && window.BoboMatch3.forceStop(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    private fun updateMatch3Readiness(s: ControlSnapshot, c: CaptureUiState, force: Boolean = false) {
+        val capActive = c.running || c.starting
+        val ready: Boolean
+        val reason: String
+        when {
+            match3Active -> { ready = false; reason = "" }
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3 -> { ready = false; reason = "请先在小游戏菜单进入「消消乐」页" }
+            gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐" }
+            snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始消消乐" }
+            s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
+            !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
+            !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
+            capActive -> { ready = false; reason = "声控采集进行中：请到「声控」页停止采集后再开始游戏" }
+            else -> { ready = true; reason = "连接就绪 · 消消乐《回甘》：先在页面设定上限与开关，再点击开始游戏" }
+        }
+        val status = when {
+            match3Active -> match3LastAction.ifEmpty { "进行中 · 消消乐《回甘》" }
+            match3LastAction.isNotEmpty() -> match3LastAction
+            else -> reason
+        }
+        if (match3ReadyStatus.text?.toString() != status) match3ReadyStatus.text = status
+        val signature = "$ready|$reason"
+        if (force || signature != lastMatch3ReadySig) {
+            lastMatch3ReadySig = signature
+            val msgArg = JSONObject.quote(if (match3Active) "" else reason)
+            match3WebView.evaluateJavascript(
+                "window.BoboMatch3 && window.BoboMatch3.setReady(${if (ready) "true" else "false"}, $msgArg)",
+                null,
+            )
+        }
+    }
+
     private fun showGameSubView(view: GameSubView) {
         if (gameSubView == view) return
         when (gameSubView) {
             GameSubView.MOLE -> resetGameOnLeave("已返回小游戏菜单，本局已结束")
             GameSubView.SNAKE -> resetSnakeOnLeave("已返回小游戏菜单，本局已中止")
+            GameSubView.MATCH3 -> resetMatch3OnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.MENU -> Unit
         }
         gameSubView = view
@@ -1154,6 +1453,7 @@ class MainActivity : AppCompatActivity() {
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         lastGameReadySig = null
         lastSnakeReadySig = null
+        lastMatch3ReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1162,6 +1462,7 @@ class MainActivity : AppCompatActivity() {
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("已离开小游戏，本局已结束")
             resetSnakeOnLeave("已离开小游戏，本局已中止")
+            resetMatch3OnLeave("已离开小游戏，本局已中止")
         }
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
@@ -1169,6 +1470,7 @@ class MainActivity : AppCompatActivity() {
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         lastGameReadySig = null
         lastSnakeReadySig = null
+        lastMatch3ReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1197,6 +1499,7 @@ class MainActivity : AppCompatActivity() {
         gameMenu.visibility = if (gameSubView == GameSubView.MENU) View.VISIBLE else View.GONE
         pageMole.visibility = if (gameSubView == GameSubView.MOLE) View.VISIBLE else View.GONE
         pageSnake.visibility = if (gameSubView == GameSubView.SNAKE) View.VISIBLE else View.GONE
+        pageMatch3.visibility = if (gameSubView == GameSubView.MATCH3) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -1277,8 +1580,10 @@ class MainActivity : AppCompatActivity() {
         navGame.setOnClickListener { switchTab(HomeTab.GAME) }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
+        btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
         btnMoleBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnSnakeBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
+        btnMatch3Back.setOnClickListener { showGameSubView(GameSubView.MENU) }
 
         btnBleScan.setOnClickListener {
             withBleReady {
@@ -1590,6 +1895,20 @@ class MainActivity : AppCompatActivity() {
             updateSnakeControlsEnabled(shouldEnableSnakeControls)
         }
         updateSnakeReadiness(s, c)
+
+        // ----- 消消乐安全联动：离开子页 / 断链 / 开始采集立即归零并中止本局 -----
+        val invalidMatch3Reason = when {
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3 -> "已离开消消乐页面，本局已中止"
+            s.mode != ControlMode.LOCAL || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，本局已中止"
+            c.running || c.starting -> "声控采集已开始，本局已中止"
+            else -> null
+        }
+        if (match3Active && invalidMatch3Reason != null) resetMatch3OnLeave(invalidMatch3Reason)
+        val shouldEnableMatch3Controls = !match3Active
+        if (shouldEnableMatch3Controls != match3ControlsEnabledState) {
+            updateMatch3ControlsEnabled(shouldEnableMatch3Controls)
+        }
+        updateMatch3Readiness(s, c)
         updateOverlayStatus()
     }
 
