@@ -75,7 +75,13 @@ class BoboBleManager(context: Context) {
         private const val LEASE_TTL_MS = 1600L
         private const val KEEPALIVE_MS = 10_000L
         private const val WATCHDOG_MS = 200L
-        private const val WRITE_TIMEOUT_MS = 500L
+        // GATT 回调在部分机型/固件上可能因连接间隔抖动晚到；超时太短会误判为写失败并触发断链。
+        private const val WRITE_TIMEOUT_MS = 1200L
+        // 两次发起 GATT 写入之间的最小间隔：避免无响应写回调过快时连续 3 路背靠背灌满设备/协议栈。
+        private const val MIN_WRITE_INTERVAL_MS = 30L
+        private const val BUSY_RETRY_LIMIT = 24
+        // 运行期偶发拒绝/超时重试容忍度（连续成功一次即清零）；初始归零/断开归零仍用更严格的 3 次。
+        private const val RUNTIME_FAIL_LIMIT = 5
         private const val GAME_ELECTRIC_PULSE_MS = 75L
         private const val GAME_ELECTRIC_OFF_MS = 175L
         private const val GAME_MAX_DURATION_MS = 120_000L
@@ -280,6 +286,13 @@ class BoboBleManager(context: Context) {
             pumpLocked()
             handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
         }
+    }
+
+    private var pumpScheduled = false
+    private var lastWriteStartMs = 0L
+    private val pumpRunnable = Runnable {
+        pumpScheduled = false
+        pumpLocked()
     }
 
     init {
@@ -639,6 +652,7 @@ class BoboBleManager(context: Context) {
         handler.removeCallbacks(initTimeoutRunnable)
         handler.postDelayed(initTimeoutRunnable, 8_000L)
         Log.i(TAG, "Services discovered, writeType=$writeType; zeroing all motors")
+        try { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) } catch (_: Exception) { }
         pumpLocked()
     }
 
@@ -708,10 +722,36 @@ class BoboBleManager(context: Context) {
         return g.writeCharacteristic(ch)
     }
 
+    private fun schedulePumpLocked(delayMs: Long) {
+        handler.removeCallbacks(pumpRunnable)
+        pumpScheduled = true
+        handler.postDelayed(pumpRunnable, delayMs.coerceAtLeast(1L))
+    }
+
+    private fun writeFailLimit(): Int {
+        val critical = pendingInit || pendingDisconnect
+        return if (critical) 3 else RUNTIME_FAIL_LIMIT
+    }
+
+    private fun writeRetryDelayMs(failCount: Int): Long = when (failCount) {
+        0, 1 -> 150L
+        2 -> 300L
+        3 -> 500L
+        else -> 800L
+    }
+
     private fun pumpLocked() {
         val g = gatt
         val ch = writeChar
         if (g == null || ch == null || !gattReadyForWrites || inFlight >= 0) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastWriteStartMs > 0L) {
+            val since = now - lastWriteStartMs
+            if (since in 0 until MIN_WRITE_INTERVAL_MS) {
+                schedulePumpLocked(MIN_WRITE_INTERVAL_MS - since)
+                return
+            }
+        }
         var motor = -1
         for (k in 0..2) {
             val idx = (nextMotor + k) % 3
@@ -745,26 +785,30 @@ class BoboBleManager(context: Context) {
             // GATT 栈暂时忙（极少见，因我们已严格串行）：保留脏标记，稍后重试；连续多次则计入失败
             dirty[motor] = true
             inFlight = -1
+            inFlightFrame = null
             busyRetries += 1
-            if (busyRetries >= 12) {
+            if (busyRetries >= BUSY_RETRY_LIMIT) {
                 busyRetries = 0
                 failCount += 1
-                Log.w(TAG, "writeCharacteristic kept returning false; failCount=$failCount")
-                if (failCount >= 3) {
+                Log.w(TAG, "writeCharacteristic kept returning false; failCount=$failCount/${writeFailLimit()}")
+                if (failCount >= writeFailLimit()) {
                     val disconnecting = pendingDisconnect
                     if (disconnecting) {
                         failDisconnectedLocked("断开前归零失败：GATT 写入请求被拒绝。设备可能仍在运行，请立即用机身按键关机检查。")
+                    } else if (pendingInit) {
+                        failDisconnectedLocked("连接后归零失败：GATT 写入请求被拒绝。设备状态未知，请立即用机身按键关机检查。")
                     } else {
                         failDisconnectedLocked("控制写入失败：GATT 写入请求被拒绝。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。")
                     }
                     return
                 }
-                handler.postDelayed({ pumpLocked() }, 120L)
+                schedulePumpLocked(writeRetryDelayMs(failCount))
             } else {
-                handler.postDelayed({ pumpLocked() }, 35L)
+                schedulePumpLocked(35L)
             }
             return
         }
+        lastWriteStartMs = SystemClock.elapsedRealtime()
         handler.removeCallbacks(writeTimeoutRunnable)
         handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
     }
@@ -804,7 +848,7 @@ class BoboBleManager(context: Context) {
                 inFlightType = alt
                 val ok = try { writeCharValue(g, ch, frame, alt) } catch (e: Exception) { false }
                 if (ok) {
-                    handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
+            handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
                     return
                 }
             }
@@ -816,8 +860,8 @@ class BoboBleManager(context: Context) {
         busyRetries = 0
         dirty[failedMotor] = true
         nextMotor = (failedMotor + 1) % 3
-        Log.w(TAG, "write failed motor=$failedMotor level=$inFlightLevel reason=$reason failCount=$failCount")
-        if (failCount >= 3) {
+        Log.w(TAG, "write failed motor=$failedMotor level=$inFlightLevel reason=$reason failCount=$failCount/${writeFailLimit()}")
+        if (failCount >= writeFailLimit()) {
             if (pendingDisconnect) {
                 failDisconnectedLocked("断开前归零失败：$reason。设备可能仍在运行，请立即用机身按键关机检查。")
             } else if (pendingInit) {
@@ -827,7 +871,7 @@ class BoboBleManager(context: Context) {
             }
             return
         }
-        handler.postDelayed({ pumpLocked() }, 80L)
+        schedulePumpLocked(writeRetryDelayMs(failCount))
     }
 
     private fun onQueueDrainedLocked() {
@@ -909,6 +953,9 @@ class BoboBleManager(context: Context) {
         inFlightFrame = null
         busyRetries = 0
         handler.removeCallbacks(writeTimeoutRunnable)
+        handler.removeCallbacks(pumpRunnable)
+        pumpScheduled = false
+        lastWriteStartMs = 0L
         if (g != null) {
             try { g.disconnect() } catch (_: Exception) { }
             try { g.close() } catch (_: Exception) { }
@@ -927,6 +974,10 @@ class BoboBleManager(context: Context) {
         nextMotor = 0
         failCount = 0
         busyRetries = 0
+        handler.removeCallbacks(pumpRunnable)
+        handler.removeCallbacks(writeTimeoutRunnable)
+        pumpScheduled = false
+        lastWriteStartMs = 0L
     }
 
     private fun startTimersLocked() {
