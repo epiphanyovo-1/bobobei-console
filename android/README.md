@@ -1,13 +1,13 @@
-# 啵啵贝控制台 · Android 端（v1.0.12；直连蓝牙 + 悬浮声控 + 小游戏菜单：打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力〔完整上游原版内容〕）
+# 啵啵贝控制台 · Android 端（v1.1.0；直连蓝牙 + 悬浮声控 + 传统模式〔自定义/40 预设〕 + 小游戏菜单）
 
-手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.0.12` / `versionCode 13`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》；v1.0.10：新增「跳一跳 · 蓄力」规则书 v1 输出层；v1.0.11：跳一跳游戏内容改为完整采用 tycofficial/tiaoyitiao 单文件原版（Three.js 场景/模型/皮肤/粒子/字体/图片/音频/原版逻辑全部内嵌）。**v1.0.12：跳一跳落地浪不再阻塞操作——落地浪期间即可继续蓄力/起跳/收手（落地浪作为并行效果按规则优先级继续输出，可被新落地浪/收手/爆表接管）；跳跃失败（N=0 试跳失败或标准/硬核爆表）瞬间立刻显示结算浮层，不再等爆表惩罚结束；惩罚仍在后台执行，结束才解锁「再来一局」；其余规则/标定/上游原版内容与原生桥不变。**
+手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.1.0` / `versionCode 14`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》；v1.0.10：新增「跳一跳 · 蓄力」规则书 v1 输出层；v1.0.11：跳一跳游戏内容改为完整采用 tycofficial/tiaoyitiao 单文件原版（Three.js 场景/模型/皮肤/粒子/字体/图片/音频/原版逻辑全部内嵌）。**v1.0.12：跳一跳落地浪不再阻塞操作——落地浪期间即可继续蓄力/起跳/收手（落地浪作为并行效果按规则优先级继续输出，可被新落地浪/收手/爆表接管）；跳跃失败（N=0 试跳失败或标准/硬核爆表）瞬间立刻显示结算浮层，不再等爆表惩罚结束；惩罚仍在后台执行，结束才解锁「再来一局」；其余规则/标定/上游原版内容与原生桥不变。** **v1.1.0：底部导航在「声控」与「小游戏」之间新增「传统模式」——自定义模式（三根竖向强度滑块 吮吸/震动/电击 + 两条横向频率滑块 吮吸/震动，电流无频率）与预设模式（《啵啵贝 Pro 运行模式参数手册 v1》全部 40 个预设，每行 4 个正方形按钮；点击开始、再次点击结束、运行中点击其他预设停止当前并切换）；仅直连本机、蓝牙就绪且声控采集未运行时可用，离页/退后台/断链/开始采集/停止按钮立即三路归零。**
 
 - **默认「直连本机」**：App 自己通过 `BluetoothGatt` 扫描附近 BLE 蓝牙设备，**由用户从列表中自己选择要连接的那一台**（通常名字以 `SOSEXY` 开头；不会只显示/只允许名称匹配的设备），自己做 12 字节帧控制、归零、保活、声控租约与断链告警——**不需要电脑、不需要 Python 服务、不需要令牌**。声控映射已改为：**先人工选定三路「运行强度」，再由声音响度或频率（可选仅响度/仅频率/两者）决定实际输出高低**。
 - **可选「远程中继（电脑）」**：保留原来的伴随模式，作为 WebSocket 客户端接入现有 Python 声控台服务（电脑持有蓝牙 / 网页端远程邀请）；用于需要电脑蓝牙或远程控制的场景。
-- **底部导航三个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`。
+- **底部导航四个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **传统模式**（自定义模式 / 预设模式，直连本机可用） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`传统模式 / CLASSIC MODES`、`小游戏 / MINI GAMES`。
 
-- APK（debug 签名，直接侧载，v1.0.12，约 16.3 MB / 16,320,715 字节）：[`apk/BoboBei-Console-1.0.12-debug.apk`](apk/BoboBei-Console-1.0.12-debug.apk)
-  - SHA256：`E4721F30A380387D68E6EE068D009462CD41281BEC3343DA8AF29F4637A783E2`
+- APK（debug 签名，直接侧载，v1.1.0，约 16.8 MB / 16,832,250 字节）：[`apk/BoboBei-Console-1.1.0-debug.apk`](apk/BoboBei-Console-1.1.0-debug.apk)
+  - SHA256：`F37CDE473A8D254AC1065268915601AC27BCA3D2E39FF4EF0BAE9D37FCCD4E58`
 - 可选验收工具： [`apk/BoboBei-TestTone-debug.apk`](apk/BoboBei-TestTone-debug.apk)（可切换响/轻、高频/低频的测试音频）、[`apk/BoboBei-BleTestToy-debug.apk`](apk/BoboBei-BleTestToy-debug.apk)（同设备虚拟 BLE 外设）、[`tools/win-ble-peripheral`](tools/win-ble-peripheral)（Windows BLE 虚拟外设，自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，详见[工具说明](tools/win-ble-peripheral/README.md)）
 - 要求：**Android 10（API 29）及以上**，支持 BLE 的手机/平板。仅使用远程中继时不需要本机蓝牙。
 
@@ -320,11 +320,43 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 - 结算页重开时清掉仍然按住的空格/指针状态：空格在重开这次 keydown 上不触发蓄力，必须 keyup 后再按；鼠标/触屏点「再来一局」同样只回待机。
 - 可选“本地最高 N 记录”未实现持久化；规则书其余硬性条款已实现。
 
+## 传统模式（v1.1.0，自定义 / 40 预设）
+
+入口：底部导航 **连接设备 / 声控 / 传统模式 / 小游戏**——「传统模式」位于声控与小游戏之间。实现：`TraditionalConfig.kt`（持久化设置）、`TraditionalModeEngine.kt`（自定义采样 + 手册 JSON 预设引擎）、`SquareMaterialButton.kt`（正方形按钮）、`assets/traditional/modes.json`（手册完整 40 模式 JSON，29929 字节）。
+
+### 使用条件与安全联动
+
+- 仅支持 **直连本机**：必须已连接啵啵贝且 BLE 就绪（`BleConnState.READY`），远程中继模式下页面显示原因、按钮禁用。
+- 声控采集运行中或小游戏运行中不能开始传统模式；已在运行时离开本页、切到后台/onPause、断链/取消连接、开始声控采集、切换连接模式或切换小游戏都会立即 `stopTraditional()`：取消 20ms 调度、三路下发 0 并 `stopGame()`。页面顶部常驻「立即停止并归零」。
+- 与五款小游戏互斥：`traditionalActive` 已加入所有游戏的 start/readiness 检查，反向也检查 `gameActive/snakeActive/match3Active/flapActive/jumpActive`；声控采集按钮在传统模式运行时禁用并提示。
+- 运行时状态不持久化；`SharedPreferences("traditional_config")` 只保存自定义强度/频率与预设可选电流开关。
+
+### 自定义模式
+
+- 顶部卡片选择「自定义模式」；面板含三根竖向强度滑块：**吮吸强度 / 震动强度 / 电击强度（0–100）**，以及两条横向频率滑块：**吮吸频率 / 震动频率**；电击没有频率滑块（对应 v1.1.0 示意图）。
+- 强度直接取滑杆值。频率语义（手册说明 BLE 不直接暴露马达固有频率，周期/Hz 指强度包络）：`0 = 恒定输出`；`1–100` 映射为 `0.2–10.0 Hz` 的 **50% 占空比方波**（导通半周期输出设定强度，另半周期为 0）；界面显示 Hz（0 显示「恒定」）。
+- 电击无频率：固定 **120ms 通 / 380ms 断**（500ms 周期）安全短脉冲，强度为脉冲峰值；默认 0%，请从低强度试起。
+- 点击 **开始自定义模式** 开始（`app.ble.snakeBegin()` 先归零）；运行中拖动任一滑杆立即持久化并实时生效；点击 **停止自定义模式** 或上方红色停止按钮结束并归零。默认值：吮吸 20、震动 30、电击 0、两路频率 0（恒定）。
+
+### 预设模式
+
+- 顶部选择「预设模式」；面板按手册加载全部 **40 个预设**，**每行 4 个正方形按钮**（`SquareMaterialButton`，列权重等分、高度=宽度，长名称自动换行）。按钮显示手册名称：静息/初醒/温床/慢炖/潮汐/呼吸/漂浮/暖流/小鹿乱撞/心动加速/雨点/鼓点/行军/打字机/摩斯电码/踏浪/蜻蜓点水/猫爪/忽冷忽热/狼来了/倒数读秒/捉迷藏/蓄力/悬而未决/奖励·绽放/烟花/潮涌/层层叠叠/融雪/回甘/余韵/摇篮/惩罚·爆表/惩罚·爆表（电流加罚）/惩罚·长刑/惩罚·慢锤/跳跳糖/蓄力上升/书桌陪伴/煽风（一次性加码）。
+- **点击任意预设立即开始**（若当前有运行中的预设或自定义模式，先归零当前输出再启动新预设，即“停止当前并切换到被点击的预设”）；**再次点击当前正在运行的同一预设立即结束并归零**（交互模式 38 见下）；点击另一预设切换。活动预设按钮高亮为粉色，顶部状态显示运行名称/一次性时长。
+- **一次性/有限预设**：`loop=false` 的 2 初醒(8s)、25 奖励·绽放(3s)、26 烟花(2.4s)、27 潮涌(14s)、28 层层叠叠(11s)、31 余韵(4s)、40 煽风(0.65s) 到点自动归零结束并清除选中；期间再次点击可提前结束。循环预设一直运行到再次点击/切换/安全联动。
+- **手册适配**（已在页面说明）：
+  - 强度按手册参考标定输出：日常 `raw × D吸20/20`、`raw × D震30/30` 后四舍五入并截断到 20/30；惩罚预设 33–36 直接 `P吸45 / P震70`（不缩放）；可选电流按 `C电8` 缩放并截断 ≤8。
+  - **可选微电流**：`requires_opt_in=true` 的 34/36（gate_sync_with_v 与 V 开窗同步）与 37（pulse_periodic 2000ms/120ms）默认关闭；面板顶部「启用预设中的可选微电流」勾选后才输出，默认关闭并持久化；运行中切换该开关会先停止当前预设归零。自定义模式的电击强度是用户直接设定，不用此开关。
+  - 模式 37 伯努利每 250ms 以 50% 触发 120ms 随机 6–12；模式 11/17 随机稀疏、22 随机爆发由独立 `Random` 生成，按手册随机区间与脉宽/串间隔执行。
+  - 模式 38 蓄力上升：点击开始后 2.5s 内 4→20 并保持；再次点击同一预设/切换其他预设/停止时执行松手过渡：150ms 内吮吸降到 3，同时震动 150ms@15；过渡完自动结束；过渡中再次点击立即归零。
+  - 模式 40 煽风：按独立一次性 650ms 处理（以 0 为底相对上涌 delta2 先上后回 400ms + V 在 0/250/500ms 三连点 150ms@8）；不与其他预设叠加。模式 25 结束后不自动接 31 余韵（31 可单独选择）。
+- 采样/调度：主线程 Handler 每 20ms 采样一次；仅当输出三元组变化才调用 `app.ble.snakeOutput(s,v,e)`（避免重复写 BLE）；日志 `BoboGame: traditional start kind=preset id=…` 与 `traditional out#id S/V/E=…` 记录每次变化。
+- 截图：`docs/android-traditional.png`（页头/状态/四页签）、`docs/android-traditional-custom.png`（自定义三竖条+两横条+说明）、`docs/android-traditional-preset.png`（预设页头/开关/第一行）、`docs/android-traditional-preset-active.png`（鼓点运行中高亮）。
+
 ## 首次使用（直连本机）
 
 底部导航从左到右：**连接设备**（默认打开） / **声控** / **小游戏**。
 
-1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.0.12-debug.apk`，或把 APK 发到手机安装。
+1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.1.0-debug.apk`，或把 APK 发到手机安装。
 2. 打开「啵啵贝控制台」→ 底部默认打开「连接设备」页，顶部默认选中的是 **直连本机（推荐）**。
 3. 点「扫描蓝牙设备」：
    - 首次会请求「附近设备 / 蓝牙」权限；Android 10/11 还会请求定位权限（BLE 扫描的系统要求）。
@@ -369,7 +401,7 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 已验证：
 
-1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.0.12 APK 约 16.3 MB（最终构建 16,320,715 字节），debug 签名；安装到平板正常启动。
+1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.1.0 APK 约 16.8 MB（最终构建 16,832,250 字节），debug 签名；安装到平板正常启动。
 2. **权限与蓝牙开启流程**：点击扫描时，系统弹出「啵啵贝声控请求开启蓝牙」；允许后自动继续扫描。Android 12+ 蓝牙运行时权限申请流程已接入（本次用 adb 预授予以便自动化）。
 3. **扫描（列出附近全部 BLE 设备，自己选择）**：
    - 改为手动选择后在平板复测：一次 8 秒扫描共列出 **10 个 BLE 设备**；Windows 外设（广播 128-bit 服务 UUID `ee01`，不改设备名）因服务匹配排第一，条目为「DESKTOP-CD2J3GQ（服务匹配）· -59 dBm · 疑似啵啵贝 · 点击连接」；其余 9 个未命名/其他 BLE 设备也完整列出（「未命名设备 · 其他蓝牙设备 · 点击连接」），可手动点选，不再被过滤掉。
@@ -530,6 +562,16 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
     - **`test_jump.py` 现 10 组全通过**：原 9 组在适配“落地即 idle、landing 为并行效果”后全部通过；新增 `t_landing_wave_concurrent_play`：普通落地后立刻 `beginCharge()` 成功；蓄力 100/300ms 期间 landing 仍在、t=300ms 吮吸仍为落地浪峰值平台 16（优先于蓄力）；旧浪未结束时 release 成功进入 flying 且弹射点 15 生效；随即新落地 hit1 立即把 N/c 累加为 2/1、新完美浪 1.5s/100% 替换旧浪、双连点 18 替换旧脉冲；落地浪中 `close()` 立即成功并取消 landing（closing N=2）；落地浪中 emergency 立即 abort/清零。标准爆表与硬核测试新增断言：`forceFall` 当帧 overlay 可见、标题/完整文案正确、主按钮禁用且文案「爆表中…」、紧急按钮可用；T到点后才 `result` 解锁重开。
     - **`test_jump_live.py`（真实 iframe+WebGL）全部通过**，新增第 8 段实测：首跳落地后 `state=idle,N=1,landing.remainingMs=1139ms`，iframe pointer-events 已为 auto；立刻用空格（焦点在 iframe，经捕获转发）蓄力，160ms 时 `state=charging`、landing 仍存在、q≈.072、输出随落地浪；松开短跳失败，50ms 后 `state=bursting`、N=1、result T=5s、landing 被取消（None）；此时 `#jumpOverlay` **已可见**、标题「爆表 · 已归零」、文案「…爆表：4 + 1 = 5 秒…」、主按钮禁用显示「爆表中…」、紧急按钮启用；点紧急按钮可中止。前面第 2~7 段（真实指针落地、短跳失败结算、按钮、空格重开、4.5s自动脱手、X中止）全部继续通过，无 JS 报错。
     - **真机**（Lenovo TB128FU + Windows 虚拟外设 PID 15480，v1.0.12）：安装后 `versionCode=13 / versionName=1.0.12`，原版 Three.js 场景正常。连接 `DESKTOP-CD2J3GQ` 后在单条 shell 序列里实测：先真实触屏按住 550ms→松开，约 0.85s 后再按住 180ms；第二次蓄力发生在第一跳成功落地后的落地浪窗口内并被接受，短跳失败触发标准 N=1 爆表。截图 `v1012_immediate_overlay.png`（docs/android-jump-device-immediate-overlay.png）显示：失败判定后爆表仍在执行（状态行「爆表中 · 剩余 4.4 秒 · P吸 45 恒定 · 震动 2Hz 重击」、主按钮「爆表中…」禁用、紧急停止可用）时，结算浮层已立即出现「爆表 · 已归零 / 标准版 · 连续落地 1 次 · 本可收手：1.5 秒 → 实际兑现：0；爆表：4 + 1 = 5 秒 · 已归零，可立即再来一局」；日志 `jump start` 20:54:37.147 → `jump stop (native zero)` 20:54:44.258（含首跳飞行/间隔/二跳/落雷与5秒满档，约7.1s）。真机未逐项采样250ms输出台阶/BLE原始帧；真实啵啵贝仍未接入；连续完美长路径由规则/live测试覆盖。最终 APK 已重新安装确认版本，随后清空应用数据并关闭蓝牙。
+26. **v1.1.0 修改验证（新增传统模式：自定义 + 手册 40 预设、versionCode 14）**：
+    - **构建**：`gradle :app:assembleDebug` 成功；最终 APK 16,832,250 字节，`versionCode=14 / versionName=1.1.0`，SHA256 `F37CDE473A8D254AC1065268915601AC27BCA3D2E39FF4EF0BAE9D37FCCD4E58`；assets 内含 `traditional/modes.json`（与 `D:\dpsk\bobobei_pro_modes_v1.json` 相同，40 个模式）。
+    - **实现自检**：底部导航 `navTraditional` 位于 `navAudio` 与 `navGame` 之间（真机节点顺序证实）；自定义面板三根竖向 SeekBar（rotation=270）+ 两条横向频率 SeekBar，无电击频率滑块；预设网格动态创建 40 个 `SquareMaterialButton`（GridLayout 4 列，等宽列权重，实测每按钮 212×212px 正方形）；预设加载 JSON，无编译错误。`TraditionalModeEngine` 纯计算采样，支持手册全部 12 种 S/V/E 类型；随机模式用独立 `Random`；参考标定缩放/惩罚 P 值/可选 E 均实现；主线程 20ms 采样，仅在 S/V/E 三元组变化时下发 BLE，避免重复写。
+    - **真机**（Lenovo TB128FU + Windows 虚拟外设 PID 15480，v1.1.0 最终 APK）：安装后确认 `versionCode=14/versionName=1.1.0`；连接 `DESKTOP-CD2J3GQ` 后在传统模式页逐项实测（`adb logcat -s BoboGame:D` 记录 `traditional start/out/stop`）：
+      - 自定义：初始面板显示 吮吸20 / 震动30 / 电击0 / 两路频率「0（恒定）」；点击开始 → 日志 `start kind=custom S=20 V=30 E=0 Sfreq=0 Vfreq=0`，实时输出 20%/30%/0%；运行中点击吮吸频率滑杆中点 → 标签变 `5.1 Hz`；点击顶部停止 → `traditional stop: 已立即停止并归零`、输出 0/0/0。
+      - 预设 2 初醒：start id=2；日志 S 在 0→4s 内 0,1,2,3,4 渐变，4.00s 与 4.27s 各一记 V=4 持续约150ms，8.0s 自动 `traditional stop: 预设已结束：初醒`，与手册吻合。
+      - 预设 12 鼓点：S=6 恒定，V=14/0 每约250ms 交替（2Hz）；点击预设 9 小鹿乱撞切换 → `start id=9`，S=4，V=11/0/7/0 节拍约 200/120/140/340ms；再次点击当前预设 → `traditional stop: 预设已结束：小鹿乱撞`。运行中切换旧预设不再输出。
+      - 预设 33 惩罚·爆表：S=45 恒定、V=70/0 每250ms（2Hz）、E=0；预设 34 默认 opt-in=false 时 E=0；勾选「启用预设中的可选微电流」后 34 输出 S/V/E=45/70/8 同步开窗与 45/0/0 关窗，E 等级 8 与手册一致。
+      - 预设 38 蓄力上升：点击开始后 S 约2.5s 内 4→20、保持20；再次点击后约150ms 内 S 降到3附近且 V=15 同步150ms，随后自动 stop；预设 40 煽风：S 0→2→0（400ms 上涌）+ V 在 0/250/500ms 三连点(8)、总约650ms 自动 stop；预设 4 慢炖：S 7.2↔8.8→日志8/9，V 每3秒一记4持续150ms；预设 11 雨点：S 3↔5、随机 V 脉冲（实测 V=10 约120ms）；预设 39 书桌陪伴运行中切到声控页 → `traditional stop: 已离开传统模式，输出已归零`。
+      - 未对 40 个预设逐一在真机上采样全部时间点（引擎按手册 JSON 通用采样；重点覆盖 const/sine/seq/events/keyframes/random_sparse/ramp_hold/relative_swell/pulse E/opt-in E/一次性/交互等类型）；未接入真实啵啵贝，未逐帧验证 BLE 原始写入时序（由 `snakeOutput` 通道与 20ms 调度保证，日志显示变更下发）。最终 APK 已安装确认版本，随后清空应用数据并关闭蓝牙；截图 `docs/android-traditional*.png`。
 
 **未验证 / 限制**
 
@@ -594,17 +636,21 @@ android/
 │  │  ├─ Match3Config.kt                   # 消消乐 D/P/C、电流加罚/存货加成/焦糖模式 与 SharedPreferences
 │  │  ├─ FlapConfig.kt                     # 扑翅 D/P/C、电流加罚、标准/硬核、T爆 1–120 秒 与 SharedPreferences
 │  │  ├─ JumpConfig.kt                     # 跳一跳 D/P/C、电流加罚、标准/硬核、T基/T爆、逗留浪/滴答开关 与 SharedPreferences
+│  │  ├─ TraditionalConfig.kt              # 传统模式自定义强度/频率、预设可选电流开关 与 SharedPreferences
+│  │  ├─ TraditionalModeEngine.kt          # 传统模式引擎：自定义采样 + 手册 JSON 40 预设包络/随机/缩放
+│  │  ├─ SquareMaterialButton.kt           # 预设网格正方形按钮
 │  │  ├─ AudioProcessor.kt                 # ★ 声控映射：响度 dBFS / 频谱质心频率 → 驱动值 × 人工运行强度（电流脉冲保护）
 │  │  ├─ AudioCaptureService.kt            # 前台服务：音频采集、悬浮窗、按控制模式路由帧/停止/归零
 │  │  ├─ OverlayController.kt              # 悬浮窗（折叠胶囊 / 展开面板 / 拖动 / 停止按钮）
 │  │  ├─ CapturePermissionActivity.kt      # 透明 MediaProjection 授权中转
-│  │  └─ MainActivity.kt                   # 底部三页签、连接/声控/小游戏菜单/打地鼠/贪吃蛇/消消乐/扑翅/跳一跳 UI、五个 WebView 与 GameBridge、游戏计时联动
+│  │  └─ MainActivity.kt                   # 底部四页签、连接/声控/传统模式/小游戏菜单/打地鼠/贪吃蛇/消消乐/扑翅/跳一跳 UI、五个 WebView 与 GameBridge、游戏/传统模式计时联动
 │  ├─ assets/game/                          # 打地鼠 WebView 资源（index.html/styles.css/game.js/whack-a-mole.png/LICENSE-upstream.txt/UPSTREAM.txt）
 │  ├─ assets/snake/                         # 贪吃蛇《体温》WebView 资源（index.html/styles.css/snake.js；规则书 v3 逻辑 + 原生桥）
 │  ├─ assets/match3/                        # 消消乐《回甘》WebView 资源（index.html/styles.css/match3.js；规则书 v1 逻辑 + 原生桥）
 │  ├─ assets/flap/                          # 扑翅《高度驱动》WebView 资源（index.html/flap.css/flap.js；规则书 v1 + MIT 上游许可/说明）
 │  ├─ assets/jump/                          # 跳一跳《蓄力》：父规则页面 index.html/jump.css/jump.js + upstream/index.html（完整上游原版）+ upstream/rule-inject.js（桥接）+ 来源/第三方权利说明
-│  └─ res/                                 # activity_main.xml（三个页签 + 底部导航）、drawable、values、mipmap
+│  ├─ assets/traditional/modes.json         # 《啵啵贝 Pro 运行模式参数手册 v1》完整 40 模式 JSON
+│  └─ res/                                 # activity_main.xml（四个页签 + 底部导航 + 传统模式面板）、drawable、values、mipmap
 ├─ toneplayer/                             # 验收用测试音源 App（USAGE_MEDIA + AudioTrack；支持 mix / loud_high / quiet_high / loud_low / quiet_low）
 ├─ bletoy/                                 # 验收用同设备 BLE 虚拟外设（GATT server + advertiser）
 └─ tools/win-ble-peripheral/               # 验收用 Windows BLE 虚拟外设（C# / .NET 8 / WinRT；web/index.html 为电脑端实时监视网页，README.md 说明）
@@ -619,7 +665,7 @@ android/
 - **消消乐**：`match3.js` 负责 8×8 棋盘、匹配/特殊糖/波形队列/H/G/封罐/爆表/冷却/焦糖/暂停/消除动画，逐帧调用 `AndroidGame.match3Output(s,v,e)`（与贪吃蛇共用 `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` 底层，但通过独立 `match3Start/match3Stop/getMatch3Config` 与 `match3Active` 标志隔离）；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetMatch3OnLeave()` 归零并调用 `BoboMatch3.forceStop()`；消消乐保留规则书 v1 的待机暂停与爆表后 60s 冷却。
 - **扑翅**：`flap.js` 负责物理/管道、标准/硬核状态机、高度平滑与 250ms 吮吸采样、震动脉冲/穿云浪/落地浪+余韵/爆表 2Hz 与电流窗口；原生桥为 `AndroidGame.getFlapConfig / flapStart / flapOutput(s,v,e) / flapStop`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetFlapOnLeave()` 调 `stopGame()` + `BoboFlap.forceStop()`。待机/结算不占原生会话，首次扑翅才 `flapStart()`，进入结算即 zero+`flapStop()`；设置存于 `FlapConfigStore`，待机/结算可改、起飞锁定，原生变更通过 `BoboFlap.setConfig()` 即时同步页面。
 - **跳一跳**：`upstream/index.html`（完整上游原版）+ `upstream/rule-inject.js` 在 iframe 内负责原版 Three.js 画面/物理/判定/音画并转发事件；父页面 `jump.js` 负责规则映射（q、腾空降噪、普通/完美落地浪、立足底噪呼吸、标准版收手、爆表公式/固定 T爆、可选逗留浪与滴答）与 UI/原生桥 `AndroidGame.getJumpConfig / jumpStart / jumpOutput(s,v,e) / jumpStop`。待机为真实可输出立足底噪的状态，但原生会话仅在第一次蓄力时 `jumpStart()` 建立，结算页 zero+`jumpStop()`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetJumpOnLeave()` 调 `stopGame()`+`BoboJump.forceStop()`。设置存于 `JumpConfigStore`，待机/结算可改、蓄力起飞锁定，原生变更通过 `BoboJump.setConfig()` 即时同步页面。
-- **五游戏互斥**：共享 `BoboBleManager.snakeBegin/snakeOutput/stopGame` 底层；`flapActive/jumpActive/snakeActive/match3Active/gameActive` 各自校验并在启动前互相拒绝重叠。
+- **五游戏 + 传统模式互斥**：共享 `BoboBleManager.snakeBegin/snakeOutput/stopGame` 底层；`flapActive/jumpActive/snakeActive/match3Active/gameActive/traditionalActive` 各自校验并在启动前互相拒绝重叠。传统模式由 `MainActivity` 主线程 Handler 每 20ms 采样（`TraditionalModeEngine`），仅变化时 `snakeOutput`；安全联动统一 `stopTraditional()`。
 - 启动采集时锁定控制模式；切换模式前必须停止采集；连接断开、服务端报错、BLE 故障都会让采集服务自动结束并隐藏悬浮窗。
 
 ---

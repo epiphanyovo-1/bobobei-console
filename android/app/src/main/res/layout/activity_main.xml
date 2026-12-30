@@ -691,6 +691,336 @@
                 android:text="设置会自动保存，并在下一次采集时生效；采集中修改也会实时生效。" />
         </LinearLayout>
 
+        <!-- ================= 传统模式 ================= -->
+        <LinearLayout
+            android:id="@+id/pageTraditional"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout style="@style/Card">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="传统模式" />
+
+                <TextView
+                    style="@style/CardSub"
+                    android:text="选择自定义模式或预设模式。传统模式仅支持「直连本机」：需蓝牙已连接就绪、声控采集未运行；离开本页、退后台、断链或开始声控采集都会立即三路归零。" />
+
+                <TextView
+                    android:id="@+id/traditionalStatus"
+                    style="@style/CardSub"
+                    android:layout_marginTop="8dp"
+                    android:text="未运行。请选择下方模式。" />
+
+                <TextView
+                    android:id="@+id/traditionalLiveOut"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="monospace"
+                    android:text="实时输出　吮吸 0% / 震动 0% / 微电流 0%"
+                    android:textColor="@color/accent"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTraditionalStop"
+                    style="@style/BoboButton"
+                    android:layout_marginTop="10dp"
+                    android:backgroundTint="@color/danger"
+                    android:enabled="false"
+                    android:text="立即停止并归零" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTraditionalCustomTab"
+                    style="@style/BoboButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:text="自定义模式"
+                    android:textColor="#2A0A15" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTraditionalPresetTab"
+                    style="@style/BoboButton"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="预设模式" />
+            </LinearLayout>
+
+            <!-- 自定义模式 -->
+            <LinearLayout
+                android:id="@+id/panelTraditionalCustom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="自定义模式" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="拖动三根竖条选择强度（0–100），拖动横条选择吮吸/震动频率；电击没有频率滑块。运行中拖动会实时生效。" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <FrameLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="250dp">
+
+                                <SeekBar
+                                    android:id="@+id/seekTraditionalSuctionStrength"
+                                    android:layout_width="230dp"
+                                    android:layout_height="48dp"
+                                    android:layout_gravity="center"
+                                    android:max="100"
+                                    android:paddingLeft="0dp"
+                                    android:paddingRight="0dp"
+                                    android:progress="20"
+                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressTint="@color/accent"
+                                    android:rotation="270"
+                                    android:thumbTint="@color/accent" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:id="@+id/valTraditionalSuctionStrength"
+                                style="@style/SettingValue"
+                                android:text="20"
+                                android:textColor="@color/accent"
+                                android:textSize="18sp" />
+
+                            <TextView
+                                style="@style/SettingLabel"
+                                android:layout_marginTop="2dp"
+                                android:text="吮吸强度"
+                                android:textColor="@color/text" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <FrameLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="250dp">
+
+                                <SeekBar
+                                    android:id="@+id/seekTraditionalVibrationStrength"
+                                    android:layout_width="230dp"
+                                    android:layout_height="48dp"
+                                    android:layout_gravity="center"
+                                    android:max="100"
+                                    android:paddingLeft="0dp"
+                                    android:paddingRight="0dp"
+                                    android:progress="30"
+                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressTint="@color/accent"
+                                    android:rotation="270"
+                                    android:thumbTint="@color/accent" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:id="@+id/valTraditionalVibrationStrength"
+                                style="@style/SettingValue"
+                                android:text="30"
+                                android:textColor="@color/accent"
+                                android:textSize="18sp" />
+
+                            <TextView
+                                style="@style/SettingLabel"
+                                android:layout_marginTop="2dp"
+                                android:text="震动强度"
+                                android:textColor="@color/text" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_horizontal"
+                            android:orientation="vertical">
+
+                            <FrameLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="250dp">
+
+                                <SeekBar
+                                    android:id="@+id/seekTraditionalElectricStrength"
+                                    android:layout_width="230dp"
+                                    android:layout_height="48dp"
+                                    android:layout_gravity="center"
+                                    android:max="100"
+                                    android:paddingLeft="0dp"
+                                    android:paddingRight="0dp"
+                                    android:progress="0"
+                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressTint="@color/accent"
+                                    android:rotation="270"
+                                    android:thumbTint="@color/accent" />
+                            </FrameLayout>
+
+                            <TextView
+                                android:id="@+id/valTraditionalElectricStrength"
+                                style="@style/SettingValue"
+                                android:text="0"
+                                android:textColor="@color/accent"
+                                android:textSize="18sp" />
+
+                            <TextView
+                                style="@style/SettingLabel"
+                                android:layout_marginTop="2dp"
+                                android:text="电击强度"
+                                android:textColor="@color/text" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="吮吸频率"
+                            android:textColor="@color/text" />
+                        <TextView
+                            android:id="@+id/valTraditionalSuctionFreq"
+                            style="@style/SettingValue"
+                            android:text="0（恒定）"
+                            android:textColor="@color/accent" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekTraditionalSuctionFreq"
+                        android:layout_width="match_parent"
+                        android:layout_height="34dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressBackgroundTint="#33FF7FA8"
+                        android:progressTint="@color/accent"
+                        android:thumbTint="@color/accent" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="震动频率"
+                            android:textColor="@color/text" />
+                        <TextView
+                            android:id="@+id/valTraditionalVibrationFreq"
+                            style="@style/SettingValue"
+                            android:text="0（恒定）"
+                            android:textColor="@color/accent" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekTraditionalVibrationFreq"
+                        android:layout_width="match_parent"
+                        android:layout_height="34dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressBackgroundTint="#33FF7FA8"
+                        android:progressTint="@color/accent"
+                        android:thumbTint="@color/accent" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTraditionalCustomToggle"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="12dp"
+                        android:backgroundTint="@color/accent"
+                        android:text="开始自定义模式"
+                        android:textColor="#2A0A15" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="8dp"
+                        android:text="自定义模式规则：强度 0–100 直接下发；频率 0 = 恒定输出，1–100 映射为 0.2–10.0 Hz 的 50% 占空比方波（导通半周期输出设定强度，另半周期为 0）。电击强度无频率控制：固定 120ms 通 / 380ms 断的安全短脉冲，强度为脉冲峰值；请从低强度试起。离开本页、切到后台、断链、开始声控采集或点击「立即停止并归零」都会立刻归零。" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 预设模式 -->
+            <LinearLayout
+                android:id="@+id/panelTraditionalPreset"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="预设模式 · 运行模式参数手册 v1" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="共 40 个预设（每行 4 个正方形按钮）。点击预设即可开始；再次点击同一预设即可结束；运行期间点击其他预设会停止当前并切换到被点击的预设。一次性预设（初醒/奖励/烟花/潮涌/层层叠叠/余韵/蓄力上升/煽风）播完自动结束。" />
+
+                    <CheckBox
+                        android:id="@+id/checkTraditionalPresetElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="启用预设中的可选微电流（默认关闭；仅对手册中「电流可选」的预设生效，强度按参考 C电=8 封顶）"
+                        android:textColor="@color/text"
+                        android:textSize="12.5sp" />
+
+                    <GridLayout
+                        android:id="@+id/traditionalPresetGrid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:columnCount="4"
+                        android:useDefaultMargins="false" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="6dp"
+                        android:text="参数来源：《啵啵贝 Pro 运行模式参数手册 v1》内嵌 JSON（assets/traditional/modes.json），40 个预设的强度/包络/节拍/随机事件按手册执行。预设采用手册参考标定：日常 D吸20、D震30（原始值按比例缩放并截断）；惩罚预设 33–36 直接使用 P吸45 / P震70，电流等级 8；所有微电流均需开启上方开关（默认关闭）后才输出，且只在手册规定的通窗口输出。模式 38「蓄力上升」在点击开始后 2.5s 内 4→20 并保持，点击同一预设再次结束（或切换/停止）时执行 150ms 回到 3 与松手 150ms@15 震动；模式 40「煽风」为独立一次性 650ms 相对上涌+三连点（不与其他预设叠加）；模式 25「奖励·绽放」结束后不自动接 31 余韵（31 可单独选择）。所有模式在离开本页、退后台、断链、开始声控采集或点击停止时立即归零。" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
         <!-- ================= 小游戏 · 打地鼠 ================= -->
         <LinearLayout
             android:id="@+id/pageGame"
@@ -2449,6 +2779,36 @@
                     style="@style/SettingValue"
                     android:layout_marginTop="5dp"
                     android:text="声控"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navTraditional"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="传统模式"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <View
+                    android:id="@+id/navIndTraditional"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:alpha="0"
+                    android:background="@drawable/bg_nav_indicator" />
+
+                <TextView
+                    android:id="@+id/navLabelTraditional"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="传统模式"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>

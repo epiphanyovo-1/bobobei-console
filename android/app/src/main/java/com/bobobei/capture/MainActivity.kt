@@ -14,10 +14,12 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
@@ -27,6 +29,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
@@ -58,8 +61,10 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "BoboGame"
     }
 
-    private enum class HomeTab { CONNECT, AUDIO, GAME }
+    private enum class HomeTab { CONNECT, AUDIO, TRADITIONAL, GAME }
     private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP, JUMP }
+    private enum class TraditionalPanel { CUSTOM, PRESET }
+    private enum class TraditionalKind { CUSTOM, PRESET }
 
     private lateinit var app: BoboApp
     private val client get() = app.client
@@ -70,12 +75,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootScroll: ScrollView
     private lateinit var navConnect: LinearLayout
     private lateinit var navAudio: LinearLayout
+    private lateinit var navTraditional: LinearLayout
     private lateinit var navGame: LinearLayout
     private lateinit var navLabelConnect: TextView
     private lateinit var navLabelAudio: TextView
+    private lateinit var navLabelTraditional: TextView
     private lateinit var navLabelGame: TextView
     private lateinit var navIndConnect: View
     private lateinit var navIndAudio: View
+    private lateinit var navIndTraditional: View
     private lateinit var navIndGame: View
     private lateinit var modeRow: LinearLayout
     private lateinit var cardCapture: LinearLayout
@@ -83,6 +91,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cardMapping: LinearLayout
     private lateinit var cardHowTo: LinearLayout
     private lateinit var pageGame: LinearLayout
+    private lateinit var pageTraditional: LinearLayout
     private lateinit var gameMenu: LinearLayout
     private lateinit var pageMole: LinearLayout
     private lateinit var pageSnake: LinearLayout
@@ -312,6 +321,49 @@ class MainActivity : AppCompatActivity() {
     private var activeJumpConfig = JumpConfig()
     private var jumpConfigSyncing = false
 
+    // 传统模式（自定义 / 40 预设）
+    private lateinit var traditionalStatus: TextView
+    private lateinit var traditionalLiveOut: TextView
+    private lateinit var btnTraditionalStop: MaterialButton
+    private lateinit var btnTraditionalCustomTab: MaterialButton
+    private lateinit var btnTraditionalPresetTab: MaterialButton
+    private lateinit var panelTraditionalCustom: LinearLayout
+    private lateinit var panelTraditionalPreset: LinearLayout
+    private lateinit var seekTraditionalSuctionStrength: SeekBar
+    private lateinit var seekTraditionalVibrationStrength: SeekBar
+    private lateinit var seekTraditionalElectricStrength: SeekBar
+    private lateinit var seekTraditionalSuctionFreq: SeekBar
+    private lateinit var seekTraditionalVibrationFreq: SeekBar
+    private lateinit var valTraditionalSuctionStrength: TextView
+    private lateinit var valTraditionalVibrationStrength: TextView
+    private lateinit var valTraditionalElectricStrength: TextView
+    private lateinit var valTraditionalSuctionFreq: TextView
+    private lateinit var valTraditionalVibrationFreq: TextView
+    private lateinit var btnTraditionalCustomToggle: MaterialButton
+    private lateinit var checkTraditionalPresetElectric: CheckBox
+    private lateinit var traditionalPresetGrid: GridLayout
+    private var traditionalPanel = TraditionalPanel.CUSTOM
+    private var traditionalActive = false
+    private var traditionalKind: TraditionalKind? = null
+    private var traditionalPresetId: Int? = null
+    private var traditionalRuntime: PresetRuntime? = null
+    private var traditionalCustomStartMs = 0L
+    private var traditionalLastLevels: TraditionalLevels? = null
+    private var traditionalLastTextMs = 0L
+    private var traditionalStatusMessage = ""
+    private val traditionalHandler = Handler(Looper.getMainLooper())
+    private var traditionalTickScheduled = false
+    private var traditionalModes: List<TraditionalMode> = emptyList()
+    private val traditionalPresetButtons = LinkedHashMap<Int, SquareMaterialButton>()
+    private var traditionalUiSig: String? = null
+    private var traditionalConfigSyncing = false
+    private val traditionalTickRunnable = object : Runnable {
+        override fun run() {
+            traditionalTickScheduled = false
+            tickTraditional()
+        }
+    }
+
     private var pendingMode: CaptureMode? = null
     private var pendingBleAction: (() -> Unit)? = null
     private var scanListSignature: String = ""
@@ -380,6 +432,7 @@ class MainActivity : AppCompatActivity() {
         app = application as BoboApp
         setContentView(R.layout.activity_main)
         bindViews()
+        setupTraditionalUi()
         setupConfigUi()
         setupGameConfigUi()
         setupSnakeConfigUi()
@@ -426,6 +479,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        if (traditionalActive) {
+            stopTraditional("App 已切到后台，传统模式已归零")
+        }
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("App 已切到后台，本局已结束")
             resetSnakeOnLeave("App 已切到后台，本局已中止")
@@ -440,12 +496,15 @@ class MainActivity : AppCompatActivity() {
         rootScroll = findViewById(R.id.rootScroll)
         navConnect = findViewById(R.id.navConnect)
         navAudio = findViewById(R.id.navAudio)
+        navTraditional = findViewById(R.id.navTraditional)
         navGame = findViewById(R.id.navGame)
         navLabelConnect = findViewById(R.id.navLabelConnect)
         navLabelAudio = findViewById(R.id.navLabelAudio)
+        navLabelTraditional = findViewById(R.id.navLabelTraditional)
         navLabelGame = findViewById(R.id.navLabelGame)
         navIndConnect = findViewById(R.id.navIndConnect)
         navIndAudio = findViewById(R.id.navIndAudio)
+        navIndTraditional = findViewById(R.id.navIndTraditional)
         navIndGame = findViewById(R.id.navIndGame)
         modeRow = findViewById(R.id.modeRow)
         cardCapture = findViewById(R.id.cardCapture)
@@ -459,6 +518,7 @@ class MainActivity : AppCompatActivity() {
         pageMatch3 = findViewById(R.id.pageMatch3)
         pageFlap = findViewById(R.id.pageFlap)
         pageJump = findViewById(R.id.pageJump)
+        pageTraditional = findViewById(R.id.pageTraditional)
         btnGameMole = findViewById(R.id.btnGameMole)
         btnGameSnake = findViewById(R.id.btnGameSnake)
         btnMoleBack = findViewById(R.id.btnMoleBack)
@@ -627,6 +687,27 @@ class MainActivity : AppCompatActivity() {
         rowMaxVibration = findViewById(R.id.rowMaxVibration)
         rowMaxElectric = findViewById(R.id.rowMaxElectric)
         electricWarning = findViewById(R.id.electricWarning)
+
+        traditionalStatus = findViewById(R.id.traditionalStatus)
+        traditionalLiveOut = findViewById(R.id.traditionalLiveOut)
+        btnTraditionalStop = findViewById(R.id.btnTraditionalStop)
+        btnTraditionalCustomTab = findViewById(R.id.btnTraditionalCustomTab)
+        btnTraditionalPresetTab = findViewById(R.id.btnTraditionalPresetTab)
+        panelTraditionalCustom = findViewById(R.id.panelTraditionalCustom)
+        panelTraditionalPreset = findViewById(R.id.panelTraditionalPreset)
+        seekTraditionalSuctionStrength = findViewById(R.id.seekTraditionalSuctionStrength)
+        seekTraditionalVibrationStrength = findViewById(R.id.seekTraditionalVibrationStrength)
+        seekTraditionalElectricStrength = findViewById(R.id.seekTraditionalElectricStrength)
+        seekTraditionalSuctionFreq = findViewById(R.id.seekTraditionalSuctionFreq)
+        seekTraditionalVibrationFreq = findViewById(R.id.seekTraditionalVibrationFreq)
+        valTraditionalSuctionStrength = findViewById(R.id.valTraditionalSuctionStrength)
+        valTraditionalVibrationStrength = findViewById(R.id.valTraditionalVibrationStrength)
+        valTraditionalElectricStrength = findViewById(R.id.valTraditionalElectricStrength)
+        valTraditionalSuctionFreq = findViewById(R.id.valTraditionalSuctionFreq)
+        valTraditionalVibrationFreq = findViewById(R.id.valTraditionalVibrationFreq)
+        btnTraditionalCustomToggle = findViewById(R.id.btnTraditionalCustomToggle)
+        checkTraditionalPresetElectric = findViewById(R.id.checkTraditionalPresetElectric)
+        traditionalPresetGrid = findViewById(R.id.traditionalPresetGrid)
     }
 
     private fun fillSavedConnection() {
@@ -634,6 +715,351 @@ class MainActivity : AppCompatActivity() {
         editServer.setText(c.rawUrl)
         editToken.setText(c.token)
         editName.setText(c.name)
+    }
+
+    // ============================================================ 传统模式（自定义 / 预设）
+    private fun setupTraditionalUi() {
+        val cfg = app.traditionalConfig.config
+        seekTraditionalSuctionStrength.progress = cfg.customSuction
+        seekTraditionalVibrationStrength.progress = cfg.customVibration
+        seekTraditionalElectricStrength.progress = cfg.customElectric
+        seekTraditionalSuctionFreq.progress = cfg.customSuctionFreq
+        seekTraditionalVibrationFreq.progress = cfg.customVibrationFreq
+        checkTraditionalPresetElectric.isChecked = cfg.presetElectricOptIn
+        traditionalPanel = TraditionalPanel.CUSTOM
+        refreshTraditionalConfigLabels()
+        try {
+            traditionalModes = TraditionalModes.load(this)
+            buildTraditionalPresetButtons()
+        } catch (e: Exception) {
+            Log.e(TAG, "traditional modes load failed", e)
+            traditionalStatusMessage = "预设参数加载失败：${e.message}"
+        }
+        onSeek(seekTraditionalSuctionStrength) { applyTraditionalConfigFromUi() }
+        onSeek(seekTraditionalVibrationStrength) { applyTraditionalConfigFromUi() }
+        onSeek(seekTraditionalElectricStrength) { applyTraditionalConfigFromUi() }
+        onSeek(seekTraditionalSuctionFreq) { applyTraditionalConfigFromUi() }
+        onSeek(seekTraditionalVibrationFreq) { applyTraditionalConfigFromUi() }
+        checkTraditionalPresetElectric.setOnCheckedChangeListener { _, _ -> applyTraditionalConfigFromUi() }
+        btnTraditionalCustomTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.CUSTOM) }
+        btnTraditionalPresetTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.PRESET) }
+        btnTraditionalCustomToggle.setOnClickListener {
+            if (traditionalActive && traditionalKind == TraditionalKind.CUSTOM) {
+                stopTraditional("自定义模式已结束")
+            } else {
+                startTraditionalCustom()
+            }
+        }
+        btnTraditionalStop.setOnClickListener {
+            if (traditionalActive) stopTraditional("已立即停止并归零", toast = true)
+        }
+        refreshTraditionalUi(force = true)
+    }
+
+    private fun buildTraditionalPresetButtons() {
+        traditionalPresetGrid.removeAllViews()
+        traditionalPresetButtons.clear()
+        val margin = dp(3)
+        val wideScreen = resources.configuration.screenWidthDp >= 600
+        for (mode in traditionalModes) {
+            val b = SquareMaterialButton(this)
+            b.text = mode.displayName
+            b.textSize = if (wideScreen) 13f else 10.5f
+            b.maxLines = 3
+            b.isAllCaps = false
+            b.gravity = Gravity.CENTER
+            b.setPadding(dp(2), dp(2), dp(2), dp(2))
+            b.insetTop = 0
+            b.insetBottom = 0
+            b.cornerRadius = dp(11)
+            b.minimumWidth = 0
+            b.minimumHeight = 0
+            b.setIncludeFontPadding(false)
+            b.setLineSpacing(0f, 1.0f)
+            b.setTextColor(ContextCompat.getColor(this, R.color.text))
+            b.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2A2233"))
+            b.contentDescription = "${mode.id} ${mode.name}"
+            val lp = GridLayout.LayoutParams()
+            lp.width = 0
+            lp.height = GridLayout.LayoutParams.WRAP_CONTENT
+            lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
+            lp.setMargins(margin, margin, margin, margin)
+            b.layoutParams = lp
+            b.setOnClickListener { onTraditionalPresetClicked(mode) }
+            traditionalPresetGrid.addView(b)
+            traditionalPresetButtons[mode.id] = b
+        }
+    }
+
+    private fun refreshTraditionalConfigLabels() {
+        val c = app.traditionalConfig.config
+        valTraditionalSuctionStrength.text = c.customSuction.toString()
+        valTraditionalVibrationStrength.text = c.customVibration.toString()
+        valTraditionalElectricStrength.text = c.customElectric.toString()
+        valTraditionalSuctionFreq.text = TraditionalCustomEngine.frequencyLabel(c.customSuctionFreq)
+        valTraditionalVibrationFreq.text = TraditionalCustomEngine.frequencyLabel(c.customVibrationFreq)
+    }
+
+    private fun applyTraditionalConfigFromUi() {
+        if (traditionalConfigSyncing) return
+        val old = app.traditionalConfig.config
+        val newCfg = TraditionalConfig(
+            customSuction = seekTraditionalSuctionStrength.progress.coerceIn(0, 100),
+            customVibration = seekTraditionalVibrationStrength.progress.coerceIn(0, 100),
+            customElectric = seekTraditionalElectricStrength.progress.coerceIn(0, 100),
+            customSuctionFreq = seekTraditionalSuctionFreq.progress.coerceIn(0, 100),
+            customVibrationFreq = seekTraditionalVibrationFreq.progress.coerceIn(0, 100),
+            presetElectricOptIn = checkTraditionalPresetElectric.isChecked,
+        )
+        app.traditionalConfig.update(newCfg)
+        refreshTraditionalConfigLabels()
+        val optInChanged = old.presetElectricOptIn != newCfg.presetElectricOptIn
+        if (optInChanged && traditionalActive && traditionalKind == TraditionalKind.PRESET) {
+            stopTraditional("可选电流设置已更改，当前预设已停止")
+        } else if (optInChanged) {
+            refreshTraditionalUi(force = true)
+        }
+    }
+
+    private fun switchTraditionalPanel(panel: TraditionalPanel) {
+        if (traditionalPanel == panel) return
+        traditionalPanel = panel
+        if (!traditionalActive) traditionalStatusMessage = ""
+        refreshTraditionalUi(force = true)
+    }
+
+    private fun traditionalInvalidReason(): String? {
+        val s = app.controlSnapshot.value
+        val c = app.captureState.value
+        return when {
+            currentTab != HomeTab.TRADITIONAL -> "已离开传统模式，输出已归零"
+            s.mode != ControlMode.LOCAL -> "传统模式仅支持「直连本机」，请到连接设备页切换并连接设备"
+            s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady || app.ble.state.value.conn != BleConnState.READY ->
+                "蓝牙设备未连接或未就绪，传统模式无法输出；请先到连接设备页连接啵啵贝"
+            c.running || c.starting -> "声控采集运行中，请先停止采集后再使用传统模式"
+            gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，请先结束小游戏"
+            else -> null
+        }
+    }
+
+    private fun canStartTraditional(): Boolean =
+        currentTab == HomeTab.TRADITIONAL && traditionalInvalidReason() == null
+
+    private fun updatePresetButtonStyles(canStart: Boolean) {
+        val accent = ContextCompat.getColor(this, R.color.accent)
+        val inactiveBg = Color.parseColor("#2A2233")
+        val activeText = Color.parseColor("#2A0A15")
+        val textColor = ContextCompat.getColor(this, R.color.text)
+        for ((id, b) in traditionalPresetButtons) {
+            val active = traditionalActive && traditionalKind == TraditionalKind.PRESET && traditionalPresetId == id
+            val enabled = active || canStart || traditionalActive
+            b.isEnabled = enabled
+            b.alpha = if (enabled) 1f else 0.42f
+            b.backgroundTintList = ColorStateList.valueOf(if (active) accent else inactiveBg)
+            b.setTextColor(if (active) activeText else textColor)
+        }
+    }
+
+    private fun refreshTraditionalUi(force: Boolean = false) {
+        if (!::traditionalStatus.isInitialized) return
+        val reason = if (currentTab == HomeTab.TRADITIONAL) traditionalInvalidReason() else null
+        val sig = listOf(
+            traditionalActive, traditionalKind, traditionalPresetId, traditionalPanel,
+            checkTraditionalPresetElectric.isChecked, reason, currentTab,
+            app.traditionalConfig.config,
+        ).joinToString("|")
+        if (!force && sig == traditionalUiSig) return
+        traditionalUiSig = sig
+        panelTraditionalCustom.visibility = if (traditionalPanel == TraditionalPanel.CUSTOM) View.VISIBLE else View.GONE
+        panelTraditionalPreset.visibility = if (traditionalPanel == TraditionalPanel.PRESET) View.VISIBLE else View.GONE
+        val accent = ContextCompat.getColor(this, R.color.accent)
+        val inactiveBg = Color.parseColor("#2A2233")
+        val activeText = Color.parseColor("#2A0A15")
+        val muted = ContextCompat.getColor(this, R.color.muted)
+        val customSel = traditionalPanel == TraditionalPanel.CUSTOM
+        btnTraditionalCustomTab.backgroundTintList = ColorStateList.valueOf(if (customSel) accent else inactiveBg)
+        btnTraditionalPresetTab.backgroundTintList = ColorStateList.valueOf(if (!customSel) accent else inactiveBg)
+        btnTraditionalCustomTab.setTextColor(if (customSel) activeText else muted)
+        btnTraditionalPresetTab.setTextColor(if (!customSel) activeText else muted)
+        btnTraditionalCustomTab.alpha = 1f
+        btnTraditionalPresetTab.alpha = 1f
+
+        val canStart = canStartTraditional()
+        val customActive = traditionalActive && traditionalKind == TraditionalKind.CUSTOM
+        btnTraditionalCustomToggle.text = if (customActive) "停止自定义模式" else "开始自定义模式"
+        val customToggleEnabled = customActive || canStart
+        btnTraditionalCustomToggle.isEnabled = customToggleEnabled
+        btnTraditionalCustomToggle.alpha = if (customToggleEnabled) 1f else 0.42f
+        btnTraditionalCustomToggle.backgroundTintList = ColorStateList.valueOf(
+            if (customActive) ContextCompat.getColor(this, R.color.danger) else accent
+        )
+        btnTraditionalCustomToggle.setTextColor(if (customActive) Color.WHITE else activeText)
+        btnTraditionalStop.isEnabled = traditionalActive
+        btnTraditionalStop.alpha = if (traditionalActive) 1f else 0.42f
+        updatePresetButtonStyles(canStart)
+
+        traditionalStatus.text = if (traditionalActive) {
+            traditionalStatusMessage.ifEmpty { "运行中…" }
+        } else {
+            val fallback = if (traditionalPanel == TraditionalPanel.CUSTOM) {
+                "未运行。调整强度/频率后点击「开始自定义模式」。"
+            } else {
+                "未运行。点击下方预设即可开始。"
+            }
+            reason ?: traditionalStatusMessage.ifEmpty { fallback }
+        }
+        if (!traditionalActive) {
+            traditionalLiveOut.text = "实时输出　吮吸 0% / 震动 0% / 微电流 0%"
+        }
+    }
+
+    private fun scheduleTraditionalTick(delayMs: Long = 20L) {
+        traditionalHandler.removeCallbacks(traditionalTickRunnable)
+        traditionalTickScheduled = true
+        traditionalHandler.postDelayed(traditionalTickRunnable, delayMs)
+    }
+
+    private fun stopTraditionalOutputOnly() {
+        traditionalHandler.removeCallbacks(traditionalTickRunnable)
+        traditionalTickScheduled = false
+        traditionalActive = false
+        traditionalKind = null
+        traditionalPresetId = null
+        traditionalRuntime = null
+        traditionalLastLevels = null
+        app.ble.stopGame()
+    }
+
+    private fun stopTraditional(message: String, toast: Boolean = false) {
+        val wasActive = traditionalActive
+        if (wasActive) {
+            stopTraditionalOutputOnly()
+            Log.i(TAG, "traditional stop: $message")
+        }
+        traditionalStatusMessage = message
+        traditionalLiveOut.text = "实时输出　吮吸 0% / 震动 0% / 微电流 0%"
+        refreshTraditionalUi(force = true)
+        if (toast) this.toast(message)
+    }
+
+    private fun startTraditionalCustom() {
+        if (traditionalActive && traditionalKind == TraditionalKind.CUSTOM) {
+            stopTraditional("自定义模式已结束")
+            return
+        }
+        if (!canStartTraditional() && !traditionalActive) {
+            val why = traditionalInvalidReason() ?: "当前无法开始自定义模式"
+            toast(why)
+            refreshTraditionalUi(force = true)
+            return
+        }
+        if (traditionalActive) stopTraditionalOutputOnly()
+        val now = SystemClock.elapsedRealtime()
+        val cfg = app.traditionalConfig.config
+        traditionalActive = true
+        traditionalKind = TraditionalKind.CUSTOM
+        traditionalPresetId = null
+        traditionalRuntime = null
+        traditionalCustomStartMs = now
+        traditionalLastLevels = null
+        traditionalLastTextMs = 0L
+        traditionalStatusMessage = "自定义模式运行中 · 强度/频率调整实时生效"
+        app.ble.snakeBegin()
+        Log.i(
+            TAG,
+            "traditional start kind=custom S=${cfg.customSuction} V=${cfg.customVibration} E=${cfg.customElectric} Sfreq=${cfg.customSuctionFreq} Vfreq=${cfg.customVibrationFreq}",
+        )
+        scheduleTraditionalTick(20)
+        refreshTraditionalUi(force = true)
+    }
+
+    private fun onTraditionalPresetClicked(mode: TraditionalMode) {
+        val now = SystemClock.elapsedRealtime()
+        if (traditionalActive && traditionalKind == TraditionalKind.PRESET && traditionalPresetId == mode.id) {
+            val rt = traditionalRuntime
+            if (mode.interactive && rt != null && rt.releaseAtMs == null) {
+                rt.release(now)
+                traditionalStatusMessage = "蓄力上升 · 释放中…"
+                scheduleTraditionalTick(12)
+                refreshTraditionalUi(force = true)
+                return
+            }
+            stopTraditional("预设已结束：${mode.name}")
+            return
+        }
+        if (!canStartTraditional() && !traditionalActive) {
+            val why = traditionalInvalidReason() ?: "当前无法开始预设模式"
+            toast(why)
+            refreshTraditionalUi(force = true)
+            return
+        }
+        if (traditionalActive) stopTraditionalOutputOnly()
+        val rt = PresetRuntime(mode, now, checkTraditionalPresetElectric.isChecked)
+        traditionalActive = true
+        traditionalKind = TraditionalKind.PRESET
+        traditionalPresetId = mode.id
+        traditionalRuntime = rt
+        traditionalLastLevels = null
+        traditionalLastTextMs = 0L
+        val dur = mode.effectiveDurationMs
+        traditionalStatusMessage = when {
+            mode.interactive -> "运行中：${mode.name} · 上升/保持，点击同一预设结束"
+            mode.modifier -> "运行中：${mode.name} · 一次性 0.65 秒"
+            dur != null && !mode.loop -> "运行中：${mode.name} · 一次性 ${String.format(Locale.US, "%.1f", dur / 1000.0)} 秒"
+            else -> "运行中：${mode.name}"
+        }
+        app.ble.snakeBegin()
+        Log.i(TAG, "traditional start kind=preset id=${mode.id} name=${mode.name} loop=${mode.loop} optInE=${checkTraditionalPresetElectric.isChecked}")
+        scheduleTraditionalTick(20)
+        refreshTraditionalUi(force = true)
+    }
+
+    private fun tickTraditional() {
+        if (!traditionalActive) return
+        val reason = traditionalInvalidReason()
+        if (reason != null) {
+            stopTraditional(reason)
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        val lv: TraditionalLevels
+        if (traditionalKind == TraditionalKind.CUSTOM) {
+            lv = TraditionalCustomEngine.sample(traditionalCustomStartMs, now, app.traditionalConfig.config)
+        } else {
+            val rt = traditionalRuntime
+            if (rt == null) {
+                stopTraditional("预设运行状态丢失，已停止")
+                return
+            }
+            if (rt.isEnded(now)) {
+                stopTraditional("预设已结束：${rt.mode.name}")
+                return
+            }
+            lv = rt.sample(now)
+            if (rt.mode.interactive) {
+                val txt = when {
+                    rt.isReleasing(now) -> "蓄力上升 · 释放中…"
+                    now - rt.startElapsedMs >= rt.mode.s.optLong("rise_ms", 2500L) -> "运行中：蓄力上升 · 保持（再次点击结束）"
+                    else -> "运行中：蓄力上升 · 上升中"
+                }
+                if (txt != traditionalStatusMessage) {
+                    traditionalStatusMessage = txt
+                    traditionalStatus.text = txt
+                }
+            }
+        }
+        if (lv != traditionalLastLevels) {
+            traditionalLastLevels = lv
+            Log.d(TAG, "traditional out${if (traditionalKind == TraditionalKind.PRESET) "#${traditionalPresetId}" else "#custom"} S/V/E=${lv.suction}/${lv.vibration}/${lv.electric}")
+            app.ble.snakeOutput(lv.suction, lv.vibration, lv.electric)
+        }
+        val liveText = "实时输出　吮吸 ${lv.suction}% / 震动 ${lv.vibration}% / 微电流 ${lv.electric}%"
+        if (now - traditionalLastTextMs >= 100L && traditionalLiveOut.text.toString() != liveText) {
+            traditionalLastTextMs = now
+            traditionalLiveOut.text = liveText
+        }
+        scheduleTraditionalTick(20)
     }
 
     // ============================================================ 声控映射设置
@@ -1655,6 +2081,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
+            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
@@ -1756,9 +2183,9 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "惩罚模式进行中，剩余 $penaltyLeftSec 秒，暂时不能重新开始"
             }
-            snakeActive || match3Active || flapActive || jumpActive -> {
+            snakeActive || match3Active || flapActive || jumpActive || traditionalActive -> {
                 ready = false
-                reason = "其他小游戏进行中，请先结束后再开始打地鼠"
+                reason = if (traditionalActive) "传统模式运行中，请先停止传统模式" else "其他小游戏进行中，请先结束后再开始打地鼠"
             }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
@@ -1840,6 +2267,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
+            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
@@ -1916,6 +2344,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "跳一跳进行中，请先结束后再开始贪吃蛇"
             }
+            traditionalActive -> {
+                ready = false
+                reason = "传统模式运行中，请先停止传统模式后再开始贪吃蛇"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -1962,6 +2394,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始消消乐"
             if (flapActive) return "扑翅进行中，请先结束后再开始消消乐"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始消消乐"
+            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2019,6 +2452,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始消消乐" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始消消乐" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始消消乐" }
+            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始消消乐" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2050,6 +2484,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始扑翅"
             if (match3Active) return "消消乐进行中，请先结束后再开始扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始扑翅"
+            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2108,6 +2543,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始扑翅" }
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始扑翅" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始扑翅" }
+            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始扑翅" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2139,6 +2575,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始跳一跳"
             if (match3Active) return "消消乐进行中，请先结束后再开始跳一跳"
             if (flapActive) return "扑翅进行中，请先结束后再开始跳一跳"
+            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP) return "请先在小游戏菜单进入「跳一跳」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2197,6 +2634,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始跳一跳" }
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始跳一跳" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始跳一跳" }
+            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始跳一跳" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2243,6 +2681,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchTab(tab: HomeTab) {
         if (currentTab == tab) return
+        if (tab != HomeTab.TRADITIONAL && traditionalActive) {
+            stopTraditional("已离开传统模式，输出已归零")
+        }
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("已离开小游戏，本局已结束")
             resetSnakeOnLeave("已离开小游戏，本局已中止")
@@ -2252,6 +2693,7 @@ class MainActivity : AppCompatActivity() {
         }
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
+        if (tab == HomeTab.TRADITIONAL && !traditionalActive) traditionalStatusMessage = ""
         applyTabVisibility()
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         lastGameReadySig = null
@@ -2259,6 +2701,8 @@ class MainActivity : AppCompatActivity() {
         lastMatch3ReadySig = null
         lastFlapReadySig = null
         lastJumpReadySig = null
+        traditionalUiSig = null
+        refreshTraditionalUi(force = true)
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -2272,6 +2716,10 @@ class MainActivity : AppCompatActivity() {
             HomeTab.AUDIO -> {
                 headerTitle.text = "声控"
                 headerSubtitle.text = "SOUND CONTROL"
+            }
+            HomeTab.TRADITIONAL -> {
+                headerTitle.text = "传统模式"
+                headerSubtitle.text = "CLASSIC MODES"
             }
             HomeTab.GAME -> {
                 headerTitle.text = "小游戏"
@@ -2290,6 +2738,7 @@ class MainActivity : AppCompatActivity() {
         pageMatch3.visibility = if (gameSubView == GameSubView.MATCH3) View.VISIBLE else View.GONE
         pageFlap.visibility = if (gameSubView == GameSubView.FLAP) View.VISIBLE else View.GONE
         pageJump.visibility = if (gameSubView == GameSubView.JUMP) View.VISIBLE else View.GONE
+        pageTraditional.visibility = if (tab == HomeTab.TRADITIONAL) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -2306,6 +2755,7 @@ class MainActivity : AppCompatActivity() {
         }
         styleNav(navLabelConnect, navIndConnect, tab == HomeTab.CONNECT)
         styleNav(navLabelAudio, navIndAudio, tab == HomeTab.AUDIO)
+        styleNav(navLabelTraditional, navIndTraditional, tab == HomeTab.TRADITIONAL)
         styleNav(navLabelGame, navIndGame, tab == HomeTab.GAME)
     }
 
@@ -2319,6 +2769,7 @@ class MainActivity : AppCompatActivity() {
         }
         val current = app.controlMode.value
         if (current == newMode) return
+        if (traditionalActive) stopTraditional("切换连接模式，传统模式输出已归零")
         app.setControlMode(newMode)
         if (newMode == ControlMode.LOCAL) {
             client.disconnect()
@@ -2367,6 +2818,7 @@ class MainActivity : AppCompatActivity() {
         btnModeRemote.setOnClickListener { switchMode(ControlMode.REMOTE) }
         navConnect.setOnClickListener { switchTab(HomeTab.CONNECT) }
         navAudio.setOnClickListener { switchTab(HomeTab.AUDIO) }
+        navTraditional.setOnClickListener { switchTab(HomeTab.TRADITIONAL) }
         navGame.setOnClickListener { switchTab(HomeTab.GAME) }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
@@ -2386,6 +2838,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnBleDisconnect.setOnClickListener {
+            if (traditionalActive) stopTraditional("正在断开蓝牙，传统模式已归零")
             if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
         }
 
@@ -2432,6 +2885,7 @@ class MainActivity : AppCompatActivity() {
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = "正在停止声控并归零…")
             } else {
+                if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.SYSTEM)
             }
         }
@@ -2441,11 +2895,13 @@ class MainActivity : AppCompatActivity() {
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = null)
             } else {
+                if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.MIC)
             }
         }
 
         btnStopAll.setOnClickListener {
+            if (traditionalActive) stopTraditional("已发送全部停止", toast = false)
             val c = app.captureState.value
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP_ALL, toastText = null)
@@ -2640,7 +3096,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             btnSystemCapture.visibility = View.VISIBLE
             btnMicCapture.visibility = View.VISIBLE
-            val canStart = s.linkConnected && s.deviceReady && !otherAudio
+            val canStart = s.linkConnected && s.deviceReady && !otherAudio && !traditionalActive
             btnSystemCapture.text = "开始系统音频采集"
             btnSystemCapture.backgroundTintList = ColorStateList.valueOf(accent)
             btnSystemCapture.isEnabled = canStart
@@ -2731,6 +3187,24 @@ class MainActivity : AppCompatActivity() {
             updateJumpControlsEnabled(shouldEnableJumpControls)
         }
         updateJumpReadiness(s, c)
+
+        // ----- 传统模式安全联动：离开页签 / 切换模式 / 断链 / 采集启动立即归零 -----
+        val invalidTraditionalReason = when {
+            currentTab != HomeTab.TRADITIONAL -> "已离开传统模式，输出已归零"
+            s.mode != ControlMode.LOCAL || s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，传统模式已归零"
+            c.running || c.starting -> "声控采集已开始，传统模式已归零"
+            gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，传统模式已归零"
+            else -> null
+        }
+        if (traditionalActive && invalidTraditionalReason != null) {
+            stopTraditional(invalidTraditionalReason)
+        }
+        if (currentTab == HomeTab.TRADITIONAL || traditionalActive) {
+            refreshTraditionalUi()
+            if (traditionalActive) {
+                traditionalLiveOut.text = "实时输出　吮吸 ${s.levels.suction}% / 震动 ${s.levels.vibration}% / 微电流 ${s.levels.electric}%"
+            }
+        }
         updateOverlayStatus()
     }
 
