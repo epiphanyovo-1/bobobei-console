@@ -112,10 +112,12 @@
   }
   function perfectSpec(c) { return { durMs: Math.min(PERFECT_CAP_MS, PERFECT_BASE_MS + PERFECT_STEP_MS * (c - 1)), peakPct: 100 }; }
   function standardBurstT(n) { return Math.min(BURST_FALL_CAP, cfg.baseT + n); }
-  function isActive() { return state === 'charging' || state === 'flying' || state === 'landing' || state === 'closing' || state === 'bursting'; }
+  // 落地浪不再是阻塞输入的状态：它作为独立效果存在，期间 state 已回到 idle，可立即蓄力/起跳/收手。
+  // 但仍视为“进行中”，以便 X 紧急停止、失焦/离页等安全阀仍能中止它。
+  function isActive() { return state === 'charging' || state === 'flying' || state === 'closing' || state === 'bursting' || (state === 'idle' && landing !== null); }
 
   // ------------------------------------------------------------------ 震动脉冲
-  function addVibPulse(startMs, durMs, levelRaw) { if (durMs > 0 && levelRaw > 0) vibPulses.push({ start: startMs, end: startMs + durMs, level: levelRaw }); }
+  function addVibPulse(startMs, durMs, levelRaw, owner) { if (durMs > 0 && levelRaw > 0) vibPulses.push({ start: startMs, end: startMs + durMs, level: levelRaw, owner: owner || 'other' }); }
   function pruneVib(now) {
     var keep = [];
     for (var i = 0; i < vibPulses.length; i++) if (vibPulses[i].end > now - 30) keep.push(vibPulses[i]);
@@ -168,8 +170,10 @@
     return air;
   }
   function suctionRawAt(now) {
-    if (state === 'landing') return landingSuctionRaw(now);
     if (state === 'closing') return closingSuctionRaw(now);
+    // 规则书吮吸优先级：爆表（单独处理）> 收官浪/余韵 > 落地浪 > 蓄力/腾空/逗留浪等 > 立足底噪。
+    // 落地浪与游玩并行时仍保持最高日常优先级，直到自然结束或被新落地浪/收手/爆表接管。
+    if (landing) return landingSuctionRaw(now);
     if (state === 'charging') return chargeSuctionRaw(now);
     if (state === 'flying') return flyingSuctionRaw(now);
     if (state === 'idle') { if (dwell) return dwellSuctionRaw(now); return baselineBreathRaw(now, N); }
@@ -245,8 +249,12 @@
   function startRuleCharge(now, pointer, kind) {
     if (state !== 'idle') return false;
     if (currentSpecial && !dwellUsed) dwellCancelled = true;
-    dwell = null;
-    vibPulses = [];
+    if (dwell) {
+      dwell = null;
+      vibPulses = vibPulses.filter(function (p) { return p.owner !== 'dwell' && p.owner !== 'tick'; });
+    } else if (!landing) {
+      vibPulses = [];
+    }
     charge = { startReal: now, pointer: pointer || null, source: kind || 'pointer', autoReleased: false };
     state = 'charging';
     nextChargeTickAt = now + 250; nextSuctionStepAt = now;
@@ -319,8 +327,9 @@
     var q = clamp(hold / (T_MAX_MS / 1000), 0, 1);
     var airFrom = out.s;
     flight = { startReal: now, q: q, holdSec: hold, auto: !!auto, airFrom: airFrom, elapsedMs: 0 };
-    vibPulses = [];
-    addVibPulse(now, 150, 0.5 * cfg.dVibration);
+    // 落地浪期间继续起跳时：保留仍在播放的落地浪震动，只清滴答并叠加弹射点。
+    vibPulses = vibPulses.filter(function (p) { return p.owner !== 'tick'; });
+    addVibPulse(now, 150, 0.5 * cfg.dVibration, 'eject');
     charge = null; pendingCharge = null; pendingRelease = false; activePointer = null; activeKey = false;
     state = 'flying';
     out.v = vibAt(now); out.e = 0;
@@ -331,7 +340,8 @@
 
   function cancelChargeRule(now) {
     if (state !== 'charging') return;
-    charge = null; activePointer = null; activeKey = false; pendingCharge = null; pendingRelease = false; vibPulses = [];
+    charge = null; activePointer = null; activeKey = false; pendingCharge = null; pendingRelease = false;
+    vibPulses = vibPulses.filter(function (p) { return p.owner !== 'tick'; });
     state = 'idle'; out.v = 0; out.e = 0;
     nextSuctionStepAt = now; sampleSuction(now);
     sendOutput(now, true); updateUi(now);
@@ -361,21 +371,25 @@
     dwell = { startReal: now, durMs: DWELL_WAVE_MS, startRaw: b, peakRaw: cfg.dSuction, endRaw: b };
     dwellUsed = true;
     vibPulses = [];
-    for (var i = 0; i < 3; i++) addVibPulse(now + i * 250, 150, 0.6 * cfg.dVibration);
+    for (var i = 0; i < 3; i++) addVibPulse(now + i * 250, 150, 0.6 * cfg.dVibration, 'dwell');
     nextSuctionStepAt = now; sampleSuction(now);
     sendOutput(now, true); updateUi(now);
     return true;
   }
 
-  function finishLanding(now) {
+  // 落地浪自然结束：只移除它自己的震动，不打断正在进行的蓄力/腾空。兼容期间可继续游玩。
+  function endLandingEffect(now) {
     if (!landing) return;
-    landing = null; state = 'idle'; standSince = now; vibPulses = [];
+    landing = null;
+    vibPulses = vibPulses.filter(function (p) { return p.owner !== 'landing'; });
+    if (state === 'idle') standSince = now; // 逗留浪计时从落地浪播完、真正站定时起算
+    out.v = vibAt(now); out.e = 0;
     nextSuctionStepAt = now; sampleSuction(now);
     sendOutput(now, true); updateUi(now);
   }
 
   function failLandingRule(now) {
-    vibPulses = []; dwell = null;
+    landing = null; vibPulses = []; dwell = null;
     if (cfg.mode === 'standard' && N === 0) {
       result = { type: 'cold', mode: 'standard', N: 0 };
       state = 'result';
@@ -402,14 +416,15 @@
         var ps = perfectSpec(perfectStreak);
         landing = { startReal: now, durMs: ps.durMs, peakPct: ps.peakPct, perfect: true, N_at: N, c_at: perfectStreak, startRaw: startRaw, peakRaw: cfg.dSuction, endRaw: baselineRaw(N) };
         vibPulses = [];
-        addVibPulse(now, 150, 0.6 * cfg.dVibration);
-        addVibPulse(now + 250, 150, 0.6 * cfg.dVibration);
+        addVibPulse(now, 150, 0.6 * cfg.dVibration, 'landing');
+        addVibPulse(now + 250, 150, 0.6 * cfg.dVibration, 'landing');
       } else {
         landing = { startReal: now, durMs: LANDING_NORMAL_MS, peakPct: 80, perfect: false, N_at: N, c_at: 0, startRaw: startRaw, peakRaw: 0.8 * cfg.dSuction, endRaw: baselineRaw(N) };
         vibPulses = [];
-        addVibPulse(now, 200, 0.4 * cfg.dVibration);
+        addVibPulse(now, 200, 0.4 * cfg.dVibration, 'landing');
       }
-      state = 'landing';
+      // 落地成功即回到可操作站立态；落地浪作为并行的奖励效果继续播放（期间可继续蓄力/起跳/收手）。
+      state = 'idle';
       nextSuctionStepAt = now; sampleSuction(now);
       out.v = vibAt(now); out.e = 0;
       sendOutput(now, true); updateUi(now);
@@ -441,7 +456,7 @@
 
   function handleClose(now) {
     if (cfg.mode !== 'standard' || state !== 'idle' || N < 1) return false;
-    if (dwell) dwell = null;
+    dwell = null; landing = null; // 收官浪优先级高于落地浪：收手会接管仍在播放的落地浪
     var spec = closingSpecForN(N);
     vibPulses = [];
     closing = { startReal: now, durMs: spec.durMs, peakPct: spec.peakPct, totalMs: spec.durMs + AFTERGLOW_MS, N_at: N, startRaw: out.s, peakRaw: spec.peakPct * cfg.dSuction / 100 };
@@ -501,11 +516,14 @@
     var dt = clamp(dtMs / 1000, 0, 0.05);
     ambientTime += dt;
     pruneVib(now);
+    // 落地浪是并行效果：自然到点即结束；持续期间按 250ms 采样，吮吸优先级高于蓄力/腾空。
+    if (landing && now - landing.startReal >= landing.durMs) endLandingEffect(now);
+    if (landing && now >= nextSuctionStepAt) sampleSuction(now);
     if (state === 'idle') {
       if (dwell) {
         if (now - dwell.startReal >= dwell.durMs) { dwell = null; nextSuctionStepAt = now; sampleSuction(now); sendOutput(now, true); }
         else if (now >= nextSuctionStepAt) sampleSuction(now);
-      } else {
+      } else if (!landing) {
         if (cfg.dwellWave && currentSpecial && !dwellUsed && !dwellCancelled && now - standSince >= DWELL_DELAY_MS) startDwell(now);
         else if (now >= nextSuctionStepAt) sampleSuction(now);
       }
@@ -518,24 +536,20 @@
         var guard = 0;
         while (nextChargeTickAt <= now && nextChargeTickAt - charge.startReal < AUTO_RELEASE_AT_MS && guard++ < 40) {
           var tt = nextChargeTickAt, qt = clamp((tt - charge.startReal) / T_MAX_MS, 0, 1);
-          addVibPulse(tt, 80, (0.20 + 0.30 * qt) * cfg.dVibration);
+          addVibPulse(tt, 80, (0.20 + 0.30 * qt) * cfg.dVibration, 'tick');
           nextChargeTickAt += 250;
         }
       }
-      if (now >= nextSuctionStepAt) {
+      if (!landing && now >= nextSuctionStepAt) {
         sampleSuction(now);
         var baseStep = charge.startReal + SUCTION_STEP_MS * Math.floor(elapsed / SUCTION_STEP_MS + 1e-9) + SUCTION_STEP_MS;
         nextSuctionStepAt = Math.max(baseStep, now + 5);
       }
       out.v = vibAt(now); out.e = 0;
     } else if (state === 'flying') {
-      out.s = clamp(Math.round(flyingSuctionRaw(now)), 0, cfg.dSuction);
+      if (!landing) out.s = clamp(Math.round(flyingSuctionRaw(now)), 0, cfg.dSuction);
       out.v = vibAt(now); out.e = 0;
       if (flight) flight.elapsedMs = now - flight.startReal;
-    } else if (state === 'landing') {
-      if (now - landing.startReal >= landing.durMs) finishLanding(now);
-      else if (now >= nextSuctionStepAt) sampleSuction(now);
-      out.v = vibAt(now); out.e = 0;
     } else if (state === 'closing') {
       if (now - closing.startReal >= closing.totalMs) finishClosing(now);
       else if (now >= nextSuctionStepAt) sampleSuction(now);
@@ -584,7 +598,8 @@
     nEl.textContent = String(N); cEl.textContent = String(perfectStreak); qEl.textContent = Math.round(qNow * 100) + '%';
     outEl.textContent = out.s + ' / ' + out.v + ' / ' + out.e;
     updateCfgSummary();
-    var showOverlay = state === 'result' && !!result;
+    // 失败/爆表结算画面在失败瞬间立刻出现（爆表惩罚仍在后台继续执行）；收手/中止照常在 result 显示。
+    var showOverlay = (state === 'result' || state === 'bursting') && !!result;
     overlayEl.classList.toggle('hidden', !showOverlay);
     if (showOverlay) {
       var t = resultTitle(result), s = resultText(result);
@@ -595,7 +610,6 @@
     if (state === 'idle') holdLabel = '按住蓄力（空格）';
     else if (state === 'charging') holdLabel = '松手起跳…';
     else if (state === 'flying') { holdLabel = '腾空中…'; holdDisabledLook = true; }
-    else if (state === 'landing') { holdLabel = '落地浪…'; holdDisabledLook = true; }
     else if (state === 'closing') { holdLabel = '收手结算中…'; holdDisabledLook = true; }
     else if (state === 'bursting') { holdLabel = '爆表中…'; holdDisabledLook = true; }
     else if (state === 'result') holdLabel = '再来一局（空格）';
@@ -612,6 +626,8 @@
       if (dwell) {
         var dr = Math.max(0, DWELL_WAVE_MS - (now - dwell.startReal));
         stat = '逗留浪 · 峰值 100%×D吸 · 2.0 秒 · 剩余 ' + secText(dr / 1000) + ' 秒 · 不改变 N / c';
+      } else if (landing) {
+        stat = (landing.perfect ? '完美落地' : '普通落地') + ' · 落地浪 ' + secText(landing.durMs / 1000) + ' 秒 / 峰值 ' + landing.peakPct + '% · 剩余 ' + secText(Math.max(0, landing.durMs - (now - landing.startReal)) / 1000) + ' 秒 · 已可继续蓄力/起跳/收手';
       } else if (!nativeReady && !sessionStarted) {
         stat = readyHint || '等待蓝牙连接就绪…';
       } else if (!upstreamReady) {
@@ -622,9 +638,7 @@
     } else if (state === 'charging') {
       stat = '蓄力中 · q=' + Math.round(qNow * 100) + '% · 松手起跳' + (qNow >= 1 ? ' · 满蓄后继续按住 ' + Math.max(0, secText((AUTO_RELEASE_AT_MS - (now - charge.startReal)) / 1000)) + ' 秒将自动脱手' : ' · 满蓄需 2.5 秒');
     } else if (state === 'flying') {
-      stat = '腾空中 · 输入无效 · 吮吸降至 15%×D吸并保持 · 等待落地判定';
-    } else if (state === 'landing' && landing) {
-      stat = (landing.perfect ? '完美落地' : '普通落地') + ' · 落地浪 ' + secText(landing.durMs / 1000) + ' 秒 / 峰值 ' + landing.peakPct + '% · 剩余 ' + secText(Math.max(0, landing.durMs - (now - landing.startReal)) / 1000) + ' 秒';
+      stat = landing ? '腾空中 · 上一记落地浪仍在播放（吮吸按优先级继续落地浪） · 等待落地判定' : '腾空中 · 输入无效 · 吮吸降至 15%×D吸并保持 · 等待落地判定';
     } else if (state === 'closing' && closing) {
       var ce = now - closing.startReal;
       if (ce < closing.durMs) stat = '收官浪 ' + secText(closing.durMs / 1000) + ' 秒 · 峰值 ' + closing.peakPct + '%×D吸 · 剩余 ' + ceilSec(closing.durMs - ce) + ' 秒';
