@@ -738,10 +738,380 @@
                         android:text="消消乐"
                         android:textColor="#1B1020" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnGameFlap"
+                        style="@style/BoboButton"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/ok"
+                        android:text="扑翅"
+                        android:textColor="#1B1020" />
+
                     <TextView
                         style="@style/FinePrint"
                         android:layout_marginTop="12dp"
-                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。\n消消乐 · 回甘：规则书 v1。8×8 五色三消；糖度 H 越高吮吸底噪越高，每颗特殊糖先释放回甘 G 再清场；待机可封罐兑现奖励浪，糖度超过 100 溢罐则爆表并按累计回甘分档惩罚，随后强制冷却 60 秒。" />
+                android:text="打地鼠：无尽模式，命中后强度持续输出并逐连击提升（5% → 10% → … → 100%），漏掉或结束本局进入惩罚倒计时。\n贪吃蛇 · 体温：规则书 v3 基础玩法。蛇身即体温，20×20 经典贪吃蛇；红果/金果/冰莓升降档，吮吸随档位呼吸与浪形；主动蜕皮兑现奖励浪，撞毁则爆表；惩罚模式时间可自选（1–120 秒，默认 10 秒），无暂停、无冷却。\n消消乐 · 回甘：规则书 v1。8×8 五色三消；糖度 H 越高吮吸底噪越高，每颗特殊糖先释放回甘 G 再清场；待机可封罐兑现奖励浪，糖度超过 100 溢罐则爆表并按累计回甘分档惩罚，随后强制冷却 60 秒。\n扑翅 · 高度驱动：规则书 v1。经典 Flappy Bird 玩法；点一下向上扑翅，松手受重力下落，飞得越高吮吸越强。穿管给震动两连点，逢五三连点并触发穿云浪；标准版可收翅滑翔，安全落地领落地浪+余韵；硬核版撞毁必爆表，T爆开局前自选；无暂停、无冷却。" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 子页面 4：扑翅《高度驱动》 -->
+            <LinearLayout
+                android:id="@+id/pageFlap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFlapBack"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="← 返回小游戏菜单" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginStart="12dp"
+                        android:text="扑翅 · 高度驱动"
+                        android:textColor="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="扑翅 · 每局标定（规则书 v1）" />
+
+                    <TextView
+                        style="@style/CardSub"
+                        android:text="每局起飞前设定，局中锁定不可改；待机（结算后回到木桩）时可修改下一局参数。D吸/P吸=吮吸日常/惩罚上限；D震/P震=震动日常/惩罚上限；C电独立，开启「电流加罚」后仅在爆表窗口输出。标准版默认，可收翅安全落地；硬核版无收翅，撞毁必爆表且 T爆 由下方自选。" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D吸 · 吮吸日常上限（1–100）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valFlapDSuction"
+                            style="@style/SettingValue"
+                            android:text="20" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapDSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="20"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P吸 · 吮吸惩罚上限（≥ D吸）"
+                            android:textColor="@color/suction" />
+
+                        <TextView
+                            android:id="@+id/valFlapPSuction"
+                            style="@style/SettingValue"
+                            android:text="45" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapPSuction"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="45"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/suction"
+                        android:thumbTint="@color/suction" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="D震 · 震动日常上限（1–100）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valFlapDVibration"
+                            style="@style/SettingValue"
+                            android:text="30" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapDVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="30"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="P震 · 震动惩罚上限（≥ D震）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valFlapPVibration"
+                            style="@style/SettingValue"
+                            android:text="70" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapPVibration"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="1"
+                        android:progress="70"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="C电 · 微电流上限（0–100，0 = 关闭）"
+                            android:textColor="@color/electric" />
+
+                        <TextView
+                            android:id="@+id/valFlapCElectric"
+                            style="@style/SettingValue"
+                            android:text="0" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapCElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="100"
+                        android:min="0"
+                        android:progress="0"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/electric"
+                        android:thumbTint="@color/electric" />
+
+                    <CheckBox
+                        android:id="@+id/checkFlapElectric"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="启用电流加罚（单独授权；默认关闭，仅爆表期间与震动开窗口同步按 C电 输出）"
+                        android:textColor="@color/text"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        style="@style/SettingLabel"
+                        android:layout_marginTop="6dp"
+                        android:text="模式（仅待机/结算页可改）"
+                        android:textColor="@color/text" />
+
+                    <RadioGroup
+                        android:id="@+id/radioFlapMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/radioFlapStandard"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:checked="true"
+                            android:text="标准版（可收翅）"
+                            android:textColor="@color/text"
+                            android:textSize="13sp" />
+
+                        <RadioButton
+                            android:id="@+id/radioFlapHardcore"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="硬核版（必爆表）"
+                            android:textColor="@color/text"
+                            android:textSize="13sp" />
+                    </RadioGroup>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SettingLabel"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="硬核版 · 爆表时长 T爆（正整数秒，默认 10 秒）"
+                            android:textColor="@color/vibration" />
+
+                        <TextView
+                            android:id="@+id/valFlapBurstSeconds"
+                            style="@style/SettingValue"
+                            android:text="10 秒（预设）" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlapT5"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="5 秒"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlapT10"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="10 秒"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlapT15"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="15 秒"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnFlapT20"
+                            style="@style/BoboButton.Ghost"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:text="20 秒"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seekFlapBurstSeconds"
+                        android:layout_width="match_parent"
+                        android:layout_height="32dp"
+                        android:max="120"
+                        android:min="1"
+                        android:progress="10"
+                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressTint="@color/vibration"
+                        android:thumbTint="@color/vibration" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="4dp"
+                        android:text="约束：1 ≤ D吸 ≤ P吸 ≤ 100；1 ≤ D震 ≤ P震 ≤ 100；C电 独立 0–100；T爆 1–120 整数秒（预设 5/10/15/20 或拖动自定义）。滑杆自动保持 D ≤ P。\n规则书 v1 要点：标准版=N=0 撞毁试飞失败（不爆表、不奖励）；N≥1 撞毁爆表 T=min(15, 4+N)；标准版可随时收翅，按 N 播落地浪+4 秒余韵并记为收翅成功；硬核版撞毁（含 N=0）固定执行 T爆 秒。全游戏无暂停、无冷却，归零后立刻可再来一局。" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="扑翅 · 高度驱动" />
+
+                    <TextView
+                        android:id="@+id/flapReadyStatus"
+                        style="@style/CardSub"
+                        android:text="正在加载扑翅…" />
+
+                    <WebView
+                        android:id="@+id/flapWebView"
+                        android:layout_width="match_parent"
+                        android:layout_height="860dp"
+                        android:layout_marginTop="10dp"
+                        android:background="#0B0812" />
+
+                    <TextView
+                        style="@style/FinePrint"
+                        android:layout_marginTop="8dp"
+                        android:text="操作：点击画面 / 空格 / ↑ = 扑翅（结算页空格或「再来一局」只回到木桩待机，第一次点击才起飞）；↓ / 「收翅」= 仅标准版飞行中可安全落地；X / 红色按钮 = 紧急停止（任何进行中阶段立即三路归零并中止）；P / Esc 不绑定（无暂停）。离开本页、退后台、断链或开始声控采集会立即归零并中止本局。\n游戏画面与核心物理改编自开源项目 AMRITO-KUNDU/Flappy-bird（MIT License，Copyright (c) 2026；详见 assets/flap/UPSTREAM.txt 与 LICENSE-upstream.txt）；交易/道具/领奖等非规则书内容均已移除，并按《扑翅》规则书 v1 重写输出、奖励与惩罚。" />
                 </LinearLayout>
             </LinearLayout>
 

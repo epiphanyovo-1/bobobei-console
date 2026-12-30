@@ -29,6 +29,8 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
@@ -57,7 +59,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private enum class HomeTab { CONNECT, AUDIO, GAME }
-    private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3 }
+    private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP }
 
     private lateinit var app: BoboApp
     private val client get() = app.client
@@ -85,12 +87,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageMole: LinearLayout
     private lateinit var pageSnake: LinearLayout
     private lateinit var pageMatch3: LinearLayout
+    private lateinit var pageFlap: LinearLayout
     private lateinit var btnGameMole: MaterialButton
     private lateinit var btnGameSnake: MaterialButton
     private lateinit var btnMoleBack: MaterialButton
     private lateinit var btnSnakeBack: MaterialButton
     private lateinit var btnGameMatch3: MaterialButton
     private lateinit var btnMatch3Back: MaterialButton
+    private lateinit var btnGameFlap: MaterialButton
+    private lateinit var btnFlapBack: MaterialButton
     private lateinit var headerTitle: TextView
     private lateinit var headerSubtitle: TextView
 
@@ -231,6 +236,38 @@ class MainActivity : AppCompatActivity() {
     private var activeMatch3Config = Match3Config()
     private var match3ConfigSyncing = false
 
+    // 扑翅《高度驱动》
+    private lateinit var seekFlapDSuction: SeekBar
+    private lateinit var seekFlapPSuction: SeekBar
+    private lateinit var seekFlapDVibration: SeekBar
+    private lateinit var seekFlapPVibration: SeekBar
+    private lateinit var seekFlapCElectric: SeekBar
+    private lateinit var seekFlapBurstSeconds: SeekBar
+    private lateinit var valFlapDSuction: TextView
+    private lateinit var valFlapPSuction: TextView
+    private lateinit var valFlapDVibration: TextView
+    private lateinit var valFlapPVibration: TextView
+    private lateinit var valFlapCElectric: TextView
+    private lateinit var valFlapBurstSeconds: TextView
+    private lateinit var checkFlapElectric: CheckBox
+    private lateinit var radioFlapMode: RadioGroup
+    private lateinit var radioFlapStandard: RadioButton
+    private lateinit var radioFlapHardcore: RadioButton
+    private lateinit var btnFlapT5: MaterialButton
+    private lateinit var btnFlapT10: MaterialButton
+    private lateinit var btnFlapT15: MaterialButton
+    private lateinit var btnFlapT20: MaterialButton
+    private lateinit var flapReadyStatus: TextView
+    private lateinit var flapWebView: WebView
+    @Volatile
+    private var flapActive = false
+    private var flapWebLoaded = false
+    private var lastFlapReadySig: String? = null
+    private var flapLastAction: String = ""
+    private var flapControlsEnabledState: Boolean? = null
+    private var activeFlapConfig = FlapConfig()
+    private var flapConfigSyncing = false
+
     private var pendingMode: CaptureMode? = null
     private var pendingBleAction: (() -> Unit)? = null
     private var scanListSignature: String = ""
@@ -303,9 +340,11 @@ class MainActivity : AppCompatActivity() {
         setupGameConfigUi()
         setupSnakeConfigUi()
         setupMatch3ConfigUi()
+        setupFlapConfigUi()
         setupWebView()
         setupSnakeWebView()
         setupMatch3WebView()
+        setupFlapWebView()
         setupListeners()
         fillSavedConnection()
         updateOverlayStatus()
@@ -345,6 +384,7 @@ class MainActivity : AppCompatActivity() {
             resetGameOnLeave("App 已切到后台，本局已结束")
             resetSnakeOnLeave("App 已切到后台，本局已中止")
             resetMatch3OnLeave("App 已切到后台，本局已中止")
+            resetFlapOnLeave("App 已切到后台，本局已中止")
         }
         super.onPause()
     }
@@ -370,12 +410,15 @@ class MainActivity : AppCompatActivity() {
         pageMole = findViewById(R.id.pageMole)
         pageSnake = findViewById(R.id.pageSnake)
         pageMatch3 = findViewById(R.id.pageMatch3)
+        pageFlap = findViewById(R.id.pageFlap)
         btnGameMole = findViewById(R.id.btnGameMole)
         btnGameSnake = findViewById(R.id.btnGameSnake)
         btnMoleBack = findViewById(R.id.btnMoleBack)
         btnSnakeBack = findViewById(R.id.btnSnakeBack)
         btnGameMatch3 = findViewById(R.id.btnGameMatch3)
         btnMatch3Back = findViewById(R.id.btnMatch3Back)
+        btnGameFlap = findViewById(R.id.btnGameFlap)
+        btnFlapBack = findViewById(R.id.btnFlapBack)
         headerTitle = findViewById(R.id.headerTitle)
         headerSubtitle = findViewById(R.id.headerSubtitle)
 
@@ -423,6 +466,29 @@ class MainActivity : AppCompatActivity() {
         checkM3Caramel = findViewById(R.id.checkM3Caramel)
         match3ReadyStatus = findViewById(R.id.match3ReadyStatus)
         match3WebView = findViewById(R.id.match3WebView)
+
+        seekFlapDSuction = findViewById(R.id.seekFlapDSuction)
+        seekFlapPSuction = findViewById(R.id.seekFlapPSuction)
+        seekFlapDVibration = findViewById(R.id.seekFlapDVibration)
+        seekFlapPVibration = findViewById(R.id.seekFlapPVibration)
+        seekFlapCElectric = findViewById(R.id.seekFlapCElectric)
+        seekFlapBurstSeconds = findViewById(R.id.seekFlapBurstSeconds)
+        valFlapDSuction = findViewById(R.id.valFlapDSuction)
+        valFlapPSuction = findViewById(R.id.valFlapPSuction)
+        valFlapDVibration = findViewById(R.id.valFlapDVibration)
+        valFlapPVibration = findViewById(R.id.valFlapPVibration)
+        valFlapCElectric = findViewById(R.id.valFlapCElectric)
+        valFlapBurstSeconds = findViewById(R.id.valFlapBurstSeconds)
+        checkFlapElectric = findViewById(R.id.checkFlapElectric)
+        radioFlapMode = findViewById(R.id.radioFlapMode)
+        radioFlapStandard = findViewById(R.id.radioFlapStandard)
+        radioFlapHardcore = findViewById(R.id.radioFlapHardcore)
+        btnFlapT5 = findViewById(R.id.btnFlapT5)
+        btnFlapT10 = findViewById(R.id.btnFlapT10)
+        btnFlapT15 = findViewById(R.id.btnFlapT15)
+        btnFlapT20 = findViewById(R.id.btnFlapT20)
+        flapReadyStatus = findViewById(R.id.flapReadyStatus)
+        flapWebView = findViewById(R.id.flapWebView)
 
         btnModeLocal = findViewById(R.id.btnModeLocal)
         btnModeRemote = findViewById(R.id.btnModeRemote)
@@ -808,6 +874,133 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ============================================================ 扑翅标定 UI
+    private fun setupFlapConfigUi() {
+        val c = app.flapConfig.config
+        seekFlapDSuction.progress = c.dSuction.coerceIn(1, 100)
+        seekFlapPSuction.progress = c.pSuction.coerceIn(1, 100)
+        seekFlapDVibration.progress = c.dVibration.coerceIn(1, 100)
+        seekFlapPVibration.progress = c.pVibration.coerceIn(1, 100)
+        seekFlapCElectric.progress = c.cElectric.coerceIn(0, 100)
+        seekFlapBurstSeconds.progress = c.burstSeconds.coerceIn(1, 120)
+        checkFlapElectric.isChecked = c.electricEnabled
+        radioFlapStandard.isChecked = c.mode != "hardcore"
+        radioFlapHardcore.isChecked = c.mode == "hardcore"
+        refreshFlapConfigLabels()
+
+        onSeek(seekFlapDSuction) { applyFlapConfigFromUi() }
+        onSeek(seekFlapPSuction) { applyFlapConfigFromUi() }
+        onSeek(seekFlapDVibration) { applyFlapConfigFromUi() }
+        onSeek(seekFlapPVibration) { applyFlapConfigFromUi() }
+        onSeek(seekFlapCElectric) { applyFlapConfigFromUi() }
+        onSeek(seekFlapBurstSeconds) { applyFlapConfigFromUi() }
+        checkFlapElectric.setOnCheckedChangeListener { _, _ -> applyFlapConfigFromUi() }
+        radioFlapMode.setOnCheckedChangeListener { _, _ -> applyFlapConfigFromUi() }
+        btnFlapT5.setOnClickListener { setFlapBurstPreset(5) }
+        btnFlapT10.setOnClickListener { setFlapBurstPreset(10) }
+        btnFlapT15.setOnClickListener { setFlapBurstPreset(15) }
+        btnFlapT20.setOnClickListener { setFlapBurstPreset(20) }
+        updateFlapBurstControlsEnabled(flapActive.not())
+    }
+
+    private fun setFlapBurstPreset(seconds: Int) {
+        if (flapActive || flapConfigSyncing) return
+        seekFlapBurstSeconds.progress = seconds.coerceIn(1, 120)
+        applyFlapConfigFromUi()
+    }
+
+    private fun applyFlapConfigFromUi() {
+        if (flapConfigSyncing || flapActive) return
+        val prev = app.flapConfig.config
+        var ds = seekFlapDSuction.progress.coerceIn(1, 100)
+        var ps = seekFlapPSuction.progress.coerceIn(1, 100)
+        var dv = seekFlapDVibration.progress.coerceIn(1, 100)
+        var pv = seekFlapPVibration.progress.coerceIn(1, 100)
+        if (ds > ps) { if (ds != prev.dSuction && ps == prev.pSuction) ps = ds else ds = ps }
+        if (dv > pv) { if (dv != prev.dVibration && pv == prev.pVibration) pv = dv else dv = pv }
+        val mode = if (radioFlapHardcore.isChecked) "hardcore" else "standard"
+        app.flapConfig.update(
+            FlapConfig(
+                dSuction = ds, pSuction = ps, dVibration = dv, pVibration = pv,
+                cElectric = seekFlapCElectric.progress.coerceIn(0, 100),
+                electricEnabled = checkFlapElectric.isChecked,
+                mode = mode,
+                burstSeconds = seekFlapBurstSeconds.progress.coerceIn(1, 120),
+            )
+        )
+        val c = app.flapConfig.config
+        flapConfigSyncing = true
+        try {
+            if (seekFlapDSuction.progress != c.dSuction) seekFlapDSuction.progress = c.dSuction
+            if (seekFlapPSuction.progress != c.pSuction) seekFlapPSuction.progress = c.pSuction
+            if (seekFlapDVibration.progress != c.dVibration) seekFlapDVibration.progress = c.dVibration
+            if (seekFlapPVibration.progress != c.pVibration) seekFlapPVibration.progress = c.pVibration
+            if (seekFlapCElectric.progress != c.cElectric) seekFlapCElectric.progress = c.cElectric
+            if (seekFlapBurstSeconds.progress != c.burstSeconds) seekFlapBurstSeconds.progress = c.burstSeconds
+            if (checkFlapElectric.isChecked != c.electricEnabled) checkFlapElectric.isChecked = c.electricEnabled
+            if (radioFlapHardcore.isChecked != (c.mode == "hardcore")) {
+                radioFlapStandard.isChecked = c.mode != "hardcore"
+                radioFlapHardcore.isChecked = c.mode == "hardcore"
+            }
+            refreshFlapConfigLabels()
+        } finally {
+            flapConfigSyncing = false
+        }
+        updateFlapBurstControlsEnabled(flapControlsEnabledState != false)
+        pushFlapConfigToWeb()
+    }
+
+    private fun refreshFlapConfigLabels() {
+        val c = app.flapConfig.config
+        valFlapDSuction.text = c.dSuction.toString()
+        valFlapPSuction.text = c.pSuction.toString()
+        valFlapDVibration.text = c.dVibration.toString()
+        valFlapPVibration.text = c.pVibration.toString()
+        valFlapCElectric.text = if (c.electricEnabled) c.cElectric.toString() else "${c.cElectric}（未启用）"
+        val preset = c.burstSeconds == 5 || c.burstSeconds == 10 || c.burstSeconds == 15 || c.burstSeconds == 20
+        valFlapBurstSeconds.text = "${c.burstSeconds} 秒" + if (preset) "（预设）" else "（自定义）"
+    }
+
+    private fun updateFlapBurstControlsEnabled(controlsEnabled: Boolean) {
+        val active = controlsEnabled && radioFlapHardcore.isChecked
+        val alpha = if (active) 1f else 0.38f
+        listOf(seekFlapBurstSeconds, btnFlapT5, btnFlapT10, btnFlapT15, btnFlapT20, valFlapBurstSeconds).forEach {
+            it.isEnabled = active
+            it.alpha = alpha
+        }
+        if (::valFlapBurstSeconds.isInitialized) valFlapBurstSeconds.alpha = if (radioFlapHardcore.isChecked) (if (controlsEnabled) 1f else 0.42f) else 0.55f
+    }
+
+    private fun updateFlapControlsEnabled(enabled: Boolean) {
+        flapControlsEnabledState = enabled
+        val alpha = if (enabled) 1f else 0.42f
+        listOf(seekFlapDSuction, seekFlapPSuction, seekFlapDVibration, seekFlapPVibration, seekFlapCElectric, checkFlapElectric, radioFlapStandard, radioFlapHardcore).forEach {
+            it.isEnabled = enabled
+            it.alpha = alpha
+        }
+        updateFlapBurstControlsEnabled(enabled)
+    }
+
+    private fun flapConfigJson(c: FlapConfig): String = JSONObject()
+        .put("dSuction", c.dSuction)
+        .put("pSuction", c.pSuction)
+        .put("dVibration", c.dVibration)
+        .put("pVibration", c.pVibration)
+        .put("cElectric", c.cElectric)
+        .put("electricEnabled", c.electricEnabled)
+        .put("mode", c.mode)
+        .put("burstSeconds", c.burstSeconds)
+        .toString()
+
+    private fun pushFlapConfigToWeb() {
+        if (!flapWebLoaded) return
+        val c = if (flapActive) activeFlapConfig else app.flapConfig.config
+        flapWebView.evaluateJavascript(
+            "window.BoboFlap && window.BoboFlap.setConfig(${JSONObject.quote(flapConfigJson(c))})",
+            null,
+        )
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         gameWebView.settings.apply {
@@ -929,6 +1122,48 @@ class MainActivity : AppCompatActivity() {
         match3WebView.webChromeClient = WebChromeClient()
         match3WebView.addJavascriptInterface(GameBridge(), "AndroidGame")
         match3WebView.loadUrl("file:///android_asset/match3/index.html")
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupFlapWebView() {
+        flapWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        flapWebView.setBackgroundColor(Color.parseColor("#0B0812"))
+        flapWebView.isLongClickable = false
+        flapWebView.setOnLongClickListener { true }
+        flapWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/flap/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                flapWebLoaded = true
+                lastFlapReadySig = null
+                pushFlapConfigToWeb()
+                updateFlapReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+            }
+        }
+        flapWebView.webChromeClient = WebChromeClient()
+        flapWebView.addJavascriptInterface(GameBridge(), "AndroidGame")
+        flapWebView.loadUrl("file:///android_asset/flap/index.html")
     }
 
     private inner class GameBridge {
@@ -1064,6 +1299,38 @@ class MainActivity : AppCompatActivity() {
             app.ble.stopGame()
             runOnUiThread { handleMatch3StoppedByJs() }
         }
+
+        @JavascriptInterface
+        fun getFlapConfig(): String {
+            synchronized(gameLock) {
+                val c = if (flapActive) activeFlapConfig else app.flapConfig.config
+                return flapConfigJson(c)
+            }
+        }
+
+        @JavascriptInterface
+        fun flapStart(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartFlapOnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("扑翅启动超时")
+            runOnUiThread {
+                try { result.set(tryStartFlapOnUi()) } catch (e: Exception) { result.set("扑翅启动失败：${e.message}") } finally { latch.countDown() }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "扑翅启动超时"
+        }
+
+        @JavascriptInterface
+        fun flapOutput(suction: Int, vibration: Int, electric: Int) {
+            if (!flapActive) return
+            app.ble.snakeOutput(suction, vibration, electric)
+        }
+
+        @JavascriptInterface
+        fun flapStop() {
+            flapActive = false
+            app.ble.stopGame()
+            runOnUiThread { handleFlapStoppedByJs() }
+        }
     }
 
     private fun tryStartGameOnUi(): String {
@@ -1071,6 +1338,7 @@ class MainActivity : AppCompatActivity() {
             if (gameActive) return "游戏已在进行中"
             if (snakeActive) return "贪吃蛇进行中，请先结束贪吃蛇"
             if (match3Active) return "消消乐进行中，请先结束消消乐"
+            if (flapActive) return "扑翅进行中，请先结束扑翅"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
@@ -1172,6 +1440,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "惩罚模式进行中，剩余 $penaltyLeftSec 秒，暂时不能重新开始"
             }
+            snakeActive || match3Active || flapActive -> {
+                ready = false
+                reason = "其他小游戏进行中，请先结束后再开始打地鼠"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -1250,6 +1522,7 @@ class MainActivity : AppCompatActivity() {
         synchronized(gameLock) {
             if (snakeActive) return "贪吃蛇已在进行中"
             if (match3Active) return "消消乐进行中，请先结束消消乐"
+            if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
@@ -1318,6 +1591,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "消消乐进行中，请先结束后再开始贪吃蛇"
             }
+            flapActive -> {
+                ready = false
+                reason = "扑翅进行中，请先结束后再开始贪吃蛇"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -1362,6 +1639,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐已在进行中"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐"
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始消消乐"
+            if (flapActive) return "扑翅进行中，请先结束后再开始消消乐"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -1417,6 +1695,7 @@ class MainActivity : AppCompatActivity() {
             currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3 -> { ready = false; reason = "请先在小游戏菜单进入「消消乐」页" }
             gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始消消乐" }
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始消消乐" }
+            flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始消消乐" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -1440,12 +1719,100 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ============================================================ 扑翅《高度驱动》原生联动
+    private fun tryStartFlapOnUi(): String {
+        synchronized(gameLock) {
+            if (flapActive) return "扑翅已在进行中"
+            if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始扑翅"
+            if (snakeActive) return "贪吃蛇进行中，请先结束后再开始扑翅"
+            if (match3Active) return "消消乐进行中，请先结束后再开始扑翅"
+            if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
+            val s = app.controlSnapshot.value
+            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
+            val cap = app.captureState.value
+            if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
+            activeFlapConfig = app.flapConfig.config.normalized()
+            flapActive = true
+            flapLastAction = "进行中 · 扑翅《高度驱动》"
+            updateFlapControlsEnabled(false)
+            lastFlapReadySig = null
+            updateFlapReadiness(s, cap, force = true)
+            pushFlapConfigToWeb()
+            app.ble.snakeBegin()
+            Log.i(
+                TAG,
+                "flap start D/P=${activeFlapConfig.dSuction}/${activeFlapConfig.pSuction} V=${activeFlapConfig.dVibration}/${activeFlapConfig.pVibration} E=${activeFlapConfig.cElectric}/${activeFlapConfig.electricEnabled} mode=${activeFlapConfig.mode} T=${activeFlapConfig.burstSeconds}s",
+            )
+            return "OK"
+        }
+    }
+
+    private fun handleFlapStoppedByJs() {
+        Log.i(TAG, "flap stop (native zero)")
+        flapActive = false
+        flapLastAction = ""
+        app.ble.stopGame()
+        updateFlapControlsEnabled(true)
+        lastFlapReadySig = null
+        updateFlapReadiness(app.controlSnapshot.value, app.captureState.value, force = true)
+    }
+
+    private fun resetFlapOnLeave(reason: String) {
+        if (flapActive) Log.i(TAG, "flap end: $reason")
+        flapActive = false
+        flapLastAction = ""
+        app.ble.stopGame()
+        updateFlapControlsEnabled(true)
+        lastFlapReadySig = null
+        if (flapWebLoaded) {
+            flapWebView.evaluateJavascript(
+                "window.BoboFlap && window.BoboFlap.forceStop(${JSONObject.quote(reason)})",
+                null,
+            )
+        }
+    }
+
+    private fun updateFlapReadiness(s: ControlSnapshot, c: CaptureUiState, force: Boolean = false) {
+        val capActive = c.running || c.starting
+        val ready: Boolean
+        val reason: String
+        when {
+            flapActive -> { ready = false; reason = "" }
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP -> { ready = false; reason = "请先在小游戏菜单进入「扑翅」页" }
+            gameActive || penaltyRemainingSeconds() > 0 -> { ready = false; reason = "打地鼠游戏或惩罚进行中，请先结束后再开始扑翅" }
+            snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始扑翅" }
+            match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始扑翅" }
+            s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
+            !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
+            !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
+            capActive -> { ready = false; reason = "声控采集进行中：请到「声控」页停止采集后再开始游戏" }
+            else -> { ready = true; reason = "连接就绪 · 扑翅《高度驱动》：可在上方设定模式与上限，点击画面 / 空格 / ↑ 起飞" }
+        }
+        val status = when {
+            flapActive -> flapLastAction.ifEmpty { "进行中 · 扑翅《高度驱动》" }
+            flapLastAction.isNotEmpty() -> flapLastAction
+            else -> reason
+        }
+        if (flapReadyStatus.text?.toString() != status) flapReadyStatus.text = status
+        val signature = "$ready|$reason"
+        if (force || signature != lastFlapReadySig) {
+            lastFlapReadySig = signature
+            val msgArg = JSONObject.quote(if (flapActive) "" else reason)
+            flapWebView.evaluateJavascript(
+                "window.BoboFlap && window.BoboFlap.setReady(${if (ready) "true" else "false"}, $msgArg)",
+                null,
+            )
+        }
+    }
+
     private fun showGameSubView(view: GameSubView) {
         if (gameSubView == view) return
         when (gameSubView) {
             GameSubView.MOLE -> resetGameOnLeave("已返回小游戏菜单，本局已结束")
             GameSubView.SNAKE -> resetSnakeOnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.MATCH3 -> resetMatch3OnLeave("已返回小游戏菜单，本局已中止")
+            GameSubView.FLAP -> resetFlapOnLeave("已返回小游戏菜单，本局已中止")
             GameSubView.MENU -> Unit
         }
         gameSubView = view
@@ -1454,6 +1821,7 @@ class MainActivity : AppCompatActivity() {
         lastGameReadySig = null
         lastSnakeReadySig = null
         lastMatch3ReadySig = null
+        lastFlapReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1463,6 +1831,7 @@ class MainActivity : AppCompatActivity() {
             resetGameOnLeave("已离开小游戏，本局已结束")
             resetSnakeOnLeave("已离开小游戏，本局已中止")
             resetMatch3OnLeave("已离开小游戏，本局已中止")
+            resetFlapOnLeave("已离开小游戏，本局已中止")
         }
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
@@ -1471,6 +1840,7 @@ class MainActivity : AppCompatActivity() {
         lastGameReadySig = null
         lastSnakeReadySig = null
         lastMatch3ReadySig = null
+        lastFlapReadySig = null
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
@@ -1500,6 +1870,7 @@ class MainActivity : AppCompatActivity() {
         pageMole.visibility = if (gameSubView == GameSubView.MOLE) View.VISIBLE else View.GONE
         pageSnake.visibility = if (gameSubView == GameSubView.SNAKE) View.VISIBLE else View.GONE
         pageMatch3.visibility = if (gameSubView == GameSubView.MATCH3) View.VISIBLE else View.GONE
+        pageFlap.visibility = if (gameSubView == GameSubView.FLAP) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -1581,9 +1952,11 @@ class MainActivity : AppCompatActivity() {
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
         btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
+        btnGameFlap.setOnClickListener { showGameSubView(GameSubView.FLAP) }
         btnMoleBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnSnakeBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
         btnMatch3Back.setOnClickListener { showGameSubView(GameSubView.MENU) }
+        btnFlapBack.setOnClickListener { showGameSubView(GameSubView.MENU) }
 
         btnBleScan.setOnClickListener {
             withBleReady {
@@ -1909,6 +2282,20 @@ class MainActivity : AppCompatActivity() {
             updateMatch3ControlsEnabled(shouldEnableMatch3Controls)
         }
         updateMatch3Readiness(s, c)
+
+        // ----- 扑翅安全联动：离开子页 / 断链 / 开始采集立即归零并中止本局 -----
+        val invalidFlapReason = when {
+            currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP -> "已离开扑翅页面，本局已中止"
+            s.mode != ControlMode.LOCAL || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，本局已中止"
+            c.running || c.starting -> "声控采集已开始，本局已中止"
+            else -> null
+        }
+        if (flapActive && invalidFlapReason != null) resetFlapOnLeave(invalidFlapReason)
+        val shouldEnableFlapControls = !flapActive
+        if (shouldEnableFlapControls != flapControlsEnabledState) {
+            updateFlapControlsEnabled(shouldEnableFlapControls)
+        }
+        updateFlapReadiness(s, c)
         updateOverlayStatus()
     }
 

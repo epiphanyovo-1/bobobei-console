@@ -43,7 +43,7 @@
 - **三路独立手动控制**：吮吸 / 震动 / 电流，滑杆拖动约 20Hz 节流下发；所有限幅在**服务端**强制执行，前端改不了上限。
 - **音频律动**：Web Audio API 实时分析，低 / 中 / 高三个频段分别驱动三路马达；有平滑、自适应归一化、电流瞬态脉冲、冷却时间与输出限幅。
 - **四种音源**：内置演示节拍、本地音乐文件、麦克风 / 外放拾音、桌面「系统 / 标签页声音」捕获。
-- **Android 原生 App「啵啵贝控制台」v1.0.8（直连 + 悬浮声控 + 小游戏菜单）**：Kotlin App **内置本机 BLE 控制**（扫描附近全部 BLE 设备、**由用户自己选择要连接的那一台**，12 字节帧、连接即归零、10 秒保活、声控租约看门狗、写失败熔断、断链告警）——默认「直连本机」模式**不需要电脑或 Python 服务**；同时用 `MediaProjection + AudioPlaybackCapture` 捕获其他 App 的系统音频并显示悬浮控制窗。声控映射为**人工选定三路运行强度，再按声音响度或频率（可选仅响度 / 仅频率 / 两者）决定实际输出高低**。底部导航分为「连接设备 / 声控 / 小游戏」，顶部标题随页签切换；小游戏页先是**游戏菜单**（「打地鼠」「贪吃蛇」「消消乐」按钮）：打地鼠为基于开源项目改编的无尽模式（命中后持续强度 5%→10%→…→100%，漏击/结束本局失败并设 5–120 秒惩罚，默认 30 秒）；**贪吃蛇《体温》**按规则书 v3 基础玩法实现（20×20、五档体温、红/金/冰莓、吮吸多波形、震动节拍、主动蜕皮奖励浪 / 撞毁爆表；v1.0.5 惩罚时间可自选默认 10 秒并删除暂停/强制冷却；v1.0.6 一局结束后无冷却，按钮统一为「开始游戏」，点击即重置整局并立刻开始；v1.0.7 方向键移到棋盘下方并放大）；**消消乐《回甘》**按规则书 v1 实现（8×8 五色三消、糖度 H 0–100、特殊糖先释放回甘 G 再清场、封罐浪+余韵、溢罐爆表按 G 分档并强制冷却 60 秒、慢品/焦糖模式、存货加成；**v1.0.8 加入完整消除动画：换位/弹回、闪白缩没+糖屑光环、重力掉落/回弹、特殊糖光效与逐批连锁，HUD 随消除拍同步**）。另保留「远程中继（电脑）」模式接入现有服务——**远程控制功能尚未完善，仅供实验性测试**。附可直接侧载的 [APK](android/apk/BoboBei-Console-1.0.8-debug.apk) 与[使用说明](android/README.md)。
+- **Android 原生 App「啵啵贝控制台」v1.0.9（直连 + 悬浮声控 + 小游戏菜单）**：Kotlin App **内置本机 BLE 控制**（扫描附近全部 BLE 设备、**由用户自己选择要连接的那一台**，12 字节帧、连接即归零、10 秒保活、声控租约看门狗、写失败熔断、断链告警）——默认「直连本机」模式**不需要电脑或 Python 服务**；同时用 `MediaProjection + AudioPlaybackCapture` 捕获其他 App 的系统音频并显示悬浮控制窗。声控映射为**人工选定三路运行强度，再按声音响度或频率（可选仅响度 / 仅频率 / 两者）决定实际输出高低**。底部导航分为「连接设备 / 声控 / 小游戏」，顶部标题随页签切换；小游戏页先是**游戏菜单**（「打地鼠」「贪吃蛇」「消消乐」「扑翅」按钮）：打地鼠为基于开源项目改编的无尽模式（命中后持续强度 5%→10%→…→100%，漏击/结束本局失败并设 5–120 秒惩罚，默认 30 秒）；**贪吃蛇《体温》**按规则书 v3 基础玩法实现（20×20、五档体温、红/金/冰莓、吮吸多波形、震动节拍、主动蜕皮奖励浪 / 撞毁爆表；v1.0.5 惩罚时间可自选默认 10 秒并删除暂停/强制冷却；v1.0.6 一局结束后无冷却，按钮统一为「开始游戏」，点击即重置整局并立刻开始；v1.0.7 方向键移到棋盘下方并放大）；**消消乐《回甘》**按规则书 v1 实现（8×8 五色三消、糖度 H 0–100、特殊糖先释放回甘 G 再清场、封罐浪+余韵、溢罐爆表按 G 分档并强制冷却 60 秒、慢品/焦糖模式、存货加成；**v1.0.8 加入完整消除动画：换位/弹回、闪白缩没+糖屑光环、重力掉落/回弹、特殊糖光效与逐批连锁，HUD 随消除拍同步**）；**扑翅《高度驱动》**按规则书 v1 实现（经典 Flappy Bird 玩法：点一下向上扑翅、松手受重力下落，高度越高吮吸越强；标准版可随时收翅滑翔，按管数兑现落地浪+余韵；硬核版撞毁必爆表，T爆自选 5/10/15/20 或 1–120 秒；穿管两连点、逢五三连点+穿云浪；无暂停、无冷却，画面与物理改编自 MIT 开源项目 AMRITO-KUNDU/Flappy-bird）。另保留「远程中继（电脑）」模式接入现有服务——**远程控制功能尚未完善，仅供实验性测试**。附可直接侧载的 [APK](android/apk/BoboBei-Console-1.0.9-debug.apk) 与[使用说明](android/README.md)。
 - **远程控制**：一键生成访客邀请链接（默认 12 小时有效、可随时撤销）；访客可以手动三路或用自己的手机主持声控；主人可以随时停止对方。
 - **安全机制**：全部停止、声控租约 + 看门狗自动归零、连接时强制归零、10 秒同值保活、写入失败 / 意外断链告警、电流独立限幅。
 - **三种设备通道**：`ble`（电脑蓝牙直接连，推荐）、`simulate`（无硬件演示 / 验收）、`web`（浏览器 Web Bluetooth 桥，电脑没有蓝牙时用手机或浏览器做中继）。
@@ -198,8 +198,8 @@ python run.py --mode ble
 
 源码在 [`android/`](android/README.md)，可直接安装的 APK：
 
-- 主 App：[`android/apk/BoboBei-Console-1.0.8-debug.apk`](android/apk/BoboBei-Console-1.0.8-debug.apk)（**啵啵贝控制台 v1.0.8**，约 13.4 MB / 13,394,008 字节，debug 签名，Android 10+）
-  - SHA256：`6B9E4700529A83158EB186A2AE8257917153F4CDEB69016F41EDFE20D8689305`
+- 主 App：[`android/apk/BoboBei-Console-1.0.9-debug.apk`](android/apk/BoboBei-Console-1.0.9-debug.apk)（**啵啵贝控制台 v1.0.9**，约 13.4 MB / 13,423,729 字节，debug 签名，Android 10+）
+  - SHA256：`F561AC6CE63F8DB6DE90AA785AB78F75939D5C47085AA9D8F93FD234C073D714`
 - 可选验收工具：[`android/apk/BoboBei-TestTone-debug.apk`](android/apk/BoboBei-TestTone-debug.apk)（测试音源）、[`android/apk/BoboBei-BleTestToy-debug.apk`](android/apk/BoboBei-BleTestToy-debug.apk)（同设备 BLE 虚拟外设）、[`android/tools/win-ble-peripheral`](android/tools/win-ble-peripheral)（Windows BLE 虚拟外设，本次真机 BLE 验证使用；自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，截图 [`docs/virtual-dashboard.png`](docs/virtual-dashboard.png)，说明见[工具 README](android/tools/win-ble-peripheral/README.md)）
 
 | 直连本机：已连接并归零（主界面） | 悬浮窗在音乐 App 上方（直连蓝牙） | 蓝牙意外断开的警告与自动停止 |
@@ -230,7 +230,9 @@ python run.py --mode ble
 |---|---|---|
 | <img src="docs/android-game-menu.png" alt="小游戏菜单" width="430"> | <img src="docs/android-snake.png" alt="贪吃蛇体温界面" width="340"> | <img src="docs/android-snake-molt.png" alt="蜕皮结算" width="340"> |
 
-| 小游戏菜单（打地鼠 / 贪吃蛇 / 消消乐） | 消消乐《回甘》真机（v1.0.8） | 贪吃蛇手机布局（方向键在棋盘下方、放大） |
+**扑翅《高度驱动》**（v1.0.9，规则书 v1；画面与物理改编自 [AMRITO-KUNDU/Flappy-bird](https://github.com/AMRITO-KUNDU/Flappy-bird)，MIT，`Copyright (c) 2026`，commit `a72bc3178108920da3a5c6d61a4ea2a773b4ddd6`；许可与改编说明见 `android/app/src/main/assets/flap/LICENSE-upstream.txt`、`UPSTREAM.txt`）：小游戏菜单 → 扑翅。小鸟蹲在木桩上待机，三路为 0；点击画面 / 空格 / ↑ / 「扑翅」按钮首次起飞，每次有效扑翅给向上冲量并排一记 **120ms、35%×D震** 振翅点；松手受重力下落，撞到天花板只封顶。高度比例 `a=(地面Y−小鸟中心Y)/(地面Y−天花板Y)` → 0.4s 指数平滑 `a_s` → 吮吸 `a_s×D吸`，按 **250ms** 步进发送；飞得越高吮吸越强、越低越弱，永不超 D吸。管道成对从右出现；完整穿过一对 N+1，普通通过排 **两连点**（每下 120ms、间隔 100ms、50%×D震），第 5/10/15… 根改为 **三连点**并触发 **穿云浪**（1.0s，峰 `min(D吸, 当时高度底噪+20%×D吸)`，随后回落到当前高度底噪）；多击重叠按幅度求和并截断 D震。**标准版**（默认）可在飞行中按 ↓ / 点「收翅」：立即锁定 N，停止扑翅、不生成新管、不再判管/地碰撞、不再得分，震动/电流=0，吮吸随高度平滑降到触地归零；触地后按 N 播 **落地浪**（20%缓升→55%峰值平台→25%缓落）＋**4s 余韵**（约 15%×D吸呼吸渐隐）：N 0–1→1.0s/50%、2–4→2.0s/70%、5–8→3.0s/85%、9–12→4.5s/100%、13+→6.0s/100%；结束显示「标准版 · 飞过 N 根 · 收翅成功 · 落地浪 X 秒」，不爆表、无冷却。**撞毁**：标准版 N=0 为「试飞失败」（立即归零、不爆表、不奖励）；标准版 N≥1 爆表 `T=min(15, 4+N)`；硬核版无收翅且任何撞毁（含 N=0）固定执行开局前自选的 `T爆`（可预设 5/10/15/20 或自定义 1–120 秒，默认 10，局中锁定）。爆表 250ms 落雷升到 P吸/P震 → 满档高压 T 秒（吮吸恒 P吸、震动 2Hz 即 0.25s P震/0.25s 0、开启电流加罚且 C电>0 时与“开”窗口同步输出 C电）→ T 到断崖三路归零、无渐降/无余韵/无冷却，立刻可重开；结算文案按规则书区分标准版「本可收翅：X 秒 → 实际兑现：0」与硬核版（不显示本可收翅）。**没有暂停/冷却**：P/Esc 不绑定；结算页空格或「再来一局」只回到木桩待机，第一次点击才起飞。X/红色按钮、页面隐藏/失焦、退后台、离开页面/页签、断连、保活失败、开始采集均立即归零并记中止。原生标定 D吸/P吸/D震/P震/C电 默认 20/45/30/70/0，D≤P、C 独立 0–100，电流加罚默认关闭；待机/结算可改、起飞锁定。可选本地最高管数记录未实现。详见 [android/README.md](android/README.md)。
+
+| 小游戏菜单（打地鼠 / 贪吃蛇 / 消消乐 / 扑翅） | 消消乐《回甘》真机（v1.0.8） | 贪吃蛇手机布局（方向键在棋盘下方、放大） |
 |---|---|---|
 | <img src="docs/android-game-menu.png" alt="小游戏菜单" width="430"> | <img src="docs/android-match3.png" alt="消消乐回甘" width="430"> | <img src="docs/android-snake-phone.png" alt="贪吃蛇手机方向键" width="300"> |
 
@@ -238,12 +240,20 @@ python run.py --mode ble
 |---|---|---|
 | <img src="docs/android-match3-animation.gif" alt="消消乐消除动画 GIF" width="300"> | <img src="docs/android-match3-animation.png" alt="消消乐消除动画帧" width="300"> | <img src="docs/android-match3-blast.png" alt="消消乐直线糖引爆动画帧" width="300"> |
 
+| 扑翅《高度驱动》飞行中（标准版） | 木桩待机 · 可改下一局设置 | 标准版收翅成功：落地浪/余韵结算 |
+|---|---|---|
+| <img src="docs/android-flap.png" alt="扑翅高度驱动飞行中" width="300"> | <img src="docs/android-flap-idle.png" alt="扑翅木桩待机" width="300"> | <img src="docs/android-flap-landing.png" alt="扑翅收翅落地浪" width="300"> |
+
+| 标准版 N=3 撞毁爆表（满档开窗） | 硬核版撞毁（T爆 自选） | 真机四游戏菜单 / 硬核 T爆=15s 结果 |
+|---|---|---|
+| <img src="docs/android-flap-burst.png" alt="扑翅爆表满档" width="300"> | <img src="docs/android-flap-hardcore.png" alt="扑翅硬核版爆表结算" width="300"> | <img src="docs/android-flap-menu.png" alt="扑翅加入小游戏菜单（真机）" width="380"> <br> <img src="docs/android-flap-device.png" alt="扑翅硬核版真机结果" width="380"> |
+
 **底部导航三个页签**
 
-- 顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`；应用名与通知标题为「啵啵贝控制台」，版本 v1.0.8。
+- 顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`；应用名与通知标题为「啵啵贝控制台」，版本 v1.0.9。
 - **连接设备**（默认打开）：顶部切换 **直连本机** / **远程中继（电脑）**；直连时扫描附近全部 BLE 设备，**由用户自己从列表中选择要连接的那一台**（Android `BluetoothGatt` 直接连接，无需在系统设置里配对；不需要电脑 / Python 服务 / 令牌），设备卡提供扫描、连接、取消、**归零并断开**；远程中继保留旧伴随模式（填 Python 服务地址与令牌，由服务端持有蓝牙/远程邀请）。
 - **声控**：之前的全部采集与声控功能——系统音频采集 / 麦克风兜底、悬浮窗、实时输出、三路运行强度与响度/频率驱动映射、使用步骤。
-- **小游戏**：游戏菜单含打地鼠 / 贪吃蛇·体温 / 消消乐·回甘（见上）；仅直连本机可用，声控采集进行中不可开始游戏。
+- **小游戏**：游戏菜单含打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动（见上）；仅直连本机可用，声控采集进行中不可开始游戏。
 - 直连模式未提供任意手动马达滑杆与远程共享；切换模式前需停止正在进行的采集。
 
 **使用（直连）**
@@ -560,6 +570,12 @@ python scripts/ui_smoke.py
   - **动画素材**：headless Chrome 430×880 生成 `docs/android-match3-animation.gif`（换位→消除→掉落，26 帧）、`docs/android-match3-animation.png`、`docs/android-match3-blast.png`；CSS 布局未改；
   - **真机冒烟**（Lenovo TB128FU，v1.0.8 + Windows 虚拟外设 PID 15480）：`adb install -r` 成功，`pm` 显示 `versionCode=9 / versionName=1.0.8`；扫描并连接 `DESKTOP-CD2J3GQ`，进入消消乐点开始日志 `BoboGame: match3 start D/P=20/45 V=30/70 E=0/false inv=false caramel=false`。点选交换时 `adb` 捕获到顶行两颗糖滑行重叠、状态「结算中…」、HUD H=0、输出 `0 / 12 / 0`；动画结束回到待机 H=3。后续一手形成横向四连并连锁至 H=9、棋盘出现横线糖；再引爆该横线糖，G=9、H=8。`adb screencap` 单帧延迟约数百毫秒，未在真机抓到 210ms 的 pop 中间帧（由实时 rAF 测试与 headless GIF/PNG 覆盖）；真实啵啵贝仍未接入；
   - 已清空平板数据、关闭蓝牙；最终重构建的 APK（改用静态糖不参与 glow 的优化后）已重新安装、启动到主界面并确认 `versionCode=9 / versionName=1.0.8`，随后再次清空数据并关闭蓝牙；APK 文件与 SHA256 已更新为 v1.0.8。
+- **Android v1.0.9（新增小游戏「扑翅 · 高度驱动」，规则书 v1；开源 Flappy Bird 改编）验证**（最终构建 `versionCode=10 / versionName=1.0.9`，`application-label='啵啵贝控制台'`，13,423,729 字节，SHA256 `F561AC6CE63F8DB6DE90AA785AB78F75939D5C47085AA9D8F93FD234C073D714`）：
+  - **来源与许可**：`assets/flap/` 改编自 [AMRITO-KUNDU/Flappy-bird](https://github.com/AMRITO-KUNDU/Flappy-bird)（MIT，Copyright (c) 2026，commit `a72bc3178108920da3a5c6d61a4ea2a773b4ddd6`）；复用/重写其重力、冲量、管道、碰撞、Canvas 场景/小鸟画法，移除商城/金币/道具/天气/音乐/暂停，加入本规则书的状态机与原生桥；`LICENSE-upstream.txt`、`UPSTREAM.txt` 随 APK 打包；
+  - **确定性规则测试 `test_flap.py` 9 组全部通过**：待机/默认设置、首次扑翅原生 start+冲量 -410+吮吸初始 4/振翅 11（120ms 归零）/250ms 吮吸档/天花板不死；穿管两连点 15×2（120ms 开/100ms 关，间隔 220ms）与三次同刻扑翅求和截断 D震=30；第 5 根三连点+1.0s 穿云浪（峰 14，500ms 输出 14 后回落、1s 结束）；标准版 N=0 冷启动试飞失败（零输出+stop、不爆表、无冷却，空格只回待机再空格才起飞）；标准版 N=3 爆表 T=7s、本可收翅 2.0s、落雷 250ms、满档开窗 45/70/18 与关窗 45/0/0、T 到断崖归零+stop、完整结算文案；T 表 N=1/8/10/11/30→5/12/14/15/15；C 电未授权时 E=0；收翅滑翔不判撞/不出新管/N 锁定/V=E=0；N=6 落地浪 3.0s 峰 17+4s 余韵渐隐；落地浪全档表（N=0/1/2/4/5/8/9/12/13/20）逐项核对；硬核版不响应收翅/隐藏按钮、N=0 也爆表、T爆 固定（1s 用例开窗 45/70/22、关窗 45/0/0、T 到归零、文案不含本可收翅、N=20 仍 T=1s）；紧急停止在飞行/落地浪/爆表均中止归零；原生 forceStop/拒绝 start；配置钳制 D≤P、Dv≤Pv、C 0–100、T 1–120；
+  - **实时 rAF/布局**：真实指针起飞，350ms flying、收到 start 与带震动输出的 out；X 后立刻 abort/out 0/0/0/stop，无 JS 报错。390×860、360×820、430×880、820×1000 均无滚动/溢出，画布/三按钮/状态行全部在视口内；
+  - **真机冒烟**（Lenovo TB128FU，v1.0.9 + Windows 虚拟外设 PID 15480）：安装后 `versionCode=10 / versionName=1.0.9`；菜单四个按钮可见，扑翅页默认 20/45/30/70/0、标准版选中、硬核 T 预设置灰。连接 `DESKTOP-CD2J3GQ` 后：① 点击画面起飞日志 `BoboGame: flap start D/P=20/45 V=30/70 E=0/false mode=standard T=10s`，不操作 0.77s 后自动 `flap stop (native zero)`，页面显示「试飞失败 · 标准版 · 试飞失败 · 未通过管子 · 未触发爆表」；② 空格连续 4 次扑翅后按 ↓ 收翅，约 7.3s 后 `flap stop`，结果页「标准版 · 飞过 0 根 · 收翅成功 · 落地浪 1.0 秒」（滑翔→落地浪→4s 余韵完整路径）；③ 原生切硬核版并点 15 秒预设（标签变「15 秒（预设）」、T 控件启用），起飞日志 `mode=hardcore T=15s`、页面隐藏收翅按钮，N=0 落地进入 15s 爆表，约 15.9s 后 stop，结果页「硬核版 · 飞过 0 根 · 爆表：15 秒 · 已归零，可立即再来一局」。真机未逐项采样 250ms 输出台阶/BLE 原始帧（由假桥 out 事件与原生输出通道保证）；真实啵啵贝仍未接入；
+  - 最终 APK 已重新安装、启动确认版本，随后清空平板数据并关闭蓝牙；截图见 `docs/android-flap*.png`。
 - **未在真实啵啵贝 Pro 硬件上验证**：直连 BLE 的真机验收使用 Windows 上的协议兼容虚拟外设（服务 UUID、写入特征、12 字节帧按社区逆向实现），并非真实玩具；协议帧、UUID、连接 / 归零 / 保活流程依据上述社区成果实现。首次真机请按「安全设计」低强度、让设备离体并确保能按到机身电源键；直连模式下 App 进程被强杀或断链时设备可能保持最后强度，软件无法保证归零。
 
 开发提示：
@@ -641,11 +657,11 @@ bobobei-pro-studio/
 │  └─ android-link-loss.png        # 蓝牙意外断链警告与自动停止
 ├─ android/                        # Android 原生 App（Kotlin / Gradle 8.7 / AGP 8.5；直连 BLE + 远程中继）
 │  ├─ README.md                    # 三页签、两种模式、BLE 安全、声控映射、小游戏规则、实测与常见问题
-│  ├─ app/                         # 主 App 源码（BoboBleManager / MainActivity / GameConfig / Service / Overlay / StudioClient / AudioProcessor…；assets/game/ 为打地鼠 WebView 资源与上游许可）
+│  ├─ app/                         # 主 App 源码（BoboBleManager / MainActivity / GameConfig / FlapConfig / Service / Overlay / StudioClient / AudioProcessor…；assets/game|snake|match3|flap/ 为四款小游戏 WebView 资源与上游许可）
 │  ├─ toneplayer/                  # 可选：验收用测试音源 App（混合音 / 响·轻 × 高·低频）
 │  ├─ bletoy/                      # 可选：同设备 BLE 虚拟外设（验收用）
 │  ├─ tools/win-ble-peripheral/    # 可选：Windows BLE 虚拟外设（C# / .NET 8；内置电脑端实时监视网页 http://127.0.0.1:8790/）
-│  ├─ apk/                         # 预构建 APK（BoboBei-Console-1.0.8 / TestTone / BleTestToy）
+│  ├─ apk/                         # 预构建 APK（BoboBei-Console-1.0.9 / TestTone / BleTestToy）
 │  ├─ gradlew / gradlew.bat / gradle/wrapper/
 │  └─ build.gradle.kts / settings.gradle.kts / gradle.properties
 ├─ run.py                         # 便捷入口 python run.py

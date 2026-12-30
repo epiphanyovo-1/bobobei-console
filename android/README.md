@@ -1,13 +1,13 @@
-# 啵啵贝控制台 · Android 端（v1.0.8；直连蓝牙 + 悬浮声控 + 小游戏菜单：打地鼠 / 贪吃蛇·体温 / 消消乐·回甘）
+# 啵啵贝控制台 · Android 端（v1.0.9；直连蓝牙 + 悬浮声控 + 小游戏菜单：打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动）
 
-手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.0.8` / `versionCode 9`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》规则书 v1（8×8 五色三消、特殊糖、糖度 H/累计回甘 G、封罐、溢罐爆表 + 冷却 60 秒、慢品/焦糖、存货加成、电流加罚），贪吃蛇方向键移到棋盘下方并放大。**v1.0.8：消消乐加入完整消除动画（交换/弹回、闪白缩没与糖屑光环、重力掉落与落地回弹、特殊糖光效、连锁逐批播放，HUD 随消除拍同步）；规则、账本、波形与输出时序不变。**
+手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.0.9` / `versionCode 10`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画。**v1.0.9：小游戏新增「扑翅 · 高度驱动」（《扑翅》规则书 v1：标准版/硬核版、高度→吮吸、扑翅振翅点、穿管两连点/逢五三连点+穿云浪、标准版收翅滑翔+落地浪+余韵、标准/硬核撞毁爆表、硬核 T爆 预设 5/10/15/20 或自定义 1–120 秒；画面与物理改编自 MIT 开源项目 AMRITO-KUNDU/Flappy-bird）。**
 
 - **默认「直连本机」**：App 自己通过 `BluetoothGatt` 扫描附近 BLE 蓝牙设备，**由用户从列表中自己选择要连接的那一台**（通常名字以 `SOSEXY` 开头；不会只显示/只允许名称匹配的设备），自己做 12 字节帧控制、归零、保活、声控租约与断链告警——**不需要电脑、不需要 Python 服务、不需要令牌**。声控映射已改为：**先人工选定三路「运行强度」，再由声音响度或频率（可选仅响度/仅频率/两者）决定实际输出高低**。
 - **可选「远程中继（电脑）」**：保留原来的伴随模式，作为 WebSocket 客户端接入现有 Python 声控台服务（电脑持有蓝牙 / 网页端远程邀请）；用于需要电脑蓝牙或远程控制的场景。
-- **底部导航三个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`。
+- **底部导航三个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`。
 
-- APK（debug 签名，直接侧载，v1.0.8，约 13.4 MB / 13,394,008 字节）：[`apk/BoboBei-Console-1.0.8-debug.apk`](apk/BoboBei-Console-1.0.8-debug.apk)
-  - SHA256：`6B9E4700529A83158EB186A2AE8257917153F4CDEB69016F41EDFE20D8689305`
+- APK（debug 签名，直接侧载，v1.0.9，约 13.4 MB / 13,423,729 字节）：[`apk/BoboBei-Console-1.0.9-debug.apk`](apk/BoboBei-Console-1.0.9-debug.apk)
+  - SHA256：`F561AC6CE63F8DB6DE90AA785AB78F75939D5C47085AA9D8F93FD234C073D714`
 - 可选验收工具： [`apk/BoboBei-TestTone-debug.apk`](apk/BoboBei-TestTone-debug.apk)（可切换响/轻、高频/低频的测试音频）、[`apk/BoboBei-BleTestToy-debug.apk`](apk/BoboBei-BleTestToy-debug.apk)（同设备虚拟 BLE 外设）、[`tools/win-ble-peripheral`](tools/win-ble-peripheral)（Windows BLE 虚拟外设，自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，详见[工具说明](tools/win-ble-peripheral/README.md)）
 - 要求：**Android 10（API 29）及以上**，支持 BLE 的手机/平板。仅使用远程中继时不需要本机蓝牙。
 
@@ -227,11 +227,49 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 - 可选的本地“最高合计成绩/最高成功封罐糖度”未实现。
 - 动画是 v1.0.8 的纯视觉层：不改变任何规则/数值/波形/冷却/暂停语义；单次动画时长与波形时长为两套时钟，待机需二者都结束。
 
+## 扑翅《高度驱动》（规则书 v1）
+
+入口：**小游戏 → 扑翅**。规则书原文：`D:\dpsk\扑翅_规则书_v1_啵啵贝Pro适配版.md`；实现：`assets/flap/index.html`、`flap.css`、`flap.js`；原生配置 `FlapConfig.kt`。
+
+### 开源来源
+
+- 上游项目：[AMRITO-KUNDU/Flappy-bird](https://github.com/AMRITO-KUNDU/Flappy-bird)，MIT License，`Copyright (c) 2026`，固定提交 `a72bc3178108920da3a5c6d61a4ea2a773b4ddd6`；许可原文在 `assets/flap/LICENSE-upstream.txt`，改编说明在 `assets/flap/UPSTREAM.txt`。
+- 复用/改编：上游 `src/game.js` 的重力/扑翅冲量/小鸟旋转/管道生成与速度/碰撞与计分结构，以及天空渐变、绿色管道、滚动地面、黄鸟+白翅+红喙的 Canvas 画法；`src/style.css` 的复古游戏化呈现。
+- 移除：上游商城、金币、道具、天气、暂停、音乐与领奖；按《扑翅》规则书 v1 重写为自包含 WebView 小游戏，并接入啵啵贝三路原生桥。保留 MIT 许可与来源说明。
+
+### 标定与选项
+
+- D吸默认 20、P吸默认 45（1 ≤ D吸 ≤ P吸 ≤ 100）；D震默认 30、P震默认 70（1 ≤ D震 ≤ P震 ≤ 100）；C电默认 0（0–100，独立）；全部为设备原始值。滑杆自动保持 D ≤ P。
+- **模式**：标准版（默认，可收翅）/ 硬核版（无收翅，终点必为爆表）。
+- **T爆**：仅硬核版；预设 5 / 10 / 15 / 20 秒按钮或滑杆自定义 1–120 整数秒，默认 10 秒；标准版下 T 控件置灰。电流加罚默认关闭，仅开启且 C电 > 0 时在爆表窗口输出 C电。
+- 每局第一次扑翅起飞时原生 `flapStart()` 锁定这一局配置并禁用本页控件；进入结算页（`flapStop()`）后解锁，可调整下一局。设置持久化在 `SharedPreferences("flap_config")`。
+
+### 状态、操作与输出
+
+- **待机**：小鸟蹲在木桩上，三路为 0；可在原生页修改设置。点击画面 / 空格 / ↑ / 「扑翅 / 起飞」按钮才调用 `flapStart()` 并起飞；硬核版不显示「收翅」。
+- **飞行中**：点击画面 / 空格 / ↑ 每次有效扑翅给向上冲量并排入一记振翅点（120ms，35%×D震）；否则受重力下落，撞到天花板只封顶不致死。逻辑画布 400×600，地面线 500、可飞顶 0；物理参数见 `flap.js` 顶部注释（重力 1500px/s²、冲量 -410px/s、管道 150px/s、缝隙 150px、管宽 58、管距 225px）。
+- **高度→吮吸**：`a=clamp((500−小鸟中心Y)/500,0,1)`；对 a 做时间常数 0.4s 的指数平滑得 `a_s`；目标 `a_s×D吸`，起飞/穿云/收翅/触地等重要时刻立即采样，之后 **250ms 一档**发送。任何高度均 ≤ D吸。
+- **穿管**：小鸟判定圆完整越过一对管道后 N+1（同一对只计一次）；普通通过排两连点，**第 5、10、15…根替换为三连点**：每下 120ms、间隔 100ms、50%×D震；震动脉冲幅度求和后截断到 D震（重叠多击不会超过 D震）。逢五同时触发**穿云浪**：1.0s，峰值 `min(D吸, 触发时高度底噪+20%×D吸)`，按 sin(πp) 起落并回到当前高度底噪；只在飞行中触发。
+- **标准版收翅**：飞行中任意时刻按 ↓ / 点「收翅」立即锁定 N，进入滑翔；不再生成新管、不再判管/地碰撞、不再得分、不再可扑翅；震动=0、电流=0，吮吸按当前高度平滑下降到触地归零。触地后按 N 播落地浪（缓升→峰值平台→缓落，20%/55%/25%）：N 0–1→1.0s/50%、2–4→2.0s/70%、5–8→3.0s/85%、9–12→4.5s/100%、13+→6.0s/100%；随后 4s 余韵，约 15%×D吸 呼吸起伏渐隐到 0。结束显示「标准版 · 飞过 N 根 · 收翅成功 · 落地浪 X 秒」，不进入爆表、无冷却。
+- **撞毁与爆表**：标准版 N=0 撞管/坠地 → **试飞失败**，立即三路归零、不爆表、不奖励，页面显示「标准版 · 试飞失败 · 未通过管子 · 未触发爆表」；标准版 N≥1 → `T=min(15,4+N)`；硬核版任何撞毁（含 N=0）→ `T=T爆`。触发瞬间清空穿云浪/震动脉冲；`250ms` 落雷用 smooth 曲线由当前值升到 P吸/P震，随后满档高压 T 秒：吮吸恒 P吸，震动 2Hz（250ms 开 / 250ms 关），电流加罚开启且 C电>0 时与“开”窗口同步输出 C电；T 到同时断崖归零、无渐降、无余韵、无冷却，立刻可再来一局。
+- **结算文案**：标准版撞毁「标准版 · 飞过 N 根 · 本可收翅：X 秒 → 实际兑现：0；爆表：T 秒 · 已归零，可立即再来一局」；硬核版「硬核版 · 飞过 N 根 · 爆表：T 秒 · 已归零，可立即再来一局」（不显示本可收翅）。
+- **没有暂停/冷却**：`P` / `Esc` 不绑定、不冻结；没有暂停按钮/冷却倒计时。结算页按空格或点「再来一局」只重置到木桩待机，第一次点击/空格才起飞，不弹确认。
+- **紧急停止/安全阀**：`X` / 红色按钮在飞行、收翅滑翔、落地浪、余韵、爆表任何进行中阶段立即三路归零、作废记「中止」；页面隐藏/失去焦点（JS）、退后台（onPause）、返回菜单/离开小游戏页签、切换页签、蓝牙断连/保活失败/采集启动（原生渲染检查）均归零并中止（`flapStop()` + `BoboFlap.forceStop()`）。
+- **界面**：顶部品牌与「标准版 / 硬核版 · T爆 Ns」徽章；2×2 HUD（已通过 N、高度 a、输出 吮吸/震动/微电流、模式/状态）；400×600 Canvas（木桩待机、绿管、云与滚动地面、小鸟扑翅/旋转；顶部分数底板）；按钮「扑翅（空格/↑）→ 结算页变『再来一局（空格）』」「收翅（↓，仅标准版）」「紧急停止（X）」；结果浮层显示完整结算文案；手机/桌面自适应（390×860、360×820、430×880、820×1000 无页面滚动、按钮/画布/状态全部可见）。截图 `docs/android-flap.png`、`docs/android-flap-idle.png`、`docs/android-flap-landing.png`、`docs/android-flap-burst.png`、`docs/android-flap-hardcore.png`、真机 `docs/android-flap-menu.png` / `docs/android-flap-device.png`。
+
+### 实现约定（规则书未逐项指定）
+
+- 手感物理见上及 `flap.js` 顶部；高度平滑初次起飞 `a_s` 取木桩高度比例（不从 0 虚假爬升）；起飞/穿云/收翅/触地立即采样一次，其后 250ms 步进。
+- 落地浪形状 20% 缓升 / 55% 峰值平台 / 25% 缓落至 15%×D吸，余韵 `15%×D吸×(1−p)×(0.9+0.1·sin(2πt/4s))`；穿云浪用半正弦 `sin(πp)` 起落；爆表落雷 250ms 用 smooth 曲线。
+- 震动脉冲重叠按幅度求和并截断 D震；管道碰撞用半径 11px 的判定圆，绘制半径 14px；通过判定为判定圆完整越过管右缘。
+- 连续扑翅每次重置向上速度（不叠加冲量），但每次有效输入各计一记振翅脉冲；键盘 `e.repeat` 不算新输入。
+- 规则书标注“可选项”的本地记录「标准版最高收翅管数 / 硬核版最高管数」本次未实现持久化；其余规则书硬性要求已实现。
+
 ## 首次使用（直连本机）
 
 底部导航从左到右：**连接设备**（默认打开） / **声控** / **小游戏**。
 
-1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.0.8-debug.apk`，或把 APK 发到手机安装。
+1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.0.9-debug.apk`，或把 APK 发到手机安装。
 2. 打开「啵啵贝控制台」→ 底部默认打开「连接设备」页，顶部默认选中的是 **直连本机（推荐）**。
 3. 点「扫描蓝牙设备」：
    - 首次会请求「附近设备 / 蓝牙」权限；Android 10/11 还会请求定位权限（BLE 扫描的系统要求）。
@@ -276,7 +314,7 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 已验证：
 
-1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.0.8 APK 约 13.4 MB（最终构建 13,394,008 字节），debug 签名；安装到平板正常启动。
+1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.0.9 APK 约 13.4 MB（最终构建 13,423,729 字节），debug 签名；安装到平板正常启动。
 2. **权限与蓝牙开启流程**：点击扫描时，系统弹出「啵啵贝声控请求开启蓝牙」；允许后自动继续扫描。Android 12+ 蓝牙运行时权限申请流程已接入（本次用 adb 预授予以便自动化）。
 3. **扫描（列出附近全部 BLE 设备，自己选择）**：
    - 改为手动选择后在平板复测：一次 8 秒扫描共列出 **10 个 BLE 设备**；Windows 外设（广播 128-bit 服务 UUID `ee01`，不改设备名）因服务匹配排第一，条目为「DESKTOP-CD2J3GQ（服务匹配）· -59 dBm · 疑似啵啵贝 · 点击连接」；其余 9 个未命名/其他 BLE 设备也完整列出（「未命名设备 · 其他蓝牙设备 · 点击连接」），可手动点选，不再被过滤掉。
@@ -386,6 +424,23 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
     - **真浏览器实时 rAF 冒烟**：真实指针点选一次有效交换，140ms 时捕获 `kind=pop, elapsedMs≈164, totalMs=550`，约 550ms 后回到 `waiting`、H≥3，无 JS page error；验证不是只在手动时钟下可用。
     - **视觉回归/素材**：headless Chrome 430×880 渲染确定性动画帧，生成 `docs/android-match3-animation.gif`（26 帧，26 次 25ms 推进的换位→消除→掉落）与 `docs/android-match3-animation.png`、`docs/android-match3-blast.png`；无布局滚动/溢出变化（CSS 未改）。
     - **真机冒烟**（Lenovo TB128FU，v1.0.8 + Windows 虚拟外设 PID 15480）：安装后 `versionCode=9/versionName=1.0.8`，扫描并连接 `DESKTOP-CD2J3GQ` 后进入消消乐并开始（日志 `BoboGame: match3 start D/P=20/45 V=30/70 E=0/false inv=false caramel=false`）；点选交换时 `adb` 首张截图捕到顶行两颗糖**滑到一半重叠**、状态「结算中…」、HUD 仍 H=0、输出 `0 / 12 / 0`，动画落定后 H=3/待机；随后一手构成横向四连并连锁到 H=9，生成横线糖；再引爆横线糖得到 G=9、H=8 并进入释放浪。`adb screencap` 取帧约数百毫秒，未在真机抓到 210ms 的 pop 中间帧（由实时 rAF 测试与 headless GIF/PNG 覆盖）；最终重构建（静态糖不参与 glow 的性能优化）重新安装并启动确认版本；真实啵啵贝仍未接入。
+22. **v1.0.9 修改验证（新增扑翅《高度驱动》、versionCode 10）**：
+    - **上游来源**：采用 [AMRITO-KUNDU/Flappy-bird](https://github.com/AMRITO-KUNDU/Flappy-bird)（MIT，Copyright (c) 2026，commit `a72bc3178108920da3a5c6d61a4ea2a773b4ddd6`）的 Canvas 物理/管道/小鸟绘制与配色作改编基线；仓库内保留 `LICENSE-upstream.txt` 与 `UPSTREAM.txt`，移除商城/金币/道具/天气/暂停/音乐后按规则书 v1 重写。
+    - **确定性规则测试**（`test_flap.py`，Chrome headless + 假桥 + 手动时钟，9 组全部通过）：
+      - 待机 HUD/默认 20/45/30/70/0、标准版/T爆=10s、木桩 y=395；未就绪不调用原生；首次空格 → `start`、冲量 -410、吮吸初始 4、振翅 11（35%×30 四舍五入）、120ms 后归零、250ms 档吮吸上升且 ≤ D吸；天花板封顶不致死；P/Esc 不暂停。
+      - 穿管：两连点每下 15（50%×30）、120ms 开/100ms 关/再 120ms 开，起点间隔 220ms；三次同刻扑翅幅度求和并截断 D震=30；第 5 根变三连点并触发 1.0s 穿云浪，峰值 `min(20, 10+4)=14`，500ms 时输出 14、随后回落、1.0s 后清除。
+      - 标准版 N=0 撞毁：`cold` 试飞失败，out 0/0/0、无爆表/无奖励、记录 `out 0,0,0`+`stop`，页面文案精确匹配；2s 后仍为 result 无冷却；空格只回 idle 且不触发 start，再按空格才起飞。
+      - 标准版 N=3 撞毁：T=7s、本可收翅 2.0s，250ms 落雷→满档（开窗 45/70/18、关窗 45/0/0），T 到断崖归零并 stop；结果文案精确匹配；T 表 N=1/8/10/11/30→5/12/14/15/15 且本可收翅 1.0/3.0/4.5/6.0/6.0；C电=33 但未开启电流加罚时爆表 E=0。
+      - 标准版收翅：gliding 时 V/E=0、不判管撞、不出新管、N 锁定；N=6 落地浪 3.0s/85%×20=17，之后 4s 余韵约 15%×D≈3 渐隐；结束 `seal` N=6/3.0s、out 0+stop、文案精确；N=0/1/2/4/5/8/9/12/13/20 的落地浪时长/峰值表为 1.0/50、1.0/50、2.0/70、2.0/70、3.0/85、3.0/85、4.5/100、4.5/100、6.0/100、6.0/100。硬核版忽略 ↓、`收翅`按钮 `display:none`。
+      - 硬核版 T爆=1s、C电=22 开启：N=0 也爆表，固定 1s、无本可收翅；开窗 45/70/22、关窗 45/0/0、T 到归零；结果文案精确匹配；N=20 仍为 T=1s；T 配置上下限钳制 1..120。
+      - 紧急停止在飞行/落地浪/爆表均中止并归零；原生 forceStop 带原因中止；idle forceStop 干净复位；原生 flapStart 拒绝时保持 idle；配置归一化 D≤P、Dv≤Pv、C 0..100、T 1..120。
+    - **真浏览器实时 rAF**：真实指针点击画面起飞，350ms 时 flying、收到 start 与带震动输出的 out 事件；X 后立即 result/abort、out 0/0/0、收到 stop；无 JS page error。
+    - **布局**：390×860、360×820、430×880、820×1000 均 `scrollWidth==innerWidth`、`scrollHeight==innerHeight`，画布/三按钮/状态行底部都在视口内；820×1000 画布 538×808。
+    - **真机冒烟**（Lenovo TB128FU，v1.0.9 + Windows 虚拟外设 PID 15480）：`adb install -r` 成功，`pm` 显示 `versionCode=10 / versionName=1.0.9`；菜单 4 按钮（打地鼠/贪吃蛇/消消乐/扑翅）均可见，扑翅页默认标定 20/45/30/70/0、标准版选中、硬核 T 预设置灰。连接 `DESKTOP-CD2J3GQ` 后：
+      - 标准版首次点画面 → 日志 `BoboGame: flap start D/P=20/45 V=30/70 E=0/false mode=standard T=10s`；未再扑翅 0.77s 后自动 `flap stop (native zero)`，WebView 显示「试飞失败 / 标准版 · 试飞失败 · 未通过管子 · 未触发爆表」（标准版 N=0 冷启动豁免路径）。
+      - 空格/↑连续 4 次扑翅后按 ↓ 收翅 → 同一 log 记录 start→约 7.3s 后 `flap stop (native zero)`，结果页「标准版 · 飞过 0 根 · 收翅成功 · 落地浪 1.0 秒」（收翅滑翔→落地浪→4s 余韵→stop 的完整路径；N=0 收翅仍有 1.0s/50% 奖励）。
+      - 在原生设置切到硬核版并点 15 秒预设 → `valFlapBurstSeconds` 变「15 秒（预设）」、T 控件启用；再起飞日志 `mode=hardcore T=15s`，WebView 不再显示收翅按钮；N=0 落地进入爆表，约 15.9s 后（含约 0.7s 飞行+15.25s 落雷/满档）`flap stop (native zero)`，结果页「硬核版 · 飞过 0 根 · 爆表：15 秒 · 已归零，可立即再来一局」。
+      - 未在真机逐项人工核对每个 250ms 输出台阶与 BLE 原始帧（由 `test_flap.py` 的假桥 out 事件与原生 `snakeOutput` 通道保证）；真实啵啵贝仍未接入。最终重构建 APK 已重新安装、启动确认 `versionCode=10 / versionName=1.0.9`，随后清空数据并关闭蓝牙。
 
 **未验证 / 限制**
 
@@ -448,14 +503,16 @@ android/
 │  │  ├─ GameConfig.kt                     # 小游戏最大强度 / 惩罚强度与 SharedPreferences
 │  │  ├─ SnakeConfig.kt                    # 贪吃蛇 D吸/P吸/D震/P震/C电/电流加罚 与 SharedPreferences
 │  │  ├─ Match3Config.kt                   # 消消乐 D/P/C、电流加罚/存货加成/焦糖模式 与 SharedPreferences
+│  │  ├─ FlapConfig.kt                     # 扑翅 D/P/C、电流加罚、标准/硬核、T爆 1–120 秒 与 SharedPreferences
 │  │  ├─ AudioProcessor.kt                 # ★ 声控映射：响度 dBFS / 频谱质心频率 → 驱动值 × 人工运行强度（电流脉冲保护）
 │  │  ├─ AudioCaptureService.kt            # 前台服务：音频采集、悬浮窗、按控制模式路由帧/停止/归零
 │  │  ├─ OverlayController.kt              # 悬浮窗（折叠胶囊 / 展开面板 / 拖动 / 停止按钮）
 │  │  ├─ CapturePermissionActivity.kt      # 透明 MediaProjection 授权中转
-│  │  └─ MainActivity.kt                   # 底部三页签、连接/声控/小游戏菜单/打地鼠/贪吃蛇 UI、两个 WebView 与 GameBridge、游戏计时联动
+│  │  └─ MainActivity.kt                   # 底部三页签、连接/声控/小游戏菜单/打地鼠/贪吃蛇/消消乐/扑翅 UI、四个 WebView 与 GameBridge、游戏计时联动
 │  ├─ assets/game/                          # 打地鼠 WebView 资源（index.html/styles.css/game.js/whack-a-mole.png/LICENSE-upstream.txt/UPSTREAM.txt）
 │  ├─ assets/snake/                         # 贪吃蛇《体温》WebView 资源（index.html/styles.css/snake.js；规则书 v3 逻辑 + 原生桥）
 │  ├─ assets/match3/                        # 消消乐《回甘》WebView 资源（index.html/styles.css/match3.js；规则书 v1 逻辑 + 原生桥）
+│  ├─ assets/flap/                          # 扑翅《高度驱动》WebView 资源（index.html/flap.css/flap.js；规则书 v1 + MIT 上游许可/说明）
 │  └─ res/                                 # activity_main.xml（三个页签 + 底部导航）、drawable、values、mipmap
 ├─ toneplayer/                             # 验收用测试音源 App（USAGE_MEDIA + AudioTrack；支持 mix / loud_high / quiet_high / loud_low / quiet_low）
 ├─ bletoy/                                 # 验收用同设备 BLE 虚拟外设（GATT server + advertiser）
@@ -467,8 +524,9 @@ android/
 - **直连**：`AudioCaptureService` 读线程 → `AudioProcessor`（响度/频率 → 驱动值 × 人工选定运行强度）三路整数 → `app.ble.sendAudioFrame()` → `BoboBleManager` 脏位合并/GATT 写 → 外设。`app.controlSnapshot` 把 BLE 状态投影为统一快照供主界面/悬浮窗/采集服务消费。
 - **中继**：同样在 `AudioCaptureService` 里，按启动时记录的 `captureControlMode = REMOTE` 路由到 `StudioClient.sendAudioFrame()` / `audio_stop`；服务端行为与旧版完全一致。
 - **小游戏**：WebView 打地鼠 JS → `AndroidGame.requestStart/getPenaltySeconds/onHit/onMiss/onForfeit/onPenaltyEnd` → `MainActivity` 按连击/惩罚规则计算三路目标 → `BoboBleManager.gameHold()`（打中后持续保持当前连击强度，下一次命中更新强度）或 `gamePenalty()`（整段惩罚时间、原生定时归零、电流 75ms 通/175ms 断循环）→ BLE 外设；离开页签、退后台、断链或开始采集都会结束本局或惩罚并归零。
-- **小游戏菜单 / 贪吃蛇**：`pageGame` 内含 `gameMenu`、`pageMole`、`pageSnake`、`pageMatch3` 四个子视图；`MainActivity.showGameSubView()` 切页并复位/中止当前游戏。贪吃蛇 WebView JS 按规则书逐帧计算三路目标（呼吸底噪/瞬时波形/震动脉冲/爆表节拍）→ `AndroidGame.getSnakeConfig / snakeStart / snakeOutput(s,v,e) / snakeStop` → `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` → BLE 外设；`onPause`、返回菜单、切页签、断链或采集启动时 `resetSnakeOnLeave()` 调 `stopGame()` 归零并向 JS 调 `BoboSnake.forceStop()` 中止本局，冷却中则由 JS 自行计时并在结束后要求手动确认重开。
-- **消消乐**：`pageGame` 现含 `gameMenu`、`pageMole`、`pageSnake`、`pageMatch3` 四个子视图；`match3.js` 负责 8×8 棋盘、匹配/特殊糖/波形队列/H/G/封罐/爆表/冷却/焦糖/暂停逻辑，逐帧调用 `AndroidGame.match3Output(s,v,e)`（与贪吃蛇共用 `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` 底层，但通过独立 `match3Start/match3Stop/getMatch3Config` 与 `match3Active` 标志隔离）；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetMatch3OnLeave()` 归零并调用 `BoboMatch3.forceStop()`；消消乐保留规则书 v1 的待机暂停与爆表后 60s 冷却。
+- **小游戏菜单 / 贪吃蛇**：`pageGame` 内含 `gameMenu`、`pageMole`、`pageSnake`、`pageMatch3`、`pageFlap` 五个子视图；`MainActivity.showGameSubView()` 切页并复位/中止当前游戏。贪吃蛇 WebView JS 按规则书逐帧计算三路目标（呼吸底噪/瞬时波形/震动脉冲/爆表节拍）→ `AndroidGame.getSnakeConfig / snakeStart / snakeOutput(s,v,e) / snakeStop` → `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` → BLE 外设；`onPause`、返回菜单、切页签、断链或采集启动时 `resetSnakeOnLeave()` 调 `stopGame()` 归零并向 JS 调 `BoboSnake.forceStop()` 中止本局，冷却中则由 JS 自行计时并在结束后要求手动确认重开。
+- **消消乐**：`match3.js` 负责 8×8 棋盘、匹配/特殊糖/波形队列/H/G/封罐/爆表/冷却/焦糖/暂停/消除动画，逐帧调用 `AndroidGame.match3Output(s,v,e)`（与贪吃蛇共用 `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` 底层，但通过独立 `match3Start/match3Stop/getMatch3Config` 与 `match3Active` 标志隔离）；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetMatch3OnLeave()` 归零并调用 `BoboMatch3.forceStop()`；消消乐保留规则书 v1 的待机暂停与爆表后 60s 冷却。
+- **扑翅**：`flap.js` 负责物理/管道、标准/硬核状态机、高度平滑与 250ms 吮吸采样、震动脉冲/穿云浪/落地浪+余韵/爆表 2Hz 与电流窗口；原生桥为 `AndroidGame.getFlapConfig / flapStart / flapOutput(s,v,e) / flapStop`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetFlapOnLeave()` 调 `stopGame()` + `BoboFlap.forceStop()`。待机/结算不占原生会话，首次扑翅才 `flapStart()`，进入结算即 zero+`flapStop()`；设置存于 `FlapConfigStore`，待机/结算可改、起飞锁定，原生变更通过 `BoboFlap.setConfig()` 即时同步页面。四游戏互斥并共享 `BoboBleManager.snakeBegin/snakeOutput/stopGame` 底层；`flapActive/snakeActive/match3Active/gameActive` 各自校验并在启动前互相拒绝重叠。
 - 启动采集时锁定控制模式；切换模式前必须停止采集；连接断开、服务端报错、BLE 故障都会让采集服务自动结束并隐藏悬浮窗。
 
 ---
