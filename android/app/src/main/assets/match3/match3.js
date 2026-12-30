@@ -67,14 +67,81 @@
   var readyHint = '';
   var lastFrameReal = 0;
 
+  // 视觉动画层：逻辑仍在同一帧内完成结算（账本/波形/测试口径不变），
+  // 这里把每一步记录成快照序列后逐帧播放「换位 → 消除 → 掉落 → 连锁」。
+  var ANIM = { swapMs: 90, bounceMs: 110, popMs: 210, blastMs: 280, dropMs: 250 };
+  var anim = null; // { startReal, transitions: [{kind, from, to, durMs, startMs, meta}], totalMs }
+
   function nowMs() { return manualMode ? testClock : performance.now(); }
   function clamp(x, lo, hi) { if (!isFinite(x)) return lo; return Math.min(hi, Math.max(lo, x)); }
   function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  function easeOutCubic(x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); }
+  function easeOutBack(x) {
+    x = clamp(x, 0, 1);
+    var c1 = 1.35, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+  function hash01(a, b, c) {
+    var v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
   function key(x, y) { return x + ',' + y; }
   function isNormal(c) { return !!c && c.special === undefined && c.color !== undefined; }
   function isSpecial(c) { return !!c && c.special !== undefined; }
   function makeNormal(color) { return { color: color }; }
   function makeSpecial(type) { return { special: type, id: nextSpecialId++ }; }
+
+  // ------------------------------------------------------------------ 动画时间线
+  function snapshotGrid() {
+    var g = [];
+    for (var y = 0; y < ROWS; y++) g.push(board[y] ? board[y].slice() : []);
+    return g;
+  }
+  function clearAnim() { anim = null; }
+  function addAnim(now, kind, from, to, durMs, meta) {
+    if (!anim) anim = { startReal: now, transitions: [], totalMs: 0, startH: H, startG: G };
+    anim.transitions.push({
+      kind: kind, from: from, to: to, durMs: durMs,
+      startMs: anim.totalMs, meta: meta || {}
+    });
+    anim.totalMs += durMs;
+  }
+  function pruneAnim(now) {
+    if (anim && now - anim.startReal >= anim.totalMs) anim = null;
+  }
+  function animActive(now) {
+    return !!anim && now - anim.startReal < anim.totalMs;
+  }
+  function activeTransition(now) {
+    if (!anim) return null;
+    var elapsed = now - anim.startReal;
+    if (elapsed < 0 || elapsed >= anim.totalMs) return null;
+    for (var i = 0; i < anim.transitions.length; i++) {
+      var tr = anim.transitions[i];
+      if (elapsed < tr.startMs + tr.durMs) {
+        return { tr: tr, p: clamp((elapsed - tr.startMs) / tr.durMs, 0, 1), elapsed: elapsed };
+      }
+    }
+    return null;
+  }
+  function displayHG(now) {
+    if (!anim || now - anim.startReal >= anim.totalMs) return { h: H, g: G };
+    var elapsed = now - anim.startReal;
+    var dh = anim.startH, dg = anim.startG;
+    for (var i = 0; i < anim.transitions.length; i++) {
+      var tr = anim.transitions[i];
+      if (elapsed < tr.startMs) break;
+      if (tr.meta && tr.meta.hTo !== undefined) { dh = tr.meta.hTo; dg = tr.meta.gTo; }
+    }
+    return { h: dh, g: dg };
+  }
+  function gridPositions(grid) {
+    var m = new Map();
+    for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
+      if (grid[y] && grid[y][x]) m.set(grid[y][x], { x: x, y: y });
+    }
+    return m;
+  }
 
   function normalizeCfg(raw) {
     raw = raw || {};
@@ -400,6 +467,7 @@
     vibCurrent = null; vibQueue = [];
     transient = null; baseTrans = null;
     paused = null; seal = null; burst = null; result = null; cooldownStartReal = 0;
+    clearAnim();
     out = { s: 0, v: 0, e: 0 }; lastSent = { s: 0, v: 0, e: 0 }; lastSentReal = now;
     board = [];
     generateBoardKeepSpecials();
@@ -430,6 +498,7 @@
     waveCurrent = null; wavePending = []; releaseScheduled = false;
     vibCurrent = null; vibQueue = [];
     transient = null; paused = null; seal = null;
+    clearAnim();
     burst = {
       startReal: now, rampMs: 250, Tms: T * 1000, startS: out.s, startV: out.v,
       pS: cfg.pSuction, pV: cfg.pVibration, cElectric: cfg.cElectric, electricEnabled: !!cfg.electricEnabled, tSec: T
@@ -480,6 +549,8 @@
       var type = e.type;
       var info = SPECIALS[type];
       if (!info) continue;
+      var beforeClear = snapshotGrid();
+      var clearedCount = 0;
       // 1) 先释放
       var r = Math.min(info.rated, H);
       if (r > 0) {
@@ -500,18 +571,26 @@
         }
         board[y][x] = null;
         if (!addOneSugar(now)) return; // 溢罐：立即中止
+        clearedCount++;
       }
       beginBaselineTransition(now);
+      addAnim(now, 'blast', beforeClear, snapshotGrid(), ANIM.blastMs, {
+        type: type, origin: { x: e.x, y: e.y }, cells: cells.slice(), r: r, removedCount: clearedCount,
+        wave: true, hTo: H, gTo: G, scoreText: r > 0 ? ('回甘 +' + r) : '引爆'
+      });
     }
     if (state === 'bursting') return;
+    var beforeDrop = snapshotGrid();
     dropAndRefill();
     beginBaselineTransition(now);
+    addAnim(now, 'drop', beforeDrop, snapshotGrid(), ANIM.dropMs, {});
     resolveNormalCascades([], now);
   }
 
   function resolveNormalCascades(movedFirst, now) {
     var moved = movedFirst || [];
     while (state !== 'bursting') {
+      var beforeBatch = snapshotGrid();
       var groups = getMatchGroups();
       if (!groups.length) break;
       playerHandBatch++;
@@ -531,20 +610,31 @@
         var pa = a.split(',').map(Number), pb = b.split(',').map(Number);
         return pa[1] !== pb[1] ? pa[1] - pb[1] : pa[0] - pb[0];
       });
+      var removedCount = 0;
       for (var ki = 0; ki < keys.length; ki++) {
         var xy = keys[ki].split(',').map(Number);
         var cell = board[xy[1]][xy[0]];
         if (!isNormal(cell)) continue;
         board[xy[1]][xy[0]] = null;
         if (!addOneSugar(now)) return;
+        removedCount++;
       }
       for (var pi = 0; pi < placements.length; pi++) {
         var p = placements[pi];
         if (isNormal(board[p.y][p.x])) board[p.y][p.x] = makeSpecial(p.type);
       }
+      var afterPlacements = snapshotGrid();
+      var animOrigin = moved.length ? { x: moved[0].x, y: moved[0].y } : { x: groups[0].cells[0].x, y: groups[0].cells[0].y };
+      addAnim(now, 'pop', beforeBatch, afterPlacements, ANIM.popMs, {
+        origin: animOrigin, removedCount: removedCount, batch: playerHandBatch,
+        placements: placements.slice(), hTo: H, gTo: G,
+        scoreText: '+' + removedCount + ' 糖度' + (playerHandBatch > 1 ? ' · 连锁 ×' + playerHandBatch : '')
+      });
       if (placements.length) baseTrans = { startReal: now, from: baselineBeforeBatch };
       enqueueVibration(200, Math.min(90, 40 + 10 * (playerHandBatch - 1)), now);
+      var beforeDrop = afterPlacements;
       dropAndRefill();
+      addAnim(now, 'drop', beforeDrop, snapshotGrid(), ANIM.dropMs, {});
       moved = [];
     }
   }
@@ -557,21 +647,30 @@
     if (!a || !b || !adjacent(a, b)) return false;
     var ca = board[a.y][a.x], cb = board[b.y][b.x];
     if (!ca || !cb) return false;
+    var preGrid = snapshotGrid();
     var aSpec = isSpecial(ca) ? ca : null, bSpec = isSpecial(cb) ? cb : null;
     selected = null;
     if (!aSpec && !bSpec) {
       board[a.y][a.x] = cb; board[b.y][b.x] = ca;
+      var swappedGrid = snapshotGrid();
       var r = findRuns();
       if (Object.keys(r.matched).length === 0) {
         board[a.y][a.x] = ca; board[b.y][b.x] = cb; // 无效交换：弹回，不扣步/不改变 H/无输出
+        clearAnim();
+        addAnim(now, 'swap', preGrid, swappedGrid, ANIM.swapMs, { valid: false });
+        addAnim(now, 'bounce', swappedGrid, preGrid, ANIM.bounceMs, { valid: false });
         updateUi(now);
         return false;
       }
+      clearAnim();
+      addAnim(now, 'swap', preGrid, swappedGrid, ANIM.swapMs, { valid: true });
       state = 'settling';
       playerHandBatch = 0;
       resolveNormalCascades([{ x: b.x, y: b.y }, { x: a.x, y: a.y }], now);
     } else {
       board[a.y][a.x] = cb; board[b.y][b.x] = ca;
+      clearAnim();
+      addAnim(now, 'swap', preGrid, snapshotGrid(), ANIM.swapMs, { valid: true });
       state = 'settling';
       playerHandBatch = 0;
       var queue = [];
@@ -593,7 +692,7 @@
       generateBoardKeepSpecials();
       beginBaselineTransition(now);
     }
-    if (!hasReleaseActivity() && !hasVibActivity()) {
+    if (!hasReleaseActivity() && !hasVibActivity() && !animActive(now)) {
       state = 'waiting';
       if (cfg.caramelMode) caramelRemainingMs = 10000;
     } else {
@@ -608,6 +707,7 @@
     var s = sealForH(H);
     seal = { startReal: now, durMs: s.durMs, peakPct: s.peakPct, startS: out.s, totalMs: s.durMs + AFTERGLOW_MS, H_at: H, G_at: G };
     transient = null;
+    clearAnim();
     selected = null;
     state = 'sealing';
     sendOutput(now, true);
@@ -627,6 +727,7 @@
     if (state !== 'waiting') return;
     paused = { startReal: now, startS: out.s, startV: out.v };
     transient = null;
+    clearAnim();
     selected = null;
     state = 'paused';
     sendOutput(now, true);
@@ -653,6 +754,7 @@
     waveCurrent = null; wavePending = []; releaseScheduled = false;
     vibCurrent = null; vibQueue = [];
     transient = null; paused = null; seal = null; burst = null; selected = null;
+    clearAnim();
     out = { s: 0, v: 0, e: 0 }; lastSent = { s: 0, v: 0, e: 0 };
     if (bridge) {
       try { bridge.match3Output(0, 0, 0); } catch (e) { /* ignore */ }
@@ -792,6 +894,7 @@
   // ------------------------------------------------------------------ 主循环
   function updateFrame(dt) {
     var now = nowMs();
+    pruneAnim(now);
     if (state === 'waiting') {
       advanceWaves(now);
       advanceVib(now);
@@ -804,7 +907,7 @@
       advanceWaves(now);
       advanceVib(now);
       if (transient && now - transient.startReal >= transient.durMs) transient = null;
-      if (!hasReleaseActivity() && !hasVibActivity() && state === 'settling') {
+      if (!hasReleaseActivity() && !hasVibActivity() && !animActive(now) && state === 'settling') {
         state = 'waiting';
         if (cfg.caramelMode) caramelRemainingMs = 10000;
       }
@@ -845,12 +948,14 @@
   function ceilSec(ms) { return Math.max(0, Math.ceil(ms / 1000)); }
 
   function updateUi(now) {
-    hBadgeEl.textContent = String(Math.min(H, 100));
-    hValEl.textContent = H > 100 ? (H + '（溢出）') : String(H);
-    gValEl.textContent = String(G);
-    totalValEl.textContent = String(G + H);
+    var shown = displayHG(now);
+    var sh = shown.h, sg = shown.g;
+    hBadgeEl.textContent = String(Math.min(sh, 100));
+    hValEl.textContent = sh > 100 ? (sh + '（溢出）') : String(sh);
+    gValEl.textContent = String(sg);
+    totalValEl.textContent = String(sg + sh);
     outValEl.textContent = out.s + ' / ' + out.v + ' / ' + out.e;
-    potFillEl.style.width = clamp(H, 0, 100) + '%';
+    potFillEl.style.width = clamp(sh, 0, 100) + '%';
 
     var hint = readyHint;
     var showOverlay = true, title = '', sub = '', count = '';
@@ -949,7 +1054,7 @@
     var stat = '';
     if (state === 'waiting') {
       stat = '待机 · 点选/拖动交换相邻两格' + (cfg.caramelMode ? ' · 焦糖限时 ' + secText(Math.max(0, caramelRemainingMs) / 1000) + ' 秒' : ' · 慢品无落子计时');
-    } else if (state === 'settling') stat = '结算中 · 连锁/掉落/释放浪播放中（不可封罐/暂停）';
+    } else if (state === 'settling') stat = '结算中 · 消除/掉落/连锁/释放浪播放中（不可封罐/暂停）';
     else if (state === 'paused') stat = '已暂停 · 焦糖计时冻结';
     else if (state === 'resuming') stat = '恢复倒计时';
     else if (state === 'sealing') stat = '封罐结算中（紧急停止仍有效）';
@@ -973,9 +1078,59 @@
     c.arcTo(x, y, x + w, y, r);
     c.closePath();
   }
-  function draw(now) {
-    if (!ctx) return;
-    var W = canvas.width, Hh = canvas.height, cell = W / COLS;
+  function tileAccent(c) {
+    if (isNormal(c)) return COLORS_HEX[c.color];
+    if (!c) return '#ffffff';
+    return c.special === 'rainbow' ? '#ffd166' : (c.special === 'bomb' ? '#ff7fa8' : '#4fe3a5');
+  }
+
+  function drawTile(c, cx, cy, cell, opt) {
+    opt = opt || {};
+    var alpha = opt.alpha === undefined ? 1 : opt.alpha;
+    var scale = opt.scale === undefined ? 1 : opt.scale;
+    if (!c || alpha <= 0.001 || scale <= 0.01) return;
+    var sz = cell * 0.8;
+    var glow = opt.glow ? 1.8 : 1;
+    ctx.save();
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    ctx.translate(cx, cy);
+    if (opt.rot) ctx.rotate(opt.rot);
+    ctx.scale(scale, scale);
+    if (isNormal(c)) {
+      ctx.save();
+      ctx.shadowColor = COLORS_HEX[c.color];
+      ctx.shadowBlur = cell * 0.115 * glow;
+      ctx.fillStyle = COLORS_HEX[c.color];
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, cell * 0.26); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,255,255,0.30)';
+      ctx.beginPath(); ctx.arc(-sz * 0.20, -sz * 0.22, sz * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.beginPath(); ctx.ellipse(0, sz * 0.25, sz * 0.27, sz * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    } else {
+      var sp = c.special;
+      ctx.save();
+      if (opt.glow) { ctx.shadowColor = tileAccent(c); ctx.shadowBlur = cell * 0.24; }
+      ctx.fillStyle = sp === 'rainbow' ? '#2b2040' : '#171022';
+      ctx.strokeStyle = tileAccent(c);
+      ctx.lineWidth = Math.max(2, cell * 0.0375);
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, cell * 0.22); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold ' + Math.round(cell * (sp === 'rainbow' ? 0.48 : 0.42)) + 'px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      var glyph = sp === 'lineH' ? '↔' : sp === 'lineV' ? '↕' : sp === 'bomb' ? '✹' : '✦';
+      ctx.fillText(glyph, 0, 1);
+    }
+    if (opt.flash && opt.flash > 0) {
+      ctx.globalAlpha = clamp(opt.flash * alpha, 0, 1);
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, cell * 0.24); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBackground(W, Hh, cell) {
     ctx.clearRect(0, 0, W, Hh);
     ctx.fillStyle = '#0e0a17'; ctx.fillRect(0, 0, W, Hh);
     for (var gy = 0; gy < ROWS; gy++) for (var gx = 0; gx < COLS; gx++) {
@@ -987,34 +1142,306 @@
       ctx.beginPath(); ctx.moveTo(i * cell + 0.5, 0); ctx.lineTo(i * cell + 0.5, Hh); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * cell + 0.5); ctx.lineTo(W, i * cell + 0.5); ctx.stroke();
     }
+  }
+
+  function drawStaticBoard() {
+    var cell = canvas.width / COLS;
     for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
       var c = board[y][x]; if (!c) continue;
-      var px = x * cell + cell * 0.1, py = y * cell + cell * 0.1, sz = cell * 0.8;
       if (selected && selected.x === x && selected.y === y) {
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, cell * 0.0375);
         roundRect(ctx, x * cell + 3, y * cell + 3, cell - 6, cell - 6, cell * 0.22); ctx.stroke();
       }
-      if (isNormal(c)) {
-        ctx.save();
-        ctx.shadowColor = COLORS_HEX[c.color]; ctx.shadowBlur = 9;
-        ctx.fillStyle = COLORS_HEX[c.color];
-        roundRect(ctx, px, py, sz, sz, cell * 0.26); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
-        ctx.beginPath(); ctx.arc(px + sz * 0.30, py + sz * 0.28, sz * 0.12, 0, Math.PI * 2); ctx.fill();
-      } else {
-        var sp = c.special;
-        ctx.save();
-        ctx.fillStyle = sp === 'rainbow' ? '#2b2040' : '#171022';
-        ctx.strokeStyle = sp === 'rainbow' ? '#ffd166' : (sp === 'bomb' ? '#ff7fa8' : '#4fe3a5');
-        ctx.lineWidth = 3; roundRect(ctx, px, py, sz, sz, cell * 0.22); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.font = 'bold ' + Math.round(cell * (sp === 'rainbow' ? 0.48 : 0.42)) + 'px sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        var glyph = sp === 'lineH' ? '↔' : sp === 'lineV' ? '↕' : sp === 'bomb' ? '✹' : '✦';
-        ctx.fillText(glyph, x * cell + cell / 2, y * cell + cell / 2 + 1);
-        ctx.restore();
+      drawTile(c, (x + 0.5) * cell, (y + 0.5) * cell, cell);
+    }
+  }
+
+  function drawSlideTransition(tr, p) {
+    var cell = canvas.width / COLS;
+    var fromPos = gridPositions(tr.from);
+    var toPos = gridPositions(tr.to);
+    var t = smooth(p);
+    var lift = Math.sin(Math.PI * t);
+    fromPos.forEach(function (fp, tile) {
+      var tp = toPos.get(tile) || fp;
+      var cx = (fp.x + (tp.x - fp.x) * t + 0.5) * cell;
+      var cy = (fp.y + (tp.y - fp.y) * t + 0.5) * cell;
+      drawTile(tile, cx, cy, cell, { scale: 1 + 0.06 * lift, glow: lift > 0.08 });
+    });
+  }
+
+  function drawDropTransition(tr, p) {
+    var cell = canvas.width / COLS;
+    var fromPos = gridPositions(tr.from);
+    var bornIndex = new Map();
+    for (var bx = 0; bx < COLS; bx++) {
+      var bornCount = 0;
+      for (var by = 0; by < ROWS; by++) {
+        var bc = tr.to[by] && tr.to[by][bx];
+        if (bc && !fromPos.has(bc)) { bornIndex.set(bc, bornCount); bornCount++; }
       }
     }
+    for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
+      var c = tr.to[y] && tr.to[y][x];
+      if (!c) continue;
+      var fp = fromPos.get(c);
+      var startX = fp ? fp.x : x;
+      var startY = fp ? fp.y : (-1 - (bornIndex.get(c) || 0) * 0.9);
+      var dy = Math.abs(startY - y);
+      var delay = Math.min(fp ? 0.18 : 0.24, dy * 0.012);
+      var lp = clamp((p - delay) / (1 - delay), 0, 1);
+      var e = easeOutCubic(lp);
+      var nx = startX + (x - startX) * e;
+      var ny = startY + (y - startY) * e;
+      var cx = (nx + 0.5) * cell, cy = (ny + 0.5) * cell;
+      if (lp < 0.98 && dy > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = 0.12 * (1 - lp);
+        ctx.strokeStyle = tileAccent(c);
+        ctx.lineWidth = cell * 0.34;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(cx, cy - cell * 0.25 * (1 - lp)); ctx.lineTo(cx, cy - cell * 0.9 * (1 - lp)); ctx.stroke();
+        ctx.restore();
+      }
+      var landing = lp > 0.82 ? (lp - 0.82) / 0.18 : 0;
+      var settle = landing > 0 ? 1 + 0.035 * Math.sin(Math.PI * landing) : 1;
+      drawTile(c, cx, cy, cell, { scale: settle, glow: lp < 1 && dy > 0.05 });
+    }
+  }
+
+  function drawPopBurst(c, cx, cy, t, cell, x, y) {
+    var out = easeOutCubic(t);
+    var accent = tileAccent(c);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    var glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.82);
+    glow.addColorStop(0, 'rgba(255,255,255,' + (0.42 * (1 - t)).toFixed(3) + ')');
+    glow.addColorStop(0.45, 'rgba(255,220,160,' + (0.16 * (1 - t)).toFixed(3) + ')');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, cell * 0.82, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.58 * (1 - t);
+    ctx.lineWidth = Math.max(1, cell * 0.04 * (1 - t));
+    ctx.beginPath(); ctx.arc(cx, cy, cell * (0.20 + 0.48 * out), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    for (var i = 0; i < 7; i++) {
+      var ang = (i * 2 * Math.PI / 7) + hash01(x, y, i + 11) * 0.75;
+      var spd = 0.45 + hash01(x + 3, y, i + 21) * 0.55;
+      var dist = cell * (0.14 + 0.52 * out * spd);
+      var tx = cx + Math.cos(ang) * dist, ty = cy + Math.sin(ang) * dist;
+      var sz = cell * (0.075 + hash01(x, y + 5, i) * 0.04) * (1 - t * 0.72);
+      ctx.save();
+      ctx.globalAlpha = clamp(1 - t * 1.08, 0, 1);
+      ctx.fillStyle = i % 3 === 0 ? '#ffffff' : accent;
+      ctx.translate(tx, ty); ctx.rotate(ang + out * 1.4);
+      roundRect(ctx, -sz / 2, -sz / 2, sz, sz, sz * 0.3); ctx.fill();
+      ctx.restore();
+    }
+    if (t < 0.42) {
+      var star = 1 - t / 0.42;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.8 * star;
+      ctx.strokeStyle = '#ffffff'; ctx.lineCap = 'round';
+      ctx.lineWidth = cell * 0.035;
+      for (var k = 0; k < 4; k++) {
+        var a = k * Math.PI / 4;
+        var len = cell * (0.22 + 0.28 * out);
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(a) * len, cy - Math.sin(a) * len);
+        ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawScoreLabel(tr, p) {
+    var text = tr.meta && tr.meta.scoreText;
+    if (!text) return;
+    var W = canvas.width, Hh = canvas.height, cell = W / COLS;
+    var o = tr.meta.origin || { x: 3.5, y: 3.5 };
+    var cx = clamp((o.x + 0.5) * cell, cell * 2.0, W - cell * 2.0);
+    var cy = clamp((o.y + 0.5) * cell, cell * 1.0, Hh - cell * 1.4) - cell * (0.25 + 0.55 * easeOutCubic(p));
+    var alpha = p < 0.12 ? p / 0.12 : 1 - clamp((p - 0.58) / 0.42, 0, 1);
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = '800 ' + Math.round(cell * 0.27) + 'px -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3, cell * 0.075);
+    ctx.strokeStyle = 'rgba(11,8,18,0.86)';
+    ctx.strokeText(text, cx, cy);
+    ctx.fillStyle = '#fff1c2';
+    ctx.fillText(text, cx, cy);
+    ctx.restore();
+  }
+
+  function drawPopTransition(tr, p) {
+    var cell = canvas.width / COLS;
+    var fromPos = gridPositions(tr.from);
+    var toPos = gridPositions(tr.to);
+    var origin = tr.meta && tr.meta.origin;
+    var isWave = tr.meta && tr.meta.wave;
+    var maxDelay = isWave ? 0.28 : 0.20;
+
+    // 1) 未消除的糖保持原位（特殊糖生成位置在这阶段由「新糖」接管）
+    for (var y = 0; y < ROWS; y++) for (var x = 0; x < COLS; x++) {
+      var c = tr.to[y] && tr.to[y][x];
+      if (!c || !fromPos.has(c)) continue;
+      drawTile(c, (x + 0.5) * cell, (y + 0.5) * cell, cell);
+    }
+
+    // 2) 被消除的糖：先微微鼓胀闪白，再旋转缩没，并抛出同色糖屑与光环
+    for (var fy = 0; fy < ROWS; fy++) for (var fx = 0; fx < COLS; fx++) {
+      var fc = tr.from[fy] && tr.from[fy][fx];
+      if (!fc || toPos.has(fc)) continue;
+      var dist = origin ? Math.sqrt((fx - origin.x) * (fx - origin.x) + (fy - origin.y) * (fy - origin.y)) : 0;
+      var delay = Math.min(maxDelay, dist * (isWave ? 0.03 : 0.022));
+      var lp = clamp((p - delay) / (1 - delay), 0, 1);
+      var cx = (fx + 0.5) * cell, cy = (fy + 0.5) * cell;
+      if (lp <= 0) { drawTile(fc, cx, cy, cell); continue; }
+      if (lp >= 1) continue;
+      var young = clamp(lp / 0.22, 0, 1);
+      var burst = clamp((lp - 0.22) / 0.78, 0, 1);
+      var scale = lp < 0.22 ? 1 + 0.26 * smooth(young) : 1.26 * Math.pow(1 - burst, 1.35);
+      var alpha = 1 - burst * burst;
+      var drift = cell * 0.10 * burst;
+      var ang = (hash01(fx, fy, 2) - 0.5) * 2 * Math.PI;
+      var rot = (hash01(fx + 1, fy + 3, 7) - 0.5) * 1.5 * burst;
+      drawTile(fc, cx + Math.cos(ang) * drift, cy + Math.sin(ang) * drift - cell * 0.05 * burst, cell, {
+        scale: scale, alpha: alpha, rot: rot, flash: lp < 0.22 ? 0.44 * smooth(lp / 0.22) : 0.34 * (1 - burst)
+      });
+      drawPopBurst(fc, cx, cy, lp, cell, fx, fy);
+    }
+
+    // 3) 新生成的特殊糖：被消除的糖壳收拢后，带光晕弹入
+    for (var ny = 0; ny < ROWS; ny++) for (var nx = 0; nx < COLS; nx++) {
+      var nc = tr.to[ny] && tr.to[ny][nx];
+      if (!nc || fromPos.has(nc)) continue;
+      var appear = clamp((p - 0.40) / 0.60, 0, 1);
+      if (appear <= 0) continue;
+      var ncxp = (nx + 0.5) * cell, ncyp = (ny + 0.5) * cell;
+      var ns = easeOutBack(appear);
+      ctx.save();
+      ctx.globalAlpha = 0.60 * (1 - appear * 0.55);
+      ctx.strokeStyle = tileAccent(nc); ctx.lineWidth = Math.max(2, cell * 0.055);
+      ctx.beginPath(); ctx.arc(ncxp, ncyp, cell * (0.28 + 0.30 * (1 - appear)), 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      drawTile(nc, ncxp, ncyp, cell, { scale: ns, glow: true });
+    }
+    drawScoreLabel(tr, p);
+  }
+
+  function drawBlastBeam(tr, p) {
+    var meta = tr.meta || {};
+    var W = canvas.width, Hh = canvas.height, cell = W / COLS;
+    var ox = ((meta.origin ? meta.origin.x : 3.5) + 0.5) * cell;
+    var oy = ((meta.origin ? meta.origin.y : 3.5) + 0.5) * cell;
+    var rise = easeOutCubic(clamp(p / 0.52, 0, 1));
+    var fade = 1 - clamp((p - 0.32) / 0.68, 0, 1);
+    var type = meta.type;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (type === 'lineH' || type === 'lineV') {
+      var isH = type === 'lineH';
+      var accent = isH ? '#4fe3a5' : '#7fd8ff';
+      var a1 = ctx.createLinearGradient(0, oy - cell, 0, oy + cell);
+      a1.addColorStop(0, 'rgba(79,227,165,0)');
+      a1.addColorStop(0.5, 'rgba(160,255,220,' + (0.68 * fade).toFixed(3) + ')');
+      a1.addColorStop(1, 'rgba(79,227,165,0)');
+      var a2 = ctx.createLinearGradient(ox - cell, 0, ox + cell, 0);
+      a2.addColorStop(0, 'rgba(79,227,165,0)');
+      a2.addColorStop(0.5, 'rgba(160,255,220,' + (0.68 * fade).toFixed(3) + ')');
+      a2.addColorStop(1, 'rgba(79,227,165,0)');
+      if (isH) {
+        ctx.fillStyle = a1; ctx.fillRect(0, oy - cell, W * rise, cell * 2);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.82 * fade).toFixed(3) + ')';
+        ctx.fillRect(0, oy - cell * 0.12, W * rise, cell * 0.24);
+        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(W * rise, oy, cell * 0.26 * fade, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = a2; ctx.fillRect(ox - cell, 0, cell * 2, Hh * rise);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.82 * fade).toFixed(3) + ')';
+        ctx.fillRect(ox - cell * 0.12, 0, cell * 0.24, Hh * rise);
+        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(ox, Hh * rise, cell * 0.26 * fade, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (type === 'bomb') {
+      ctx.globalAlpha = fade;
+      for (var b = 0; b < 3; b++) {
+        var rr = cell * (0.36 + (b * 0.42 + 0.24 + rise * 1.25) * 1.25);
+        ctx.strokeStyle = b % 2 ? 'rgba(255,209,102,0.72)' : 'rgba(255,127,168,0.8)';
+        ctx.lineWidth = Math.max(1.5, cell * (0.09 - b * 0.022) * (0.4 + fade));
+        ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+      var glow = ctx.createRadialGradient(ox, oy, 0, ox, oy, cell * 1.8 * (0.45 + rise));
+      glow.addColorStop(0, 'rgba(255,244,214,' + (0.82 * fade).toFixed(3) + ')');
+      glow.addColorStop(0.35, 'rgba(255,127,168,' + (0.35 * fade).toFixed(3) + ')');
+      glow.addColorStop(1, 'rgba(255,127,168,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(ox, oy, cell * 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,232,180,' + (0.72 * fade).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(2, cell * 0.045);
+      for (var r = 0; r < 12; r++) {
+        var ra = r * Math.PI / 6 + 0.13;
+        var inner = cell * (0.34 + rise * 0.4);
+        var outer = inner + cell * (0.45 + hash01(r, 2, 5) * 0.42) * fade;
+        ctx.beginPath(); ctx.moveTo(ox + Math.cos(ra) * inner, oy + Math.sin(ra) * inner);
+        ctx.lineTo(ox + Math.cos(ra) * outer, oy + Math.sin(ra) * outer); ctx.stroke();
+      }
+    } else if (type === 'rainbow') {
+      ctx.globalAlpha = fade;
+      for (var k = 0; k < 5; k++) {
+        var rad = cell * (0.4 + k * 0.17 + rise * 1.65);
+        ctx.strokeStyle = COLORS_HEX[k];
+        ctx.lineWidth = Math.max(2, cell * 0.075);
+        ctx.beginPath(); ctx.arc(ox, oy, rad, 0, Math.PI * 2); ctx.stroke();
+      }
+      var rg = ctx.createRadialGradient(ox, oy, 0, ox, oy, cell * 1.7 * (0.5 + rise));
+      rg.addColorStop(0, 'rgba(255,255,255,' + (0.8 * fade).toFixed(3) + ')');
+      rg.addColorStop(0.45, 'rgba(255,209,102,' + (0.28 * fade).toFixed(3) + ')');
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(ox, oy, cell * 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.66 * fade).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(2, cell * 0.04);
+      for (var s = 0; s < 10; s++) {
+        var sa = s * Math.PI / 5 + rise * 0.8;
+        var r0 = cell * (0.38 + rise * 0.25), r1 = cell * (0.75 + rise * 1.25);
+        ctx.beginPath(); ctx.moveTo(ox + Math.cos(sa) * r0, oy + Math.sin(sa) * r0);
+        ctx.lineTo(ox + Math.cos(sa) * r1, oy + Math.sin(sa) * r1); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawTransition(tr, p) {
+    var W = canvas.width, Hh = canvas.height, cell = W / COLS;
+    if (tr.kind === 'swap' || tr.kind === 'bounce') {
+      drawSlideTransition(tr, p);
+    } else if (tr.kind === 'drop') {
+      drawDropTransition(tr, p);
+    } else if (tr.kind === 'pop') {
+      drawPopTransition(tr, p);
+    } else if (tr.kind === 'blast') {
+      var meta = tr.meta || {};
+      var strength = meta.type === 'bomb' ? 0.055 : meta.type === 'rainbow' ? 0.04 : 0.018;
+      var shake = Math.sin(p * Math.PI * 11) * cell * strength * (1 - p);
+      ctx.save();
+      ctx.translate(shake * 0.55, shake);
+      drawPopTransition(tr, p);
+      ctx.restore();
+      drawBlastBeam(tr, p);
+    }
+  }
+
+  function draw(now) {
+    if (!ctx) return;
+    var W = canvas.width, Hh = canvas.height, cell = W / COLS;
+    drawBackground(W, Hh, cell);
+    var active = activeTransition(now);
+    if (active) drawTransition(active.tr, active.p);
+    else drawStaticBoard();
   }
 
   // ------------------------------------------------------------------ 输入
@@ -1118,9 +1545,18 @@
       }
       rows.push(row.join(''));
     }
+    var trNow = activeTransition(now);
     return {
       state: state, H: H, G: G,
       board: rows,
+      animation: trNow ? {
+        active: animActive(now),
+        kind: trNow.tr.kind,
+        progress: trNow.p,
+        elapsedMs: Math.round(trNow.elapsed),
+        totalMs: anim ? anim.totalMs : 0,
+        transitions: anim ? anim.transitions.map(function (t) { return t.kind; }) : []
+      } : { active: false, kind: null, progress: 0, elapsedMs: 0, totalMs: anim ? anim.totalMs : 0, transitions: [] },
       out: { s: out.s, v: out.v, e: out.e },
       lastSent: { s: lastSent.s, v: lastSent.v, e: lastSent.e },
       caramelRemainingMs: caramelRemainingMs,
@@ -1143,7 +1579,7 @@
       var now = nowMs();
       if (isRoundActive()) abortRound(reason || '原生已强制停止', now);
       else {
-        state = 'idle'; result = null; paused = null; seal = null; burst = null; transient = null; waveCurrent = null; wavePending = []; releaseScheduled = false; vibCurrent = null; vibQueue = []; selected = null;
+        state = 'idle'; result = null; paused = null; seal = null; burst = null; transient = null; waveCurrent = null; wavePending = []; releaseScheduled = false; vibCurrent = null; vibQueue = []; selected = null; clearAnim();
         out = { s: 0, v: 0, e: 0 }; lastSent = { s: 0, v: 0, e: 0 };
         updateUi(now); draw(now);
       }
@@ -1175,6 +1611,7 @@
         H = h || 0; G = g || 0; selected = null; playerHandBatch = 0;
         waveCurrent = null; wavePending = []; releaseScheduled = false; vibCurrent = null; vibQueue = [];
         transient = null; baseTrans = null; paused = null; seal = null; burst = null; result = null;
+        clearAnim();
         out = { s: 0, v: 0, e: 0 }; lastSent = { s: 0, v: 0, e: 0 }; lastSentReal = nowMs();
         state = 'waiting'; caramelRemainingMs = cfg.caramelMode ? 10000 : 0;
         updateUi(nowMs()); draw(nowMs());
