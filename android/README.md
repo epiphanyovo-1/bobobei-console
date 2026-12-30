@@ -1,13 +1,13 @@
-# 啵啵贝控制台 · Android 端（v1.0.10；直连蓝牙 + 悬浮声控 + 小游戏菜单：打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力）
+# 啵啵贝控制台 · Android 端（v1.0.11；直连蓝牙 + 悬浮声控 + 小游戏菜单：打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力〔完整上游原版内容〕）
 
-手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.0.10` / `versionCode 11`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》。**v1.0.10：小游戏新增「跳一跳 · 蓄力」（《跳一跳：蓄力》规则书 v1：按住蓄力/松开起跳、2.5s 满蓄+2.0s 过载自动脱手、蓄力线性吮吸与 0.15s 腾空降底噪、普通/完美落地奖励与完美连击 c、标准版站立收手+收官浪/余韵、标准 N≥1 爆表 T=min(15,T基+N)、硬核固定 T爆、可选特殊平台逗留浪 2s/100%+三连点与蓄力滴答；玩法与蓄力物理参考 tycofficial/tiaoyitiao，独立 Canvas 2D 重写，不含上游内嵌资源）。**
+手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.0.11` / `versionCode 12`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》；v1.0.10：新增「跳一跳 · 蓄力」规则书 v1 输出层。**v1.0.11：按用户要求，跳一跳游戏内容改为完整采用 tycofficial/tiaoyitiao 单文件原版（Three.js 场景、棋子/方块/皮肤/粒子/字体/图片/音频/原版逻辑全部内嵌加载），不再使用上一版的独立 Canvas 2D 自绘；之前的规则书 v1 输出规则、标定、标准/硬核、收手/爆表、可选逗留浪/蓄力滴答与原生桥全部保持不变（由父页面规则层通过 iframe 桥接接管，原版无敌重试/暂停/结算被规则层覆盖）。**
 
 - **默认「直连本机」**：App 自己通过 `BluetoothGatt` 扫描附近 BLE 蓝牙设备，**由用户从列表中自己选择要连接的那一台**（通常名字以 `SOSEXY` 开头；不会只显示/只允许名称匹配的设备），自己做 12 字节帧控制、归零、保活、声控租约与断链告警——**不需要电脑、不需要 Python 服务、不需要令牌**。声控映射已改为：**先人工选定三路「运行强度」，再由声音响度或频率（可选仅响度/仅频率/两者）决定实际输出高低**。
 - **可选「远程中继（电脑）」**：保留原来的伴随模式，作为 WebSocket 客户端接入现有 Python 声控台服务（电脑持有蓝牙 / 网页端远程邀请）；用于需要电脑蓝牙或远程控制的场景。
 - **底部导航三个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`小游戏 / MINI GAMES`。
 
-- APK（debug 签名，直接侧载，v1.0.10，约 13.5 MB / 13,507,450 字节）：[`apk/BoboBei-Console-1.0.10-debug.apk`](apk/BoboBei-Console-1.0.10-debug.apk)
-  - SHA256：`D124E2C1ABD0949DC50A77E416946D848991906DA24D32E90B8CBA83CF42A7B0`
+- APK（debug 签名，直接侧载，v1.0.11，约 16.3 MB / 16,333,546 字节）：[`apk/BoboBei-Console-1.0.11-debug.apk`](apk/BoboBei-Console-1.0.11-debug.apk)
+  - SHA256：`43C07726D58DAE8339362E77BE8B66759F7F28DA3DA6EFB6973570621176AB6A`
 - 可选验收工具： [`apk/BoboBei-TestTone-debug.apk`](apk/BoboBei-TestTone-debug.apk)（可切换响/轻、高频/低频的测试音频）、[`apk/BoboBei-BleTestToy-debug.apk`](apk/BoboBei-BleTestToy-debug.apk)（同设备虚拟 BLE 外设）、[`tools/win-ble-peripheral`](tools/win-ble-peripheral)（Windows BLE 虚拟外设，自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，详见[工具说明](tools/win-ble-peripheral/README.md)）
 - 要求：**Android 10（API 29）及以上**，支持 BLE 的手机/平板。仅使用远程中继时不需要本机蓝牙。
 
@@ -267,13 +267,13 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 ## 跳一跳《蓄力》（规则书 v1）
 
-入口：**小游戏 → 跳一跳**。规则书原文：`D:\dpsk\跳一跳蓄力_规则书_v1_啵啵贝Pro适配版.md`；实现：`assets/jump/index.html`、`jump.css`、`jump.js`；原生配置 `JumpConfig.kt`。
+入口：**小游戏 → 跳一跳**。规则书原文：`D:\dpsk\跳一跳蓄力_规则书_v1_啵啵贝Pro适配版.md`；游戏内容：`assets/jump/upstream/index.html`（完整上游页面，约 4.5 MB）+ `upstream/rule-inject.js`（桥接）；规则父页面：`assets/jump/index.html`、`jump.css`、`jump.js`；原生配置 `JumpConfig.kt`。
 
 ### 来源说明
 
-- 用户指定参考源码：[tycofficial/tiaoyitiao](https://github.com/tycofficial/tiaoyitiao)，当前检查的 `main` 提交 `16a52c13d045cbf5415954d0a3986c0427bcb9b8`；`README.md` 说明其是用户提供的单文件（`跳一跳_经典复刻_单文件离线版 3.html`）的浏览器修复整理版本，默认开启无敌模式（本 App 未采用）。
-- 该仓库**没有项目级许可证**，其 `THIRD_PARTY_NOTICES.md` 明确说明历史素材/字体/音效/部分代码的完整授权未逐项确认。因此本次只借鉴规则与物理关系：重力 720、`velocityY=135+15*hold`、`velocityZ=70*hold`（各自上限 180/150）、平台半径/距离、完美中心判定与特殊平台 2 秒彩蛋思路；未复制上游 `index.html` 的 Three.js、内嵌字体/图片/音频、商城/排行/皮肤/无敌重试/存档等任何资源或代码。本游戏用独立 Canvas 2D 重绘（新绘的棋子、平台、背景与 UI），不捆绑上游二进制或素材。
-- 仓库内保留上游的 `THIRD_PARTY_NOTICES-upstream.md` 与本次改编的 `UPSTREAM.txt`；如未来要再分发或商用，应按上游提示自行核实相关权利。
+- 用户指定源码：[tycofficial/tiaoyitiao](https://github.com/tycofficial/tiaoyitiao)，当前检查的 `main` 提交 `16a52c13d045cbf5415954d0a3986c0427bcb9b8`；`README.md` 说明其是用户提供的单文件（`跳一跳_经典复刻_单文件离线版 3.html`）的浏览器修复整理版本，默认开启无敌模式。
+- **v1.0.11 起按用户要求“游戏内容完整采用上游、之前的规则不变”**：`assets/jump/upstream/index.html` 是上游 `index.html` 的完整内嵌副本（Three.js、模型、方块、皮肤、粒子、字体、图片、音频、商城/排行/皮肤/relay 等原版代码与素材全部保留），只在关键函数末尾加可选桥接钩子并在 IIFE 末尾注册 `window.__jumpBridgeIntake`；未改动上游物理、分数、模型、动画或素材数据。`upstream/rule-inject.js` 是规则桥：向父页面报告蓄力开始/结束、落地 hit、取消与新局；接收父页面的开始新局/蓄力/松开/取消/冻结命令；实现规则书 4.5s 自动脱手；隐藏与规则书冲突的原版主页、暂停/设置菜单、原版结算、无敌开关、小程序胶囊、加载页与 3D 分数牌（原版分数牌在当前 Chrome 中渲染为缺字方框，且会被规则 N/c HUD 取代；上游其余 3D 场景、角色、方块、动画、粒子和音效照常显示/播放）。原版无敌模式被桥接在每局开始前强制关闭（`invincible=false`），原版暂停/失误重试不会生效；规则层在收手收官浪/爆表/中止时冻结上游场景。N/c 直接取上游落地后的 `jumps/combo`（内建 hit 1=完美正中，hit 7=普通成功；其余 hit 包括 2=落回原平台 均按规则书判摔落）。原生 UI 与规则输出仍由父页面 `jump.js` 负责。
+- 该仓库**没有项目级许可证**，其 `THIRD_PARTY_NOTICES.md` 明确说明历史素材/字体/音效/部分代码的完整授权未逐项确认。现在按用户明确要求整份采用上游原版内容，仓库内保留 `THIRD_PARTY_NOTICES-upstream.md` 原文与更新后的 `UPSTREAM.txt`（列明来源提交、采用范围、注入钩子与权利提示）；如未来要再分发或商用，请按上游提示自行核实相关授权。
 
 ### 标定与选项
 
@@ -289,8 +289,8 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 - **站立待机**：棋子站在当前平台；N=0 为起始平台。可按住画面（鼠标左键/触屏）、空格或「按住蓄力」按钮蓄力；松开起跳。第一次蓄力才调用 `jumpStart()` 开始原生会话。站立稳定且 N≥1、标准版时，按 ↓ 或「收手」按钮可结算；硬核版不显示、不响应收手。P/Esc 不绑定（无暂停）；X/红色按钮任何进行中阶段立即归零中止。
 - **蓄力中**：`q=clamp(T_hold/2.5s,0,1)`；吮吸目标 `B(N)+(D吸−B(N))·q`（不含呼吸），线性上升，按 250ms 步进发送，q=1 到 D吸并保持；从满蓄时刻起再按住满 2.0 秒（总按住 4.5 秒）仍未松开 → 自动脱手起跳，按 q=1 最大跳距判定。蓄力结束前松手 → 以当时 q 起跳。输入期间不评估平台；硬核版同样可蓄力。
-- **腾空中**：起跳瞬间一记弹射点（150ms，50%×D震）；吮吸在约 0.15s 内由松手时的当前值降到腾空底噪 15%×D吸并全程保持；腾空期间输入无效（不可蓄力/收手）；飞行物理为 2D 弹道（见下）。腾空结束按落点判定：稳稳落在下一块平台上成功，否则摔落。
-- **落地判定与 N/c**：平台为下一块的水平范围；落点中心相对下一块中心的偏移决定普通/完美/摔落。判定成功时 N+1；完美中心（偏移 ≤ 9px 且成功）c+1，普通成功 c 清零。完美判定采用游戏内建“完美”区域。落点超过平台可支撑范围（平台半宽 − 10px 脚底半径）即摔落。
+- **腾空中**：起跳瞬间一记弹射点（150ms，50%×D震）；吮吸在约 0.15s 内由松手时的当前值降到腾空底噪 15%×D吸并全程保持；腾空期间输入无效（不可蓄力/收手）。飞行使用**上游原版 3D 物理**（`velocityY=135+15×hold`、`velocityZ=70×hold`，上限 180/150；重力 720；保持时间使用上游 pointer 事件时间戳/原版 `flight.hold`），规则层只读 `flight.hold` 映射 `q=hold/2.5s` 并生成输出。腾空结束按上游 `land(f)` 的 `hit` 判定：hit 1=完美正中、hit 7=普通成功；其余（含 hit 2=落回原平台、边缘/没站稳、跳短/跳过头/翻落）均按规则书摔落。
+- **落地判定与 N/c**：直接采用上游内建落点判定与连击：成功时 N=上游 `jumps`、c=上游 `combo`（完美 center 区 hit 1 则 c+1，普通成功 hit 7 则 c 清零）；上游 `score/multiplier/特殊方块加分`属于原版内容，不参与规则 N/c 与三路输出。
 - **落地奖励**：先更新 N/c，再播：
   - 普通成功：落地浪 **1.2s、峰值 80%×D吸**；震动 **200ms、40%×D震**；N+1、c=0；浪后回到新 N 的立足底噪。
   - 完美正中：落地浪 **1.5s + 0.2s×(更新后的 c−1)，封顶 2.5s、峰值 100%×D吸**；震动双连点 **2×150ms、间隔 100ms、60%×D震**；N+1、c 先 +1 再代入时长；浪后回到新 N 的立足底噪。
@@ -303,15 +303,15 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
   - 硬核版：任何摔落（含 N=0）固定 `T=T爆`，与 N 无关；显示「硬核版 · 连续落地 N 次 · 爆表：T 秒 · 已归零，可立即再来一局」（不显示本可收手）。
   - 爆表时序：触发瞬间取消蓄力/腾空/待播放落地浪等，250ms 落雷升至 P吸/P震（电流 0）→ 满档高压 T 秒：吮吸恒 P吸、震动 2Hz（250ms 开/关）、电流加罚开启且 C电>0 时与“开”窗口同步 250ms C电 → T 到同时断崖归零、无渐降、无余韵、无冷却，立刻可重开。本可收手 X 秒按 N 查收官浪表。
 - **可选规则（默认关闭）**：
-  - **逗留浪**（`dwellWave`）：落在特殊平台（♪ 标记）并播完落地浪、站立稳定后，什么都不按、静静站满 2.0 秒 → 触发一次逗留浪（2.0s，峰值 100%×D吸，缓升→平台→回落）；同时一记三连点（每下 150ms、间隔 100ms、60%×D震）。不改变 N/c，结束后照常停留并继续游戏；每块特殊平台触发一次。计时期间提前蓄力取消本次逗留；逗留浪期间开始蓄力则结束该浪、进入蓄力（不重复触发）。
+  - **逗留浪**（`dwellWave`）：落在特殊平台（采用上游原版特殊方块：上游 `current.order ≥ 13` 的奖励块，外观/音乐/加分动画保持原版）并播完落地浪、站立稳定后，什么都不按、静静站满 2.0 秒 → 触发一次逗留浪（2.0s，峰值 100%×D吸，缓升→平台→回落）；同时一记三连点（每下 150ms、间隔 100ms、60%×D震）。不改变 N/c，结束后照常停留并继续游戏；每块特殊平台触发一次。计时期间提前蓄力取消本次逗留；逗留浪期间开始蓄力则结束该浪、进入蓄力（不重复触发）。上游自己的 2s 方块 bonus 计时/音画仍按原版运行（与规则逗留浪独立）。
   - **蓄力滴答**（`chargeTick`）：蓄力期间每 0.25 秒给一记 80ms 轻点，强度 `(20% + 30%×q)×D震`，随 q 线性升到 50%×D震；满蓄后过载保持期间仍按 50% 每 0.25 秒一记直到自动脱手或松手；松开后不补发。
 - **立刻重开**：没有冷却；结算页出现后，点击「再来一局」或按空格只重置到起始平台站立待机（N=0、c=0、新起始/下一平台、无输出、无倒计时、无确认），**随后必须重新按住**才蓄力；结算页那一下空格只用于重开，不会直接蓄力。
 - **安全阀**：X/红色按钮、页面隐藏/失去焦点（JS）、退后台（onPause）、返回菜单/离开页签、蓝牙断连/保活失败/采集启动（原生渲染检查）均立即三路归零、本局作废记「中止」，不计成绩、不补罚。
-- **界面**：顶部品牌与模式徽章（标准版 · T基 Xs / 硬核版 · T爆 Xs）；HUD（连续落地 N、完美连击 c、蓄力 q、输出 吮吸/震动/微电流）；400×600 Canvas 场景（浅灰蓝天空/城市剪影、彩色平台、戴帽棋子、蓄力压缩+蓄力条、落点完美光环与飘字、顶部分数牌）；按钮「按住蓄力（空格）→飞行/结算期间禁用文案→『再来一局（空格）』」「收手（↓，仅标准版）」「紧急停止（X）」；结果浮层显示完整结算文案；手机/桌面自适应（390×860、360×820、430×880、820×1000 无页面滚动/溢出）。截图：`docs/android-jump.png`、`docs/android-jump-idle.png`、`docs/android-jump-flying.png`、`docs/android-jump-perfect.png`、`docs/android-jump-closing.png`、`docs/android-jump-burst.png`、`docs/android-jump-hardcore.png`、真机 `docs/android-jump-menu.png` / `docs/android-jump-device.png`。
+- **界面**：顶部品牌与模式徽章（标准版 · T基 Xs / 硬核版 · T爆 Xs）；HUD（连续落地 N、完美连击 c、蓄力 q、输出 吮吸/震动/微电流）；舞台是 414:736 比例的原版 Three.js iframe（灰蓝渐变天空、原版立体黑白/彩色方块、紫色棋子、皮肤/粒子/光环/金币音效等，真实 WebView 中工作）；按钮「按住蓄力（空格）→飞行/结算期间禁用文案→『再来一局（空格）』」「收手（↓，仅标准版）」「紧急停止（X）」；结果浮层显示完整结算文案（半透明暗层后仍能看到被冻结的原版场景）；手机/桌面自适应（390×860、360×820、430×880、820×1000 无页面滚动/溢出）。截图：`docs/android-jump.png`（蓄力）、`docs/android-jump-idle.png`、`docs/android-jump-flying.png`、`docs/android-jump-landing.png`、`docs/android-jump-closing.png`、`docs/android-jump-close-result.png`、`docs/android-jump-burst.png`、`docs/android-jump-hardcore.png`、真机 `docs/android-jump-menu.png`、`docs/android-jump-device.png`（收手成功）、`docs/android-jump-device-hardcore.png`。
 
 ### 实现约定（规则书未逐项指定）
 
-- 2D 弹道由上游速度关系归一化而来：`vy=980+120q px/s`、`g=4100 px/s²`、`vx=560q px/s`，飞行时长 `2vy/g`、跳距 `vx·时长`（q=1 约 300.5px）；下一平台从当前平台向左或向右随机生成，中心距 112–272px，宽 64–88px；所有平台同高。落点支持范围 = 平台半宽 −10px 脚底半径；完美中心区 ±9px。方向随机对应上游“直跳/左跳”两条路径的随机性。
+- **上游原版物理/判定不再由规则层模拟**：全部使用 `upstream/index.html` 内的原版 Three.js 动画、`beginCharge/endCharge/land/hitTest/fail/startGame` 逻辑、随机平台/距离/难度演进、得分/连击、特殊块与音画效果；上一版自绘 2D 弹道（980/4100/560 等）已移除。规则层唯一自行计时的物理相关项是：q 映射、满蓄后 4.5s 自动脱手（桥在 iframe 内调用上游 `endCharge(activePointer,4.5,…)`）、腾空 0.15s 底噪插值与各输出浪形/爆表时序。原版 pointer/key 输入路径：iframe 画布上的真实指针直接驱动上游蓄力/松开；父页面「按住蓄力」按钮和空格通过桥向 iframe 发送 `beginCharge/releaseCharge` 命令；键盘在 iframe 内被捕获转发给父页面统一处理（P/Esc 吞掉，不触发原版暂停；X/↓ 规则生效）。
 - 普通/完美/收手/逗留浪的波形形状 `20%缓升 → 55%峰值平台 → 25%缓落`；落地浪落到新 N 的 B(N)，收官浪落到 15%×D吸 后接 4s 余韵；逗留浪回落至触发时底噪。
 - 立足底噪呼吸取约 4s 周期、幅度 ±3%×D吸（`baseline ± 0.03·D吸·sin(2πt/4s)`，N=0 恒 0）；蓄力阶段不使用呼吸，仅 `B+(D−B)q`。
 - 吮吸日常阶段按 250ms 采样（在蓄力开始、起跳、落地、落地浪结束、收手、逗留等边界立即采样）；只有腾空后 0.15s 降到 15%底噪段为逐帧插值输出；爆表按帧计算。
@@ -323,7 +323,7 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 底部导航从左到右：**连接设备**（默认打开） / **声控** / **小游戏**。
 
-1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.0.10-debug.apk`，或把 APK 发到手机安装。
+1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.0.11-debug.apk`，或把 APK 发到手机安装。
 2. 打开「啵啵贝控制台」→ 底部默认打开「连接设备」页，顶部默认选中的是 **直连本机（推荐）**。
 3. 点「扫描蓝牙设备」：
    - 首次会请求「附近设备 / 蓝牙」权限；Android 10/11 还会请求定位权限（BLE 扫描的系统要求）。
@@ -368,7 +368,7 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 已验证：
 
-1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.0.10 APK 约 13.5 MB（最终构建 13,507,450 字节），debug 签名；安装到平板正常启动。
+1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.0.11 APK 约 16.3 MB（最终构建 16,333,546 字节），debug 签名；安装到平板正常启动。
 2. **权限与蓝牙开启流程**：点击扫描时，系统弹出「啵啵贝声控请求开启蓝牙」；允许后自动继续扫描。Android 12+ 蓝牙运行时权限申请流程已接入（本次用 adb 预授予以便自动化）。
 3. **扫描（列出附近全部 BLE 设备，自己选择）**：
    - 改为手动选择后在平板复测：一次 8 秒扫描共列出 **10 个 BLE 设备**；Windows 外设（广播 128-bit 服务 UUID `ee01`，不改设备名）因服务匹配排第一，条目为「DESKTOP-CD2J3GQ（服务匹配）· -59 dBm · 疑似啵啵贝 · 点击连接」；其余 9 个未命名/其他 BLE 设备也完整列出（「未命名设备 · 其他蓝牙设备 · 点击连接」），可手动点选，不再被过滤掉。
@@ -513,6 +513,17 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
       - 标准版短按 700ms（每次蓄力约 q=.28，跳距不足最小随机平台间距）→ 日志 `BoboGame: jump start D/P=20/45 V=30/70 E=0/false mode=standard baseT=4s Tburst=10s dwell=false tick=false`，1.238s 后 `jump stop (native zero)`，页面显示「试跳失败 / 标准版 · 试跳失败 · 未成功落地 · 未触发爆表」。
       - 硬核版 T爆=5s 同样短按：日志 `jump start ... mode=hardcore baseT=4s Tburst=5s ...`；约 1.6s 后截图显示「爆表中 · 剩余 3.7 秒 · P吸 45 恒定 · 震动 2Hz 重击」、棋子翻倒在两平台之间；`jump start` 到 `jump stop` 间隔约 6.48s（0.7s 按住 + 约 0.5s 飞行 + 0.25s 落雷 + 5s 满档），结果页「硬核版 · 连续落地 0 次 · 爆表：5 秒 · 已归零，可立即再来一局」。
       - 真机随机平台未能自然打出“连续落地/完美连击/收手收官浪”长路径（由确定性测试覆盖），未逐项采样 250ms 输出台阶与 BLE 原始帧（由 `test_jump.py` 的假桥 out 事件与原生 `snakeOutput` 通道保证）；真实啵啵贝仍未接入。最终重构建 APK 已重新安装、启动确认 `versionCode=11 / versionName=1.0.10`，随后清空数据并关闭蓝牙。
+24. **v1.0.11 修改验证（跳一跳游戏内容完整采用上游原版、之前的规则不变、versionCode 12）**：
+    - **上游内容完整性**：`assets/jump/upstream/index.html` 由上游 `index.html`（commit `16a52c13…`）生成，只注入 `<script src="rule-inject.js">`、6 处可选钩子调用与 `__jumpBridgeIntake` 注册（补丁脚本 `patch_upstream_jump.py` 不进 APK）；原始 Three.js/模型/字体/图片/音频/商城/皮肤/排行等资源与逻辑字节均保留。`UPSTREAM.txt` 已更新说明，`THIRD_PARTY_NOTICES-upstream.md` 保留上游原文；许可仍为“上游未声明项目级许可、第三方权利未逐项确认”，整份采用是按用户明确要求执行，再分发/商用请自行核实授权。
+    - **规则边界**：桥在 iframe 内隐藏原版主页/暂停菜单/原版结算/无敌开关/胶囊/加载页/3D 分数牌；每局开始前强制 `invincible=false`；转发 `chargeStart/chargeEnd(hold)/cancel/land(hit,jumps,combo,order)/roundStart`；实现 4.5s 自动脱手（调用上游 `endCharge(pointer,4.5)`）；父页面 `jump.js` 保留上一版全部 N/c/输出/浪形/爆表/收手/可选规则，N/c 取上游 `jumps/combo`，只有 hit 1/7 算成功，其余（含 hit 2）算摔落。
+    - **`test_jump.py` 9 组事件驱动规则测试全部通过**：默认配置/未就绪不启动/首次蓄力才原生 start；q=1.5s/2.5s=.6→吮吸 12、松手弹弓 15/150ms、腾空 150ms 到 3；普通落地 1.2s/80%/200ms·12/峰 16/回到 B1；完美 1.5s/100%/双连点 2×150ms 间隔100ms·18/峰20、连击 c=2→1.7s、普通清零 c、完美时长表；立足底噪表 N=0/1/3/4/7/8/12/13/30→0/2/2/4/4/6/6/8 与呼吸、N=3 蓄力 12.8≈13、满蓄过载 4.5s 自动脱手 q=1；收手 N=0 不可、N=6 3.5s/100%+余韵+文案+零 stop、收官表 N=1/2→1.5s70、3/5→2.5s85、6/9→3.5s100、10/14→5.0s100、15/30→6.0s100；冷启动 N=0 hit 2/0/3/4/5/6 均试跳失败（零 stop、无冷却、结果页空格只回待机并抑制到 keyup）；标准 N=3/T基4→7s/本可收手2.5s、落雷/开窗45/70/18/关窗45/0/0/断崖归零、完整文案、T表18组封顶、电流加罚关闭 E=0；硬核 N=0 也爆表 T=1s/C=22→45/70/22→45/0/0、N=20仍1s、钳制1..120、隐藏收手；charging/flying/landing/closing 急停即时零+stop；forceStop/原生拒绝启动；逗留浪默认关/站满2s/三连点/一次/提前蓄力取消/上游 order≥13 落地标记、蓄力滴答 0.25s→7/0.5s→8/满蓄15/80ms/4.5s自动脱手。
+    - **`test_jump_live.py` 真实 iframe + Chrome headless（WebGL）通过**：上游 ready 后 `mode=play, invincible=false, paused=false`；`hud/home/over/capsule` 均 display none。真实指针在 iframe 画布按住约 550ms→父页面 charging（q≈.22）→松开 flying（ejection 15）→上游 hit 7 落地→父页面 landing N=1/c=0、out.v=12→浪结束 idle、B(1)≈2、iframe 恢复 pointer-events auto；空格经 iframe 捕获转发→charging→flying→短跳未成功→父页面标准爆表 N=1/T=5s/可收手1.5s、上游 paused=true、5s 后归零结果；点击再来一局→上游重新 play/stop；父按钮按住 500ms→charging(button)→flying→冷启动失败；结果页 Space 只回 idle；父按钮按住 4.7s→上游自动脱手 flying q=1/hold=4.5/auto=true；按钮蓄力中按 X→result abort、三路归零且释放按钮不会误触重开（修复了 pointer 残留 click 误重开）。无 JS page error。
+    - **布局**：390×860、360×820、430×880、820×1000 无页面滚动/溢出，shell 尺寸 367×654 / 344×611 / 379×674 / 455×809，比例保持 414:736±0.0018，iframe 与 shell 等大，画布/三按钮/状态行都在视口内。
+    - **真机**（Lenovo TB128FU + Windows 虚拟外设 PID 15480，v1.0.11）：安装后 `versionCode=12 / versionName=1.0.11`；进入跳一跳页，WebView 内 iframe 正常渲染上游原版 Three.js 3D 场景（紫色棋子、黑白立体方块、彩色/带脸部装饰方块，原版动画/视角跟随/音效可用于实际页面）；顶部标定 UI 默认 20/45/30/70/0、标准版选中、T基 4 秒可用、T爆置灰。连接 `DESKTOP-CD2J3GQ` 后：
+      - 真实触屏在画布按住约 550ms：日志 `BoboGame: jump start D/P=20/45 V=30/70 E=0/false mode=standard baseT=4s Tburst=10s dwell=false tick=false`；约 2s 后页面显示原版场景已移到新方块、状态「站立待机 · 按住画面 / 空格 / 按钮蓄力，松开起跳 · ↓ / 收手可结算」、「收手（↓）」启用，证明上游实际落地成功且规则层/输入解禁正常（修复了原生进行中把 JS ready 置 false 导致 iframe 被误禁的问题）。
+      - 点「收手（↓）」：约 5.5s 后日志 `jump stop (native zero)`，页面「收手成功 · 标准版 · 连续落地 1 次 · 收手成功 · 收官浪 1.5 秒」，按钮变「再来一局（空格）」；点「再来一局」→上游重新显示初始双白块/棋子、状态回到待机。
+      - 原生切硬核版并点 5 秒预设→`valJumpBurstT=「5 秒（预设）」`、T基置灰、T爆启用、WebView 徽章「硬核版 · T爆 5s」且隐藏收手；短按 100ms 触发硬核爆表：日志 start `mode=hardcore baseT=4s Tburst=5s`，`jump stop` 在 5.526s 后，结果「硬核版 · 连续落地 0 次 · 爆表：5 秒 · 已归零，可立即再来一局」。
+      - 真机未逐项采样 250ms 输出台阶与 BLE 原始帧（由 `test_jump.py`/`test_jump_live.py` 的假桥 out 事件与原生 `snakeOutput` 通道保证）；真实啵啵贝仍未接入。未在真机打出连续完美连击长路径（由规则测试与 live 桥接测试覆盖）；最终 APK 已重新安装、启动确认 `versionCode=12 / versionName=1.0.11`，随后清空应用数据并关闭蓝牙。截图：`docs/android-jump*.png`（含真机 `android-jump-device.png` 收手成功、`android-jump-device-hardcore.png` 硬核结果）。
 
 **未验证 / 限制**
 
@@ -586,7 +597,7 @@ android/
 │  ├─ assets/snake/                         # 贪吃蛇《体温》WebView 资源（index.html/styles.css/snake.js；规则书 v3 逻辑 + 原生桥）
 │  ├─ assets/match3/                        # 消消乐《回甘》WebView 资源（index.html/styles.css/match3.js；规则书 v1 逻辑 + 原生桥）
 │  ├─ assets/flap/                          # 扑翅《高度驱动》WebView 资源（index.html/flap.css/flap.js；规则书 v1 + MIT 上游许可/说明）
-│  ├─ assets/jump/                          # 跳一跳《蓄力》WebView 资源（index.html/jump.css/jump.js；规则书 v1 + 上游来源/第三方权利说明）
+│  ├─ assets/jump/                          # 跳一跳《蓄力》：父规则页面 index.html/jump.css/jump.js + upstream/index.html（完整上游原版）+ upstream/rule-inject.js（桥接）+ 来源/第三方权利说明
 │  └─ res/                                 # activity_main.xml（三个页签 + 底部导航）、drawable、values、mipmap
 ├─ toneplayer/                             # 验收用测试音源 App（USAGE_MEDIA + AudioTrack；支持 mix / loud_high / quiet_high / loud_low / quiet_low）
 ├─ bletoy/                                 # 验收用同设备 BLE 虚拟外设（GATT server + advertiser）
@@ -601,7 +612,7 @@ android/
 - **小游戏菜单 / 贪吃蛇**：`pageGame` 内含 `gameMenu`、`pageMole`、`pageSnake`、`pageMatch3`、`pageFlap`、`pageJump` 六个子视图；`MainActivity.showGameSubView()` 切页并复位/中止当前游戏。贪吃蛇 WebView JS 按规则书逐帧计算三路目标（呼吸底噪/瞬时波形/震动脉冲/爆表节拍）→ `AndroidGame.getSnakeConfig / snakeStart / snakeOutput(s,v,e) / snakeStop` → `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` → BLE 外设；`onPause`、返回菜单、切页签、断链或采集启动时 `resetSnakeOnLeave()` 调 `stopGame()` 归零并向 JS 调 `BoboSnake.forceStop()` 中止本局，冷却中则由 JS 自行计时并在结束后要求手动确认重开。
 - **消消乐**：`match3.js` 负责 8×8 棋盘、匹配/特殊糖/波形队列/H/G/封罐/爆表/冷却/焦糖/暂停/消除动画，逐帧调用 `AndroidGame.match3Output(s,v,e)`（与贪吃蛇共用 `BoboBleManager.snakeBegin()/snakeOutput()/stopGame()` 底层，但通过独立 `match3Start/match3Stop/getMatch3Config` 与 `match3Active` 标志隔离）；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetMatch3OnLeave()` 归零并调用 `BoboMatch3.forceStop()`；消消乐保留规则书 v1 的待机暂停与爆表后 60s 冷却。
 - **扑翅**：`flap.js` 负责物理/管道、标准/硬核状态机、高度平滑与 250ms 吮吸采样、震动脉冲/穿云浪/落地浪+余韵/爆表 2Hz 与电流窗口；原生桥为 `AndroidGame.getFlapConfig / flapStart / flapOutput(s,v,e) / flapStop`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetFlapOnLeave()` 调 `stopGame()` + `BoboFlap.forceStop()`。待机/结算不占原生会话，首次扑翅才 `flapStart()`，进入结算即 zero+`flapStop()`；设置存于 `FlapConfigStore`，待机/结算可改、起飞锁定，原生变更通过 `BoboFlap.setConfig()` 即时同步页面。
-- **跳一跳**：`jump.js` 负责蓄力/松手/过载自动脱手、弹道跳跃与平台判定、普通/完美落地奖励、立足底噪呼吸、标准版收手、爆表公式/固定 T爆、可选逗留浪与滴答；原生桥为 `AndroidGame.getJumpConfig / jumpStart / jumpOutput(s,v,e) / jumpStop`。待机为真实可输出立足底噪的状态，但原生会话仅在第一次蓄力时 `jumpStart()` 建立，结算页 zero+`jumpStop()`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetJumpOnLeave()` 调 `stopGame()`+`BoboJump.forceStop()`。设置存于 `JumpConfigStore`，待机/结算可改、蓄力起飞锁定，原生变更通过 `BoboJump.setConfig()` 即时同步页面。
+- **跳一跳**：`upstream/index.html`（完整上游原版）+ `upstream/rule-inject.js` 在 iframe 内负责原版 Three.js 画面/物理/判定/音画并转发事件；父页面 `jump.js` 负责规则映射（q、腾空降噪、普通/完美落地浪、立足底噪呼吸、标准版收手、爆表公式/固定 T爆、可选逗留浪与滴答）与 UI/原生桥 `AndroidGame.getJumpConfig / jumpStart / jumpOutput(s,v,e) / jumpStop`。待机为真实可输出立足底噪的状态，但原生会话仅在第一次蓄力时 `jumpStart()` 建立，结算页 zero+`jumpStop()`；原生在 onPause/返回菜单/切页签/断链/采集启动时 `resetJumpOnLeave()` 调 `stopGame()`+`BoboJump.forceStop()`。设置存于 `JumpConfigStore`，待机/结算可改、蓄力起飞锁定，原生变更通过 `BoboJump.setConfig()` 即时同步页面。
 - **五游戏互斥**：共享 `BoboBleManager.snakeBegin/snakeOutput/stopGame` 底层；`flapActive/jumpActive/snakeActive/match3Active/gameActive` 各自校验并在启动前互相拒绝重叠。
 - 启动采集时锁定控制模式；切换模式前必须停止采集；连接断开、服务端报错、BLE 故障都会让采集服务自动结束并隐藏悬浮窗。
 

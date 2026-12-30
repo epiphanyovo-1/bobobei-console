@@ -13,7 +13,7 @@
         <div class="logo">跳</div>
         <div>
           <h1>跳一跳 · 蓄力</h1>
-          <p>JUMP · 按住蓄力 · 规则书 v1</p>
+          <p>JUMP · 原版内容 · 规则书 v1</p>
         </div>
       </div>
       <div id="jumpModeBadge" class="mode-badge">标准版 · T基 4s</div>
@@ -28,7 +28,7 @@
 
     <div id="jumpStage" class="stage">
       <div id="jumpShell" class="canvas-shell">
-        <canvas id="jumpCanvas" width="400" height="600" aria-label="跳一跳游戏画面：按住蓄力，松开起跳"></canvas>
+        <iframe id="jumpFrame" src="upstream/index.html" title="上游跳一跳原版游戏画面（Three.js）" tabindex="-1"></iframe>
         <div id="jumpOverlay" class="overlay hidden" aria-live="polite">
           <div class="overlay-card">
             <div id="jumpOvTitle" class="ov-title">本局结束</div>
@@ -45,13 +45,13 @@
     </section>
 
     <div class="status-line">
-      <span id="jumpStatus">正在加载…</span>
+      <span id="jumpStatus">正在加载原版游戏内容…</span>
       <span id="jumpCfg"></span>
     </div>
 
     <footer class="tip">
-      规则书 v1 · 按住画面 / 空格 / 「按住蓄力」按钮累积 q（2.5 秒满蓄），松开起跳；满蓄后继续按住 2.0 秒自动脱手。腾空时吮吸约 0.15 秒降到 15%×D吸；普通落地 1.2s/80%，完美落地 1.5+0.2×(c−1) 秒（封顶 2.5s）/100%；连击 c 遇普通落地清零。标准版站立稳定且 N≥1 时可按 ↓/收手领取收官浪+余韵；标准版摔落 N≥1 爆表 T=min(15,T基+N)，硬核版必爆表且固定 T爆。全游戏无暂停、无冷却，结算页空格/「再来一局」只回起始平台，之后按住才蓄力。<br>
-      玩法与蓄力物理参考开源项目 tycofficial/tiaoyitiao（commit 16a52c13…）；本实现为独立 Canvas 2D 改编，不含上游内嵌字体/图片/音频/Three.js；来源与第三方权利说明见 assets/jump/UPSTREAM.txt 与 THIRD_PARTY_NOTICES-upstream.md。X / 红色按钮 = 紧急停止；P/Esc 不绑定。
+      规则书 v1 · 按住画面 / 空格 / 「按住蓄力」按钮蓄力（q=按住秒/2.5s；满蓄后再按住 2.0 秒自动脱手），松开起跳。腾空时吮吸约 0.15 秒降到 15%×D吸；普通落地 1.2s/80%/200ms·40%×D震；完美落地 1.5+0.2×(c−1)s（封顶 2.5s）/100%/双连点 2×150ms 间隔 100ms·60%×D震，普通落地清零 c。标准版站立稳定且 N≥1 可按 ↓/收手领收官浪（1.5–6.0s）+4s 余韵；标准版摔落 N=0 试跳失败、N≥1 爆表 T=min(15,T基+N)；硬核版任何摔落固定 T爆。全游戏无暂停、无冷却；P/Esc 不绑定；结算页空格/「再来一局」只回起始平台站立待机，之后重新按住才蓄力。<br>
+      游戏内容：完整采用 tycofficial/tiaoyitiao（https://github.com/tycofficial/tiaoyitiao，commit 16a52c13d045cbf5415954d0a3986c0427bcb9b8）单文件原版游戏（Three.js 场景、棋子/方块/皮肤、粒子、音效与内置素材全部来自其页面），仅通过桥接把原版玩法映射到规则书输出；无敌重试、暂停菜单与原版结算被规则接管。上游来源与第三方权利提示见 assets/jump/UPSTREAM.txt 与 THIRD_PARTY_NOTICES-upstream.md；如要再分发请按上游说明核实授权。
     </footer>
   </div>
   <script src="jump.js"></script>
