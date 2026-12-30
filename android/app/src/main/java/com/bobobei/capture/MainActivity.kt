@@ -30,6 +30,7 @@ import android.webkit.WebViewClient
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RadioButton
@@ -85,6 +86,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navIndAudio: View
     private lateinit var navIndTraditional: View
     private lateinit var navIndGame: View
+    private lateinit var navBatteryIcon: ImageView
+    private lateinit var navBatteryText: TextView
     private lateinit var modeRow: LinearLayout
     private lateinit var cardCapture: LinearLayout
     private lateinit var cardLive: LinearLayout
@@ -506,6 +509,8 @@ class MainActivity : AppCompatActivity() {
         navIndAudio = findViewById(R.id.navIndAudio)
         navIndTraditional = findViewById(R.id.navIndTraditional)
         navIndGame = findViewById(R.id.navIndGame)
+        navBatteryIcon = findViewById(R.id.navBatteryIcon)
+        navBatteryText = findViewById(R.id.navBatteryText)
         modeRow = findViewById(R.id.modeRow)
         cardCapture = findViewById(R.id.cardCapture)
         cardLive = findViewById(R.id.cardLive)
@@ -3259,6 +3264,28 @@ class MainActivity : AppCompatActivity() {
             } else {
                 b.statusText
             }
+        }
+        // 导航栏正中央：玩具电量（renderBleUi 直接收集 ble.state，ee02 状态通知一到就刷新）
+        val battery = b.batteryPercent
+        val batteryReady = b.conn == BleConnState.READY
+        val batteryText = when {
+            !batteryReady && b.conn == BleConnState.CONNECTING -> "连接中"
+            !batteryReady -> "未连接"
+            battery == null -> "电量 --"
+            else -> "$battery%"
+        }
+        if (::navBatteryText.isInitialized) {
+            if (navBatteryText.text.toString() != batteryText) navBatteryText.text = batteryText
+            val batteryColor = ContextCompat.getColor(
+                this,
+                when {
+                    !batteryReady -> R.color.faint
+                    battery != null && battery <= 20 -> R.color.danger
+                    else -> R.color.accent
+                },
+            )
+            if (navBatteryText.currentTextColor != batteryColor) navBatteryText.setTextColor(batteryColor)
+            if (::navBatteryIcon.isInitialized) navBatteryIcon.imageTintList = ColorStateList.valueOf(batteryColor)
         }
         val showScan = b.conn == BleConnState.DISCONNECTED
         btnBleScan.visibility = if (showScan) View.VISIBLE else View.GONE

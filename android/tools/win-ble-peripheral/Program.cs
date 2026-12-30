@@ -36,6 +36,7 @@ internal static class Program
     private static string _lastRawHex = "";
     private static int _lastMotor = -1;
     private static int _lastLevel;
+    private static int _batteryLevel = 75;
     private static string _dashboardHtml = "<h1>虚拟啵啵贝</h1><p>未找到 web/index.html</p>";
 
     private static async Task<int> Main()
@@ -88,6 +89,7 @@ internal static class Program
                 return 1;
             }
             _notifyChar = notifyResult.Characteristic;
+            _notifyChar.SubscribedClientsChanged += OnSubscribedClientsChanged;
 
             provider.AdvertisementStatusChanged += (p, args) =>
             {
@@ -200,6 +202,37 @@ internal static class Program
         {
             Console.WriteLine("解析写入失败: " + ex.Message);
         }
+    }
+
+    // 订阅后按《open-bobo》协议发一帧电量状态（2A 01 00 01 00 05 11 4B）；
+    // 3 秒后再发一次不同数值，便于验收端确认电量是实时更新而不是静态。
+    private static async void OnSubscribedClientsChanged(GattLocalCharacteristic sender, object args)
+    {
+        try
+        {
+            bool hasClient = false;
+            foreach (var _ in sender.SubscribedClients) { hasClient = true; break; }
+            if (!hasClient) return;
+            await Task.Delay(600);
+            _batteryLevel = 75;
+            await SendBatteryAsync(sender, _batteryLevel);
+            await Task.Delay(3000);
+            _batteryLevel = 42;
+            await SendBatteryAsync(sender, _batteryLevel);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("发送电量通知失败: " + ex.Message);
+        }
+    }
+
+    private static async Task SendBatteryAsync(GattLocalCharacteristic ch, int pct)
+    {
+        byte[] data = new byte[] { 0x2A, 0x01, 0x00, 0x01, 0x00, 0x05, 0x11, (byte)pct };
+        var writer = new DataWriter();
+        writer.WriteBytes(data);
+        await ch.NotifyValueAsync(writer.DetachBuffer());
+        Console.WriteLine($"电量状态通知: {pct}%");
     }
 
     // ------------------------------------------------------------------ 电脑端实时监视网页（无第三方依赖）

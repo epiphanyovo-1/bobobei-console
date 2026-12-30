@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.UUID
+import java.io.ByteArrayOutputStream
 
 enum class BleConnState { DISCONNECTED, CONNECTING, READY }
 
@@ -48,6 +50,8 @@ data class BleState(
     val warning: String? = null,
     val levels: Levels = Levels(),
     val audioActive: Boolean = false,
+    /** 玩具上报的当前电量百分比（0..100）；未收到有效状态通知时为 null。 */
+    val batteryPercent: Int? = null,
 )
 
 /**
@@ -68,6 +72,10 @@ class BoboBleManager(context: Context) {
         const val WRITE_UUID_STR = "0000ee03-0000-1000-8000-00805f9b34fb"
         private val SERVICE_UUID: UUID = UUID.fromString(SERVICE_UUID_STR)
         private val WRITE_UUID: UUID = UUID.fromString(WRITE_UUID_STR)
+        const val NOTIFY_UUID_STR = "0000ee02-0000-1000-8000-00805f9b34fb"
+        private val NOTIFY_UUID: UUID = UUID.fromString(NOTIFY_UUID_STR)
+        private val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private const val ATTR_BATTERY = 0x0005
 
         private val MOTOR_MODES = arrayOf(0x07 to 0x08, 0x01 to 0x02, 0x03 to 0x04) // 吮吸 / 震动 / 电流
         private const val AUDIO_MAX_SUCTION = 100
@@ -168,6 +176,11 @@ class BoboBleManager(context: Context) {
     // ------------------------------------------------------------------ 连接 / GATT
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
+    private var notifyChar: BluetoothGattCharacteristic? = null
+    private var notifySubscribeInFlight = false
+    private var notifyReady = false
+    private val notifyBuffer = ByteArrayOutputStream()
+    private var notifyTag = -1
     private var gattReadyForWrites = false
     private var writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
     private var pendingDeviceName = "蓝牙设备"
@@ -214,6 +227,20 @@ class BoboBleManager(context: Context) {
         override fun onCharacteristicWrite(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
             handler.post { handleCharacteristicWriteLocked(g, characteristic, status) }
         }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            handler.post { handleDescriptorWriteLocked(g, descriptor, status) }
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+            handler.post { handleNotificationLocked(characteristic, value) }
+        }
+
+        @Suppress("DEPRECATION")
+        override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            val value = characteristic.value ?: return
+            handler.post { handleNotificationLocked(characteristic, value) }
+        }
     }
 
     private val connectTimeoutRunnable = Runnable {
@@ -238,6 +265,15 @@ class BoboBleManager(context: Context) {
     private val writeTimeoutRunnable = Runnable {
         if (inFlight >= 0) {
             handleWriteFailureLocked(inFlight, "写入超时")
+        }
+    }
+
+    private val notifyTimeoutRunnable = Runnable {
+        if (notifySubscribeInFlight) {
+            Log.w(TAG, "battery notify subscription timed out; continuing without battery status")
+            notifySubscribeInFlight = false
+            notifyReady = false
+            pumpLocked()
         }
     }
 
@@ -653,6 +689,7 @@ class BoboBleManager(context: Context) {
                 // 不在这里清空 warning：只有真正连上并完成三路归零后才解除上一次的断链警告
                 levels = Levels(),
                 audioActive = false,
+                batteryPercent = null,
             )
         }
         val newGatt = try {
@@ -729,6 +766,11 @@ class BoboBleManager(context: Context) {
             return
         }
         writeChar = ch
+        notifyChar = try { service.getCharacteristic(NOTIFY_UUID) } catch (e: SecurityException) { null }
+        notifySubscribeInFlight = false
+        notifyReady = false
+        notifyBuffer.reset()
+        notifyTag = -1
         // 优先无响应写：Android 上带响应写会等待设备 ACK/回调，遇到固件回复慢或高频控制时
         // 更容易出现 GATT 栈忙/超时；特征声明支持 WRITE_NO_RESPONSE 时先用它（失败仍自动回退带响应写）。
         writeType = if ((props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
@@ -750,6 +792,142 @@ class BoboBleManager(context: Context) {
         Log.i(TAG, "Services discovered, writeType=$writeType; zeroing all motors")
         try { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) } catch (_: Exception) { }
         pumpLocked()
+    }
+
+    // ================================================================ 状态通知（电量）
+    private fun clearNotifyStateLocked() {
+        handler.removeCallbacks(notifyTimeoutRunnable)
+        notifySubscribeInFlight = false
+        notifyReady = false
+        notifyBuffer.reset()
+        notifyTag = -1
+    }
+
+    /** 在控制写入空闲时订阅 ee02 状态通知（写 CCCD 期间 pumpLocked 会等待）。 */
+    @Suppress("DEPRECATION")
+    private fun beginNotifySubscribeLocked() {
+        val g = gatt ?: return
+        val ch = notifyChar ?: return
+        val props = ch.properties
+        if ((props and (BluetoothGattCharacteristic.PROPERTY_NOTIFY or BluetoothGattCharacteristic.PROPERTY_INDICATE)) == 0) {
+            Log.w(TAG, "ee02 has no notify/indicate property; battery status unavailable")
+            notifyChar = null
+            return
+        }
+        val localOk = try { g.setCharacteristicNotification(ch, true) } catch (e: Exception) {
+            Log.w(TAG, "setCharacteristicNotification failed", e)
+            false
+        }
+        val cccd = try { ch.getDescriptor(CCCD_UUID) } catch (e: Exception) { null }
+        if (!localOk || cccd == null) {
+            Log.w(TAG, "ee02 CCCD unavailable; continuing without battery status")
+            notifyChar = null
+            pumpLocked()
+            return
+        }
+        val payload = if ((props and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) {
+            byteArrayOf(0x01, 0x00)
+        } else {
+            byteArrayOf(0x02, 0x00)
+        }
+        notifySubscribeInFlight = true
+        val ok = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                g.writeDescriptor(cccd, payload) == BluetoothStatusCodes.SUCCESS
+            } else {
+                cccd.value = payload
+                g.writeDescriptor(cccd)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "write CCCD failed", e)
+            false
+        }
+        if (!ok) {
+            notifySubscribeInFlight = false
+            notifyChar = null
+            Log.w(TAG, "start CCCD write failed; continuing without battery status")
+            pumpLocked()
+            return
+        }
+        handler.removeCallbacks(notifyTimeoutRunnable)
+        handler.postDelayed(notifyTimeoutRunnable, 2_500L)
+        Log.i(TAG, "subscribing ee02 status notifications (CCCD=${payload.joinToString(" ") { "%02X".format(it) }})")
+    }
+
+    private fun handleDescriptorWriteLocked(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+        if (g !== gatt) return
+        if (descriptor.uuid != CCCD_UUID || !notifySubscribeInFlight) return
+        handler.removeCallbacks(notifyTimeoutRunnable)
+        notifySubscribeInFlight = false
+        notifyReady = status == BluetoothGatt.GATT_SUCCESS
+        if (notifyReady) {
+            Log.i(TAG, "ee02 status notifications subscribed; waiting for battery/status reports")
+        } else {
+            Log.w(TAG, "ee02 notify subscribe failed (status=$status); continuing without battery status")
+        }
+        pumpLocked()
+    }
+
+    /** ee02 通知分片：tag、seq(从1)、最多18字节数据；短于20字节视为消息结束。 */
+    private fun handleNotificationLocked(characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+        if (characteristic.uuid != NOTIFY_UUID) return
+        if (value.size < 2) return
+        val tag = value[0].toInt() and 0xFF
+        val seq = value[1].toInt() and 0xFF
+        if (seq == 1) {
+            notifyBuffer.reset()
+            notifyTag = tag
+        } else if (tag != notifyTag || notifyBuffer.size() == 0) {
+            Log.w(TAG, "ignore status fragment tag=$tag seq=$seq without start")
+            return
+        }
+        val dataLen = value.size - 2
+        if (dataLen > 0) notifyBuffer.write(value, 2, dataLen)
+        if (value.size < 20) {
+            val message = notifyBuffer.toByteArray()
+            notifyBuffer.reset()
+            notifyTag = -1
+            parseStatusMessageLocked(message)
+        }
+    }
+
+    /**
+     * 内部消息：00 + 属性数量 + 若干(属性号2字节大端 + 标记1字节 + 值)。
+     * 属性 0x0005 = 电量百分比（1 字节）。只依赖已知长度的属性，遇到未知属性停止解析。
+     */
+    private fun parseStatusMessageLocked(message: ByteArray) {
+        if (message.isEmpty()) return
+        var i = if ((message[0].toInt() and 0xFF) == 0x00) 1 else 0
+        if (i >= message.size) return
+        val count = message[i].toInt() and 0xFF
+        i += 1
+        var parsed = 0
+        while (parsed < count) {
+            if (i + 3 > message.size) break
+            val attr = ((message[i].toInt() and 0xFF) shl 8) or (message[i + 1].toInt() and 0xFF)
+            // message[i+2] 是标记（单字节值通常为 0x11）
+            i += 3
+            val valueLen = when (attr) {
+                0x000A -> 2
+                0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0009, 0x000B, 0x000D -> 1
+                else -> {
+                    Log.w(TAG, "unknown status attr=0x%04X; stop parsing this frame".format(attr))
+                    break
+                }
+            }
+            if (i + valueLen > message.size) break
+            if (attr == ATTR_BATTERY) {
+                val pct = message[i].toInt() and 0xFF
+                if (pct in 0..100) {
+                    if (_state.value.batteryPercent != pct) {
+                        updateState { it.copy(batteryPercent = pct) }
+                        Log.i(TAG, "toy battery: $pct%")
+                    }
+                }
+            }
+            i += valueLen
+            parsed += 1
+        }
     }
 
     private fun connectFailedLocked(reason: String, retryable: Boolean = false) {
@@ -776,6 +954,7 @@ class BoboBleManager(context: Context) {
                 audioActive = false,
                 deviceName = null,
                 address = null,
+                batteryPercent = null,
             )
         }
         if (wasAutoAttempt) {
@@ -818,6 +997,7 @@ class BoboBleManager(context: Context) {
                 audioActive = false,
                 deviceName = null,
                 address = null,
+                batteryPercent = null,
             )
         }
         scheduleAutoReconnectLocked()
@@ -867,6 +1047,8 @@ class BoboBleManager(context: Context) {
         val g = gatt
         val ch = writeChar
         if (g == null || ch == null || !gattReadyForWrites || inFlight >= 0) return
+        // 订阅状态通知（写 CCCD）是独立 GATT 操作，期间暂停控制写入，避免 Android 返回栈忙。
+        if (notifySubscribeInFlight) return
         val now = SystemClock.elapsedRealtime()
         if (lastWriteStartMs > 0L) {
             val since = now - lastWriteStartMs
@@ -1021,9 +1203,11 @@ class BoboBleManager(context: Context) {
                     warning = null,
                     levels = Levels(),
                     audioActive = false,
+                    batteryPercent = null,
                 )
             }
             Log.i(TAG, "BLE ready: ${pendingDeviceName} (${_state.value.address})" + if (wasAutoReconnect) " after auto reconnect" else "")
+            if (notifyChar != null && !notifyReady) beginNotifySubscribeLocked()
             return
         }
         if (pendingDisconnect) {
@@ -1044,6 +1228,7 @@ class BoboBleManager(context: Context) {
                     audioActive = false,
                     deviceName = null,
                     address = null,
+                    batteryPercent = null,
                 )
             }
             Log.i(TAG, "Disconnected gracefully")
@@ -1086,6 +1271,8 @@ class BoboBleManager(context: Context) {
         val g = gatt
         gatt = null
         writeChar = null
+        notifyChar = null
+        clearNotifyStateLocked()
         gattReadyForWrites = false
         inFlight = -1
         inFlightFrame = null

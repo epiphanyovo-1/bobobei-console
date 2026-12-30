@@ -31,7 +31,8 @@ data class TraditionalMode(
     val v: JSONObject,
     val e: JSONObject,
 ) {
-    val displayName: String get() = name.replace("（", "\n（")
+    /** 预设按钮文字：去掉名称中（）里的补充说明（完整名称仍用于状态与无障碍描述）。 */
+    val displayName: String get() = name.replace(Regex("（[^）]*）"), "").replace(Regex("\\([^)]*\\)"), "").trim()
     val effectiveDurationMs: Long?
         get() = when {
             interactive -> null

@@ -43,7 +43,7 @@
 - **三路独立手动控制**：吮吸 / 震动 / 电流，滑杆拖动约 20Hz 节流下发；所有限幅在**服务端**强制执行，前端改不了上限。
 - **音频律动**：Web Audio API 实时分析，低 / 中 / 高三个频段分别驱动三路马达；有平滑、自适应归一化、电流瞬态脉冲、冷却时间与输出限幅。
 - **四种音源**：内置演示节拍、本地音乐文件、麦克风 / 外放拾音、桌面「系统 / 标签页声音」捕获。
-- **Android 原生 App「啵啵贝控制台」v1.1.2（直连 + 悬浮声控 + 传统模式〔自定义 / 手册 40 预设〕 + 小游戏菜单；无响应写优先 + Android 13 新写入 API + 自动重连）**：Kotlin App **内置本机 BLE 控制**（扫描附近全部 BLE 设备、**由用户自己选择要连接的那一台**，12 字节帧、连接即归零、10 秒保活、声控租约看门狗、写失败熔断、断链告警）——默认「直连本机」模式**不需要电脑或 Python 服务**；同时用 `MediaProjection + AudioPlaybackCapture` 捕获其他 App 的系统音频并显示悬浮控制窗。声控映射为**人工选定三路运行强度，再按声音响度或频率（可选仅响度 / 仅频率 / 两者）决定实际输出高低**。底部导航分为「连接设备 / 声控 / 传统模式 / 小游戏」，顶部标题随页签切换；小游戏页先是**游戏菜单**（「打地鼠」「贪吃蛇」「消消乐」「扑翅」「跳一跳」按钮）：打地鼠为基于开源项目改编的无尽模式（命中后持续强度 5%→10%→…→100%，漏击/结束本局失败并设 5–120 秒惩罚，默认 30 秒）；**贪吃蛇《体温》**按规则书 v3 基础玩法实现（20×20、五档体温、红/金/冰莓、吮吸多波形、震动节拍、主动蜕皮奖励浪 / 撞毁爆表；v1.0.5 惩罚时间可自选默认 10 秒并删除暂停/强制冷却；v1.0.6 一局结束后无冷却，按钮统一为「开始游戏」，点击即重置整局并立刻开始；v1.0.7 方向键移到棋盘下方并放大）；**消消乐《回甘》**按规则书 v1 实现（8×8 五色三消、糖度 H 0–100、特殊糖先释放回甘 G 再清场、封罐浪+余韵、溢罐爆表按 G 分档并强制冷却 60 秒、慢品/焦糖模式、存货加成；**v1.0.8 加入完整消除动画：换位/弹回、闪白缩没+糖屑光环、重力掉落/回弹、特殊糖光效与逐批连锁，HUD 随消除拍同步**）；**扑翅《高度驱动》**按规则书 v1 实现（经典 Flappy Bird 玩法：点一下向上扑翅、松手受重力下落，高度越高吮吸越强；标准版可随时收翅滑翔，按管数兑现落地浪+余韵；硬核版撞毁必爆表，T爆自选 5/10/15/20 或 1–120 秒；穿管两连点、逢五三连点+穿云浪；无暂停、无冷却，画面与物理改编自 MIT 开源项目 AMRITO-KUNDU/Flappy-bird）；**跳一跳《蓄力》**按规则书 v1 实现（按住蓄力、松开起跳，2.5s 满蓄+2.0s 过载自动脱手；蓄力时吮吸线性升高、腾空降至 15% 底噪；普通/完美落地浪与完美连击 c；标准版站立可收手领收官浪+余韵，摔落按 T=min(15,T基+N) 爆表；硬核版必爆表且固定 T爆；可选特殊平台逗留浪与蓄力滴答；自 v1.0.11 起游戏内容完整采用 tycofficial/tiaoyitiao 原版单文件（Three.js 场景/模型/方块/皮肤/粒子/字体/图片/音频全内嵌），规则层通过 iframe 桥接保留全部规则输出；v1.0.12 起落地浪不再阻塞操作，浪期间可继续蓄力/起跳/收手，且跳跃失败瞬间立即弹出结算画面，爆表惩罚仍在后台执行、到点才解锁再来一局；v1.1.0 新增「传统模式」：自定义模式三根竖向强度滑块（吮吸/震动/电击）+ 两条横向频率滑块（吮吸/震动，电流无频率），预设模式收录《啵啵贝 Pro 运行模式参数手册 v1》全部 40 个预设、每行 4 个正方形按钮，点击开始/再次点击结束/运行中点击其他预设停止当前并切换；仅直连本机且蓝牙就绪、声控未运行时可用，离页/退后台/断链/采集立即归零；v1.1.1 修复使用中 GATT 写入被拒导致的误断链：写入最小间隔 30ms、超时 500→1200ms、栈忙重试与运行期失败熔断放宽并退避重试、连接请求高优先级；v1.1.2 进一步优先使用无响应写（WRITE_TYPE_NO_RESPONSE）、Android 13+ 改用带状态码的新写入 API、写入最小间隔上调到 40ms，并在意外断链/运行期写失败后自动重连最多 5 次（0.8/1.5/2.5/4/6s 退避，重连后强制三路归零；手动断开/关蓝牙不重连；声控采集时自动恢复会话））。另保留「远程中继（电脑）」模式接入现有服务——**远程控制功能尚未完善，仅供实验性测试**。附可直接侧载的 [APK](android/apk/BoboBei-Console-1.1.2-debug.apk) 与[使用说明](android/README.md)。
+- **Android 原生 App「啵啵贝控制台」v1.1.3（直连 + 悬浮声控 + 传统模式〔自定义 / 手册 40 预设〕 + 小游戏菜单；新品牌 Logo + 导航栏中央实时电量 + 传统模式显示优化）**：Kotlin App **内置本机 BLE 控制**（扫描附近全部 BLE 设备、**由用户自己选择要连接的那一台**，12 字节帧、连接即归零、10 秒保活、声控租约看门狗、写失败熔断、断链告警）——默认「直连本机」模式**不需要电脑或 Python 服务**；同时用 `MediaProjection + AudioPlaybackCapture` 捕获其他 App 的系统音频并显示悬浮控制窗。声控映射为**人工选定三路运行强度，再按声音响度或频率（可选仅响度 / 仅频率 / 两者）决定实际输出高低**。底部导航分为「连接设备 / 声控 / 电量 / 传统模式 / 小游戏」（电量槽位于导航栏正中央），顶部标题随页签切换；小游戏页先是**游戏菜单**（「打地鼠」「贪吃蛇」「消消乐」「扑翅」「跳一跳」按钮）：打地鼠为基于开源项目改编的无尽模式（命中后持续强度 5%→10%→…→100%，漏击/结束本局失败并设 5–120 秒惩罚，默认 30 秒）；**贪吃蛇《体温》**按规则书 v3 基础玩法实现（20×20、五档体温、红/金/冰莓、吮吸多波形、震动节拍、主动蜕皮奖励浪 / 撞毁爆表；v1.0.5 惩罚时间可自选默认 10 秒并删除暂停/强制冷却；v1.0.6 一局结束后无冷却，按钮统一为「开始游戏」，点击即重置整局并立刻开始；v1.0.7 方向键移到棋盘下方并放大）；**消消乐《回甘》**按规则书 v1 实现（8×8 五色三消、糖度 H 0–100、特殊糖先释放回甘 G 再清场、封罐浪+余韵、溢罐爆表按 G 分档并强制冷却 60 秒、慢品/焦糖模式、存货加成；**v1.0.8 加入完整消除动画：换位/弹回、闪白缩没+糖屑光环、重力掉落/回弹、特殊糖光效与逐批连锁，HUD 随消除拍同步**）；**扑翅《高度驱动》**按规则书 v1 实现（经典 Flappy Bird 玩法：点一下向上扑翅、松手受重力下落，高度越高吮吸越强；标准版可随时收翅滑翔，按管数兑现落地浪+余韵；硬核版撞毁必爆表，T爆自选 5/10/15/20 或 1–120 秒；穿管两连点、逢五三连点+穿云浪；无暂停、无冷却，画面与物理改编自 MIT 开源项目 AMRITO-KUNDU/Flappy-bird）；**跳一跳《蓄力》**按规则书 v1 实现（按住蓄力、松开起跳，2.5s 满蓄+2.0s 过载自动脱手；蓄力时吮吸线性升高、腾空降至 15% 底噪；普通/完美落地浪与完美连击 c；标准版站立可收手领收官浪+余韵，摔落按 T=min(15,T基+N) 爆表；硬核版必爆表且固定 T爆；可选特殊平台逗留浪与蓄力滴答；自 v1.0.11 起游戏内容完整采用 tycofficial/tiaoyitiao 原版单文件（Three.js 场景/模型/方块/皮肤/粒子/字体/图片/音频全内嵌），规则层通过 iframe 桥接保留全部规则输出；v1.0.12 起落地浪不再阻塞操作，浪期间可继续蓄力/起跳/收手，且跳跃失败瞬间立即弹出结算画面，爆表惩罚仍在后台执行、到点才解锁再来一局；v1.1.0 新增「传统模式」：自定义模式三根竖向强度滑块（吮吸/震动/电击）+ 两条横向频率滑块（吮吸/震动，电流无频率），预设模式收录《啵啵贝 Pro 运行模式参数手册 v1》全部 40 个预设、每行 4 个正方形按钮，点击开始/再次点击结束/运行中点击其他预设停止当前并切换；仅直连本机且蓝牙就绪、声控未运行时可用，离页/退后台/断链/采集立即归零；v1.1.1 修复使用中 GATT 写入被拒导致的误断链：写入最小间隔 30ms、超时 500→1200ms、栈忙重试与运行期失败熔断放宽并退避重试、连接请求高优先级；v1.1.2 进一步优先使用无响应写（WRITE_TYPE_NO_RESPONSE）、Android 13+ 改用带状态码的新写入 API、写入最小间隔上调到 40ms，并在意外断链/运行期写失败后自动重连最多 5 次（0.8/1.5/2.5/4/6s 退避，重连后强制三路归零；手动断开/关蓝牙不重连；声控采集时自动恢复会话））。另保留「远程中继（电脑）」模式接入现有服务——**远程控制功能尚未完善，仅供实验性测试**。附可直接侧载的 [APK](android/apk/BoboBei-Console-1.1.3-debug.apk) 与[使用说明](android/README.md)。
 - **远程控制**：一键生成访客邀请链接（默认 12 小时有效、可随时撤销）；访客可以手动三路或用自己的手机主持声控；主人可以随时停止对方。
 - **安全机制**：全部停止、声控租约 + 看门狗自动归零、连接时强制归零、10 秒同值保活、写入失败 / 意外断链告警、电流独立限幅。
 - **三种设备通道**：`ble`（电脑蓝牙直接连，推荐）、`simulate`（无硬件演示 / 验收）、`web`（浏览器 Web Bluetooth 桥，电脑没有蓝牙时用手机或浏览器做中继）。
@@ -198,8 +198,8 @@ python run.py --mode ble
 
 源码在 [`android/`](android/README.md)，可直接安装的 APK：
 
-- 主 App：[`android/apk/BoboBei-Console-1.1.2-debug.apk`](android/apk/BoboBei-Console-1.1.2-debug.apk)（**啵啵贝控制台 v1.1.2**，约 16.8 MB / 16,848,042 字节，debug 签名，Android 10+）
-  - SHA256：`836280CB7948EBB5AFD6027D398D84C03D580768A5AF4DB88294FD52E2099202`
+- 主 App：[`android/apk/BoboBei-Console-1.1.3-debug.apk`](android/apk/BoboBei-Console-1.1.3-debug.apk)（**啵啵贝控制台 v1.1.3**，约 17.1 MB / 17,060,631 字节，debug 签名，Android 10+）
+  - SHA256：`20E76FE1406E58AFD16F19C8EDE5AA49C848C8522A7989F8DC2EC34A7D616913`
 - 可选验收工具：[`android/apk/BoboBei-TestTone-debug.apk`](android/apk/BoboBei-TestTone-debug.apk)（测试音源）、[`android/apk/BoboBei-BleTestToy-debug.apk`](android/apk/BoboBei-BleTestToy-debug.apk)（同设备 BLE 虚拟外设）、[`android/tools/win-ble-peripheral`](android/tools/win-ble-peripheral)（Windows BLE 虚拟外设，本次真机 BLE 验证使用；自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，截图 [`docs/virtual-dashboard.png`](docs/virtual-dashboard.png)，说明见[工具 README](android/tools/win-ble-peripheral/README.md)）
 
 | 直连本机：已连接并归零（主界面） | 悬浮窗在音乐 App 上方（直连蓝牙） | 蓝牙意外断开的警告与自动停止 |
@@ -275,9 +275,14 @@ python run.py --mode ble
 |---|---|
 | <img src="docs/android-traditional-preset.png" alt="预设模式 40 按钮网格入口" width="340"> | <img src="docs/android-traditional-preset-active.png" alt="预设模式运行中高亮" width="340"> |
 
-**底部导航四个页签**
+**v1.1.3 真机 UI**：新 Logo + 导航栏中央电量（42%）、100% 输出单行显示、预设按钮括号内容已删除：
 
-- 顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`传统模式 / CLASSIC MODES`、`小游戏 / MINI GAMES`；应用名与通知标题为「啵啵贝控制台」，版本 v1.1.2。
+| <img src="docs/android-v113-main.png" alt="v1.1.3 新 Logo 与导航栏中央电量" width="420"> | <img src="docs/android-traditional-live-100.png" alt="传统模式 100% 实时输出单行" width="420"> | <img src="docs/android-traditional-presets-clean.png" alt="预设按钮去除括号内容" width="420"> |
+|---|---|---|
+
+**底部导航四个页签 + 正中央电量显示**
+
+- 顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`传统模式 / CLASSIC MODES`、`小游戏 / MINI GAMES`；应用名与通知标题为「啵啵贝控制台」，版本 v1.1.3。
 - **连接设备**（默认打开）：顶部切换 **直连本机** / **远程中继（电脑）**；直连时扫描附近全部 BLE 设备，**由用户自己从列表中选择要连接的那一台**（Android `BluetoothGatt` 直接连接，无需在系统设置里配对；不需要电脑 / Python 服务 / 令牌），设备卡提供扫描、连接、取消、**归零并断开**；远程中继保留旧伴随模式（填 Python 服务地址与令牌，由服务端持有蓝牙/远程邀请）。
 - **声控**：之前的全部采集与声控功能——系统音频采集 / 麦克风兜底、悬浮窗、实时输出、三路运行强度与响度/频率驱动映射、使用步骤。
 - **传统模式**（v1.1.0 新增，位于声控与小游戏之间）：自定义模式（三根竖向强度条：吮吸/震动/电击 0–100；两条横向频率条：吮吸/震动，电流无频率；0=恒定，1–100→0.2–10Hz 50% 方波；电击固定 120ms 通/380ms 断短脉冲）与预设模式（手册 40 个预设，每行 4 个正方形按钮；点击开始、再次点击当前预设结束、运行中点击其他预设先停当前再切到被点击预设；可选微电流默认关闭需勾选；仅直连本机/蓝牙就绪/未声控时可用；离页/退后台/断链/采集/停止按钮立即归零）。详见上文与 [android/README.md](android/README.md)。
@@ -636,6 +641,12 @@ python scripts/ui_smoke.py
   - **连接与压力真机**（Lenovo TB128FU Android 13 / API 33 + Windows 虚拟外设）：日志 `Services discovered, writeType=1; zeroing all motors` → `BLE ready`（无响应写实际生效，Android 13 新 API 路径实际执行）。传统模式自定义 吮吸86/震动86/电击0、吮吸频率98/震动频率98（两路约9.8Hz方波≈40次/秒变化），连续运行约 **33 秒**（`traditional start` 22:33:48.076 → 手动停止 `自定义模式已结束` 22:34:21.675）；`adb logcat` 搜索 `link lost|write failed|kept returning|connect failed|auto reconnect|status=` 计数 **0**，无断链/无红色警告，停止正常归零。
   - **自动重连调度验证**：强杀虚拟外设模拟断链，logcat 记录 `link lost: 蓝牙链路断开…`、`scheduled attempt=1 delay=800`、`attempt 1/5`、`连接超时`、`scheduled attempt=2 delay=1500`… 直至第 5 次，证明调度与退避生效。**未验证自动重连成功的端到端恢复**：Windows 虚拟外设重启后随机 BLE 地址改变，旧地址直连必然超时；重新扫描新地址可正常手动连接并 READY。成功路径（服务重发现/归零/清警告/声控会话恢复）仍需真实固定地址玩具复核。
   - **限制**：仍是协议兼容虚拟外设，未接真实啵啵贝 Pro。若真实设备继续掉线，请采集 `adb logcat -s BoboBle`（含 `writeType=`、`write failed`、`writeCharacteristic status`、`connect failed`、`onConnectionStateChange status`）进一步判断写入方式/固件主动断开/信号问题。最终 APK 已安装确认版本，随后清空平板数据并关闭蓝牙。
+- **Android v1.1.3（新品牌 Logo、导航栏中央实时电量、传统模式字体与预设按钮名称）验证**（最终构建 `versionCode=17 / versionName=1.1.3`，17,060,631 字节，SHA256 `20E76FE1406E58AFD16F19C8EDE5AA49C848C8522A7989F8DC2EC34A7D616913`）：
+  - **Logo**：用用户提供的粉色贝壳手柄线稿生成透明 PNG：页头 48dp ImageView 使用 `drawable-xxxhdpi/ic_brand_logo.png`（统一替换所有页面原 〰 渐变图标，真机截图 `docs/android-v113-main.png`）；启动图标改为 adaptive（深底 `#0B0812` + 安全区前景 `mipmap-xxxhdpi/ic_launcher_foreground.png`），另备 192px 圆角 legacy PNG；`aapt dump badging` 确认应用图标指向 `mipmap-anydpi-v26/ic_launcher.xml`。
+  - **导航栏中央电量**：底部导航为 连接设备 / 声控 / **[电量槽]** / 传统模式 / 小游戏（五等分）；`BleState.batteryPercent` + `BoboBleManager` 在 READY 后空闲时订阅 `ee02`（CCCD=01 00，Android 13+ 新 `writeDescriptor` API，API 12 旧接口，2.5s 超时不阻塞控制）；分片重组后按 open-bobo 协议解析属性 `0x0005` 电量百分比；`renderBleUi` 实时更新中央文字：未连接/连接中/电量 --/NN%，≤20% 红色。虚拟外设新增按协议发送 `2A 01 00 01 00 05 11 4B`（75%）及 3 秒后 42%。Lenovo TB128FU 实测 logcat：`subscribing ee02 status notifications (CCCD=01 00)` → `ee02 status notifications subscribed` → `toy battery: 75%` → `toy battery: 42%`；uiautomator `navBatteryText='42%'`，截图 `docs/android-v113-main.png` 显示电池图标 + 42%。未接真实玩具，真实设备是否自动上报及上报周期/低电值按 open-bobo 文档实现；若无通知显示「电量 --」不影响控制。
+  - **传统模式实时输出**：`traditionalLiveOut` 14sp→11sp，单行 `singleLine/maxLines=1` + `autoSizeTextType=uniform`（8–11sp，步进0.5）；真机自定义三路强度均拖到 100% 启动后，截图 `docs/android-traditional-live-100.png` 显示「实时输出 吮吸 100% / 震动 100% / 微电流 0%」一行（电击处于脉冲间隙；代码 autoSize+单行保证含电击 100% 仍一行，真机未捕到电击=100% 那一帧）。
+  - **预设按钮**：`TraditionalMode.displayName` 正则去掉括号及内容；真机 uiautomator 确认「惩罚·爆表（电流加罚）」→「惩罚·爆表」、「煽风（一次性加码）」→「煽风」；33/34 同为「惩罚·爆表」（按用户要求只删括号，完整名称保留在无障碍描述与运行状态）。
+  - **限制**：仍以 Windows 协议兼容虚拟外设验证，未接真实啵啵贝 Pro；低电红色与断链复位为代码逻辑未逐一造值验证。构建/安装确认 `versionCode=17/versionName=1.1.3`，最终 APK 已安装确认版本，随后清空平板数据并关闭蓝牙；截图见 `docs/android-v113-main.png`、`docs/android-traditional-live-100.png`、`docs/android-traditional-presets-clean.png`。
 - **未在真实啵啵贝 Pro 硬件上验证**：直连 BLE 的真机验收使用 Windows 上的协议兼容虚拟外设（服务 UUID、写入特征、12 字节帧按社区逆向实现），并非真实玩具；协议帧、UUID、连接 / 归零 / 保活流程依据上述社区成果实现。首次真机请按「安全设计」低强度、让设备离体并确保能按到机身电源键；直连模式下 App 进程被强杀或断链时设备可能保持最后强度，软件无法保证归零。
 
 开发提示：
@@ -721,7 +732,7 @@ bobobei-pro-studio/
 │  ├─ toneplayer/                  # 可选：验收用测试音源 App（混合音 / 响·轻 × 高·低频）
 │  ├─ bletoy/                      # 可选：同设备 BLE 虚拟外设（验收用）
 │  ├─ tools/win-ble-peripheral/    # 可选：Windows BLE 虚拟外设（C# / .NET 8；内置电脑端实时监视网页 http://127.0.0.1:8790/）
-│  ├─ apk/                         # 预构建 APK（BoboBei-Console-1.1.2 / TestTone / BleTestToy）
+│  ├─ apk/                         # 预构建 APK（BoboBei-Console-1.1.3 / TestTone / BleTestToy）
 │  ├─ gradlew / gradlew.bat / gradle/wrapper/
 │  └─ build.gradle.kts / settings.gradle.kts / gradle.properties
 ├─ run.py                         # 便捷入口 python run.py

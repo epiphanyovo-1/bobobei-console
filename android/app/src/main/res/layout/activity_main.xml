@@ -31,15 +31,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
+            <ImageView
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@drawable/bg_logo"
-                android:gravity="center"
-                android:text="〰"
-                android:textColor="@color/white"
-                android:textSize="25sp"
-                android:textStyle="bold" />
+                android:contentDescription="@string/app_name"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_brand_logo" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -720,10 +717,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:autoSizeMinTextSize="8sp"
+                    android:autoSizeStepGranularity="0.5sp"
+                    android:autoSizeTextType="uniform"
                     android:fontFamily="monospace"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:singleLine="true"
                     android:text="实时输出　吮吸 0% / 震动 0% / 微电流 0%"
                     android:textColor="@color/accent"
-                    android:textSize="14sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
@@ -2780,6 +2784,39 @@
                     android:layout_marginTop="5dp"
                     android:text="声控"
                     android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 导航栏正中央：玩具当前电量（只读显示） -->
+            <LinearLayout
+                android:id="@+id/navBattery"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <ImageView
+                    android:id="@+id/navBatteryIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="14dp"
+                    android:contentDescription="玩具电量"
+                    android:src="@drawable/ic_battery"
+                    android:tint="@color/accent" />
+
+                <TextView
+                    android:id="@+id/navBatteryText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="未连接"
+                    android:textColor="@color/faint"
+                    android:textSize="10.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
