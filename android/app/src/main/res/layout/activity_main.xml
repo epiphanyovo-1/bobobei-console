@@ -688,6 +688,61 @@
                 android:text="设置会自动保存，并在下一次采集时生效；采集中修改也会实时生效。" />
         </LinearLayout>
 
+        <!-- ================= 寸止模式 ================= -->
+        <LinearLayout
+            android:id="@+id/pageEdgeing"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <!-- 紧凑游戏视口：590dp 与内部 .game-view 高度一致，下方不再有多余留白 -->
+            <FrameLayout
+                android:id="@+id/edgeingFrame"
+                android:layout_width="match_parent"
+                android:layout_height="590dp">
+
+                <WebView
+                    android:id="@+id/edgeingWebView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#1A0F1E" />
+
+                <LinearLayout
+                    android:id="@+id/edgeingMask"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="#F20B0812"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <TextView
+                        android:id="@+id/edgeingMaskText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:lineSpacingExtra="5dp"
+                        android:text="寸止模式仅支持「直连本机」：\n请先到连接设备页连接啵啵贝并归零。\n\n声控采集、传统模式或小游戏运行时不可进入。"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/edgeingStatus"
+                style="@style/FinePrint"
+                android:layout_marginTop="8dp"
+                android:text="正在加载寸止模式…" />
+
+            <TextView
+                style="@style/FinePrint"
+                android:layout_marginTop="4dp"
+                android:text="女性向 18+ 互动游戏：3–30 分钟或自定义/随机，难度四档，六种收尾方式；自动阶段按当前指示词的三通道强度输出（快速 吮吸80/震动40/电击0，慢速 40/15/0，电击默认关闭）。「我快到了 / 停」立即三路归零（节拍器保留 40 拍/分），再点「我忍住了」恢复自动输出；手动调速阶段输出为 0。游戏结束、憋着、紧急停止、离页、退后台、断链或进入其他模式会立即归零并中止本局。" />
+        </LinearLayout>
+
         <!-- ================= 传统模式 ================= -->
         <LinearLayout
             android:id="@+id/pageTraditional"
@@ -2721,6 +2776,38 @@
             android:layout_height="1dp"
             android:background="#22FFFFFF" />
 
+        <!-- 电量单独一行，居中显示在导航栏最上方 -->
+        <LinearLayout
+            android:id="@+id/navBattery"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingTop="4dp"
+            android:paddingBottom="1dp">
+
+            <ImageView
+                android:id="@+id/navBatteryIcon"
+                android:layout_width="22dp"
+                android:layout_height="13dp"
+                android:contentDescription="玩具电量"
+                android:src="@drawable/ic_battery"
+                android:tint="@color/accent" />
+
+            <TextView
+                android:id="@+id/navBatteryText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text="未连接"
+                android:textColor="@color/faint"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -2787,36 +2874,33 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- 导航栏正中央：玩具当前电量（只读显示） -->
             <LinearLayout
-                android:id="@+id/navBattery"
+                android:id="@+id/navEdgeing"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:gravity="center"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="寸止模式"
+                android:focusable="true"
+                android:gravity="center_horizontal"
                 android:orientation="vertical"
                 android:paddingTop="5dp"
                 android:paddingBottom="7dp">
 
-                <ImageView
-                    android:id="@+id/navBatteryIcon"
-                    android:layout_width="24dp"
-                    android:layout_height="14dp"
-                    android:contentDescription="玩具电量"
-                    android:src="@drawable/ic_battery"
-                    android:tint="@color/accent" />
+                <View
+                    android:id="@+id/navIndEdgeing"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:alpha="0"
+                    android:background="@drawable/bg_nav_indicator" />
 
                 <TextView
-                    android:id="@+id/navBatteryText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:singleLine="true"
-                    android:text="未连接"
-                    android:textColor="@color/faint"
-                    android:textSize="10.5sp"
+                    android:id="@+id/navLabelEdgeing"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="寸止模式"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
 

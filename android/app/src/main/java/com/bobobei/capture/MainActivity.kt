@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
@@ -62,7 +63,7 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "BoboGame"
     }
 
-    private enum class HomeTab { CONNECT, AUDIO, TRADITIONAL, GAME }
+    private enum class HomeTab { CONNECT, AUDIO, EDGEING, TRADITIONAL, GAME }
     private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP, JUMP }
     private enum class TraditionalPanel { CUSTOM, PRESET }
     private enum class TraditionalKind { CUSTOM, PRESET }
@@ -76,14 +77,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootScroll: ScrollView
     private lateinit var navConnect: LinearLayout
     private lateinit var navAudio: LinearLayout
+    private lateinit var navEdgeing: LinearLayout
     private lateinit var navTraditional: LinearLayout
     private lateinit var navGame: LinearLayout
     private lateinit var navLabelConnect: TextView
     private lateinit var navLabelAudio: TextView
+    private lateinit var navLabelEdgeing: TextView
     private lateinit var navLabelTraditional: TextView
     private lateinit var navLabelGame: TextView
     private lateinit var navIndConnect: View
     private lateinit var navIndAudio: View
+    private lateinit var navIndEdgeing: View
     private lateinit var navIndTraditional: View
     private lateinit var navIndGame: View
     private lateinit var navBatteryIcon: ImageView
@@ -95,6 +99,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cardHowTo: LinearLayout
     private lateinit var pageGame: LinearLayout
     private lateinit var pageTraditional: LinearLayout
+    private lateinit var pageEdgeing: LinearLayout
+    private lateinit var edgeingStatus: TextView
+    private lateinit var edgeingWebView: WebView
+    private lateinit var edgeingFrame: android.widget.FrameLayout
+    private lateinit var edgeingMask: LinearLayout
+    private lateinit var edgeingMaskText: TextView
+    @Volatile
+    private var edgeingActive = false
+    private var edgeingWebLoaded = false
+    private var lastEdgeingReadySig: String? = null
     private lateinit var gameMenu: LinearLayout
     private lateinit var pageMole: LinearLayout
     private lateinit var pageSnake: LinearLayout
@@ -433,6 +447,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = application as BoboApp
+        WebView.setWebContentsDebuggingEnabled(true)
         setContentView(R.layout.activity_main)
         bindViews()
         setupTraditionalUi()
@@ -447,6 +462,7 @@ class MainActivity : AppCompatActivity() {
         setupMatch3WebView()
         setupFlapWebView()
         setupJumpWebView()
+        setupEdgeingWebView()
         setupListeners()
         fillSavedConnection()
         updateOverlayStatus()
@@ -482,6 +498,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        if (edgeingActive || currentTab == HomeTab.EDGEING) {
+            stopEdgeing("App 已切到后台，寸止模式已归零")
+        }
         if (traditionalActive) {
             stopTraditional("App 已切到后台，传统模式已归零")
         }
@@ -499,14 +518,17 @@ class MainActivity : AppCompatActivity() {
         rootScroll = findViewById(R.id.rootScroll)
         navConnect = findViewById(R.id.navConnect)
         navAudio = findViewById(R.id.navAudio)
+        navEdgeing = findViewById(R.id.navEdgeing)
         navTraditional = findViewById(R.id.navTraditional)
         navGame = findViewById(R.id.navGame)
         navLabelConnect = findViewById(R.id.navLabelConnect)
         navLabelAudio = findViewById(R.id.navLabelAudio)
+        navLabelEdgeing = findViewById(R.id.navLabelEdgeing)
         navLabelTraditional = findViewById(R.id.navLabelTraditional)
         navLabelGame = findViewById(R.id.navLabelGame)
         navIndConnect = findViewById(R.id.navIndConnect)
         navIndAudio = findViewById(R.id.navIndAudio)
+        navIndEdgeing = findViewById(R.id.navIndEdgeing)
         navIndTraditional = findViewById(R.id.navIndTraditional)
         navIndGame = findViewById(R.id.navIndGame)
         navBatteryIcon = findViewById(R.id.navBatteryIcon)
@@ -524,6 +546,12 @@ class MainActivity : AppCompatActivity() {
         pageFlap = findViewById(R.id.pageFlap)
         pageJump = findViewById(R.id.pageJump)
         pageTraditional = findViewById(R.id.pageTraditional)
+        pageEdgeing = findViewById(R.id.pageEdgeing)
+        edgeingStatus = findViewById(R.id.edgeingStatus)
+        edgeingWebView = findViewById(R.id.edgeingWebView)
+        edgeingFrame = findViewById(R.id.edgeingFrame)
+        edgeingMask = findViewById(R.id.edgeingMask)
+        edgeingMaskText = findViewById(R.id.edgeingMaskText)
         btnGameMole = findViewById(R.id.btnGameMole)
         btnGameSnake = findViewById(R.id.btnGameSnake)
         btnMoleBack = findViewById(R.id.btnMoleBack)
@@ -1880,6 +1908,166 @@ class MainActivity : AppCompatActivity() {
         jumpWebView.loadUrl("file:///android_asset/jump/index.html")
     }
 
+    // ============================================================ 寸止模式（Edgeing-game WebView）
+    private fun setupEdgeingWebView() {
+        edgeingWebView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            databaseEnabled = false
+            allowFileAccess = true
+            allowContentAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+            textZoom = 100
+            loadWithOverviewMode = true
+            useWideViewPort = true
+        }
+        edgeingWebView.setBackgroundColor(Color.parseColor("#1A0F1E"))
+        edgeingWebView.isLongClickable = false
+        edgeingWebView.setOnLongClickListener { true }
+        // WebView 在普通 ScrollView 内：默认外层会抢走竖向滑动，导致开始页和「指示词」弹窗列表滑不动。
+        // 触摸期间禁止外层拦截，让 WebView 自己处理内部滚动/滑杆/弹窗列表。
+        edgeingWebView.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> v.parent?.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+        edgeingWebView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val url = request?.url?.toString() ?: return true
+                return !url.startsWith("file:///android_asset/edgeing/")
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                edgeingWebLoaded = true
+                lastEdgeingReadySig = null
+                updateEdgeingUi()
+            }
+        }
+        edgeingWebView.webChromeClient = WebChromeClient()
+        edgeingWebView.addJavascriptInterface(EdgeingBridge(), "EdgeingBridge")
+        edgeingWebView.loadUrl("file:///android_asset/edgeing/index.html")
+    }
+
+    private inner class EdgeingBridge {
+        @JavascriptInterface
+        fun start(): String {
+            if (Looper.myLooper() == Looper.getMainLooper()) return tryStartEdgeingOnUi()
+            val latch = CountDownLatch(1)
+            val result = AtomicReference("寸止模式启动超时")
+            runOnUiThread {
+                try { result.set(tryStartEdgeingOnUi()) } catch (e: Exception) { result.set("寸止模式启动失败：${e.message}") } finally { latch.countDown() }
+            }
+            return if (latch.await(1500, TimeUnit.MILLISECONDS)) result.get() else "寸止模式启动超时"
+        }
+
+        @JavascriptInterface
+        fun output(suction: Int, vibration: Int, electric: Int) {
+            if (!edgeingActive || currentTab != HomeTab.EDGEING) return
+            app.ble.snakeOutput(suction.coerceIn(0, 100), vibration.coerceIn(0, 100), electric.coerceIn(0, 100))
+        }
+
+        @JavascriptInterface
+        fun stop() {
+            if (!edgeingActive) return
+            edgeingActive = false
+            app.ble.stopGame()
+            runOnUiThread { handleEdgeingStoppedByJs() }
+        }
+
+        /** 打开指示词弹窗等需要完整显示内部卡片时，把外层 ScrollView 对齐到寸止页顶部。 */
+        @JavascriptInterface
+        fun scrollToTop() {
+            runOnUiThread {
+                if (currentTab == HomeTab.EDGEING) {
+                    rootScroll.post { rootScroll.scrollTo(0, pageEdgeing.top) }
+                }
+            }
+        }
+    }
+
+    private fun edgeingInvalidReason(): String? {
+        val s = app.controlSnapshot.value
+        val c = app.captureState.value
+        return when {
+            currentTab != HomeTab.EDGEING -> "已离开寸止模式，输出已归零"
+            s.mode != ControlMode.LOCAL -> "寸止模式仅支持「直连本机」：请到连接设备页切换为直连并连接啵啵贝"
+            s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady || app.ble.state.value.conn != BleConnState.READY ->
+                "蓝牙尚未连接就绪：请先到连接设备页连接啵啵贝并归零"
+            c.running || c.starting -> "声控采集运行中，请先停止采集后再使用寸止模式"
+            gameActive || snakeActive || match3Active || flapActive || jumpActive || traditionalActive ->
+                "其他小游戏或传统模式运行中，请先停止后再使用寸止模式"
+            else -> null
+        }
+    }
+
+    private fun updateEdgeingUi() {
+        if (!::edgeingStatus.isInitialized || !::edgeingMask.isInitialized) return
+        val reason = edgeingInvalidReason()
+        val usable = reason == null && edgeingWebLoaded
+        edgeingStatus.text = when {
+            !edgeingWebLoaded -> if (reason != null && currentTab == HomeTab.EDGEING) reason else "正在加载寸止模式…"
+            reason != null -> reason
+            edgeingActive -> "寸止游戏运行中：按当前指示词的三通道强度实时联动；停 / 我快到了 / 紧急停止立即归零"
+            else -> "已就绪：点击游戏内「开始」后联动啵啵贝；电击默认关闭（强度为 0，可在「指示词编辑」中调整）"
+        }
+        edgeingMask.visibility = if (usable) View.GONE else View.VISIBLE
+        if (!usable) {
+            edgeingMaskText.text = when {
+                reason != null -> reason + "\n\n连接就绪后会自动进入游戏界面。"
+                else -> "正在加载寸止模式…"
+            }
+        }
+        lastEdgeingReadySig = "${usable}|${reason ?: ""}|${edgeingActive}"
+    }
+
+    private fun tryStartEdgeingOnUi(): String {
+        synchronized(gameLock) {
+            if (edgeingActive) return "OK"
+            val why = edgeingInvalidReason()
+            if (why != null) return why
+            edgeingActive = true
+            app.ble.snakeBegin()
+            Log.i(TAG, "edgeing start (local BLE session)")
+            updateEdgeingUi()
+            // 用户可能在开始页向下滚动后才能点到「开始」：把外层页面滚回寸止页顶部，
+            // 让固定高度的游戏页（590px 紧凑布局）从顶栏到按钮完整显示在屏幕内。
+            rootScroll.post { rootScroll.scrollTo(0, pageEdgeing.top) }
+            return "OK"
+        }
+    }
+
+    private fun stopEdgeing(message: String, stopWeb: Boolean = true) {
+        val wasActive = edgeingActive
+        if (wasActive) {
+            edgeingActive = false
+            app.ble.stopGame()
+            Log.i(TAG, "edgeing stop: $message")
+        }
+        if (stopWeb && edgeingWebLoaded) {
+            edgeingWebView.evaluateJavascript(
+                "(function(){try{if(window.BoboEdgeing&&window.BoboEdgeing.forceStop)window.BoboEdgeing.forceStop();}catch(e){}})()",
+                null,
+            )
+        }
+        if (wasActive || currentTab == HomeTab.EDGEING) updateEdgeingUi()
+    }
+
+    private fun handleEdgeingStoppedByJs() {
+        edgeingActive = false
+        lastEdgeingReadySig = null
+        updateEdgeingUi()
+    }
+
     private inner class GameBridge {
         @JavascriptInterface
         fun requestStart(): String {
@@ -2087,6 +2275,7 @@ class MainActivity : AppCompatActivity() {
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
             if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
@@ -2188,9 +2377,13 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "惩罚模式进行中，剩余 $penaltyLeftSec 秒，暂时不能重新开始"
             }
-            snakeActive || match3Active || flapActive || jumpActive || traditionalActive -> {
+            snakeActive || match3Active || flapActive || jumpActive || traditionalActive || edgeingActive -> {
                 ready = false
-                reason = if (traditionalActive) "传统模式运行中，请先停止传统模式" else "其他小游戏进行中，请先结束后再开始打地鼠"
+                reason = when {
+                    traditionalActive -> "传统模式运行中，请先停止传统模式"
+                    edgeingActive -> "寸止模式运行中，请先停止寸止模式"
+                    else -> "其他小游戏进行中，请先结束后再开始打地鼠"
+                }
             }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
@@ -2273,6 +2466,7 @@ class MainActivity : AppCompatActivity() {
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
             if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
@@ -2353,6 +2547,10 @@ class MainActivity : AppCompatActivity() {
                 ready = false
                 reason = "传统模式运行中，请先停止传统模式后再开始贪吃蛇"
             }
+            edgeingActive -> {
+                ready = false
+                reason = "寸止模式运行中，请先停止寸止模式后再开始贪吃蛇"
+            }
             s.mode != ControlMode.LOCAL -> {
                 ready = false
                 reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝"
@@ -2400,6 +2598,7 @@ class MainActivity : AppCompatActivity() {
             if (flapActive) return "扑翅进行中，请先结束后再开始消消乐"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始消消乐"
             if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2458,6 +2657,7 @@ class MainActivity : AppCompatActivity() {
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始消消乐" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始消消乐" }
             traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始消消乐" }
+            edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始消消乐" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2490,6 +2690,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束后再开始扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始扑翅"
             if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2549,6 +2750,7 @@ class MainActivity : AppCompatActivity() {
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始扑翅" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始扑翅" }
             traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始扑翅" }
+            edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始扑翅" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2581,6 +2783,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束后再开始跳一跳"
             if (flapActive) return "扑翅进行中，请先结束后再开始跳一跳"
             if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP) return "请先在小游戏菜单进入「跳一跳」页"
             val s = app.controlSnapshot.value
             if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
@@ -2640,6 +2843,7 @@ class MainActivity : AppCompatActivity() {
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始跳一跳" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始跳一跳" }
             traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始跳一跳" }
+            edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始跳一跳" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
             !s.deviceReady -> { ready = false; reason = "蓝牙设备尚未就绪，请重新连接" }
@@ -2686,6 +2890,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchTab(tab: HomeTab) {
         if (currentTab == tab) return
+        if (tab != HomeTab.EDGEING && (currentTab == HomeTab.EDGEING || edgeingActive)) {
+            stopEdgeing("已离开寸止模式，输出已归零")
+        }
         if (tab != HomeTab.TRADITIONAL && traditionalActive) {
             stopTraditional("已离开传统模式，输出已归零")
         }
@@ -2722,6 +2929,10 @@ class MainActivity : AppCompatActivity() {
                 headerTitle.text = "声控"
                 headerSubtitle.text = "SOUND CONTROL"
             }
+            HomeTab.EDGEING -> {
+                headerTitle.text = "寸止模式"
+                headerSubtitle.text = "EDGEING MODE"
+            }
             HomeTab.TRADITIONAL -> {
                 headerTitle.text = "传统模式"
                 headerSubtitle.text = "CLASSIC MODES"
@@ -2744,6 +2955,7 @@ class MainActivity : AppCompatActivity() {
         pageFlap.visibility = if (gameSubView == GameSubView.FLAP) View.VISIBLE else View.GONE
         pageJump.visibility = if (gameSubView == GameSubView.JUMP) View.VISIBLE else View.GONE
         pageTraditional.visibility = if (tab == HomeTab.TRADITIONAL) View.VISIBLE else View.GONE
+        pageEdgeing.visibility = if (tab == HomeTab.EDGEING) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -2760,6 +2972,7 @@ class MainActivity : AppCompatActivity() {
         }
         styleNav(navLabelConnect, navIndConnect, tab == HomeTab.CONNECT)
         styleNav(navLabelAudio, navIndAudio, tab == HomeTab.AUDIO)
+        styleNav(navLabelEdgeing, navIndEdgeing, tab == HomeTab.EDGEING)
         styleNav(navLabelTraditional, navIndTraditional, tab == HomeTab.TRADITIONAL)
         styleNav(navLabelGame, navIndGame, tab == HomeTab.GAME)
     }
@@ -2775,6 +2988,7 @@ class MainActivity : AppCompatActivity() {
         val current = app.controlMode.value
         if (current == newMode) return
         if (traditionalActive) stopTraditional("切换连接模式，传统模式输出已归零")
+        if (edgeingActive) stopEdgeing("切换连接模式，寸止模式输出已归零")
         app.setControlMode(newMode)
         if (newMode == ControlMode.LOCAL) {
             client.disconnect()
@@ -2823,6 +3037,7 @@ class MainActivity : AppCompatActivity() {
         btnModeRemote.setOnClickListener { switchMode(ControlMode.REMOTE) }
         navConnect.setOnClickListener { switchTab(HomeTab.CONNECT) }
         navAudio.setOnClickListener { switchTab(HomeTab.AUDIO) }
+        navEdgeing.setOnClickListener { switchTab(HomeTab.EDGEING) }
         navTraditional.setOnClickListener { switchTab(HomeTab.TRADITIONAL) }
         navGame.setOnClickListener { switchTab(HomeTab.GAME) }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
@@ -2844,6 +3059,7 @@ class MainActivity : AppCompatActivity() {
 
         btnBleDisconnect.setOnClickListener {
             if (traditionalActive) stopTraditional("正在断开蓝牙，传统模式已归零")
+            if (edgeingActive) stopEdgeing("正在断开蓝牙，寸止模式已归零")
             if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
         }
 
@@ -2891,6 +3107,7 @@ class MainActivity : AppCompatActivity() {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = "正在停止声控并归零…")
             } else {
                 if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
+                if (edgeingActive) { toast("寸止模式运行中，请先停止寸止模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.SYSTEM)
             }
         }
@@ -2901,12 +3118,14 @@ class MainActivity : AppCompatActivity() {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = null)
             } else {
                 if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
+                if (edgeingActive) { toast("寸止模式运行中，请先停止寸止模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.MIC)
             }
         }
 
         btnStopAll.setOnClickListener {
             if (traditionalActive) stopTraditional("已发送全部停止", toast = false)
+            if (edgeingActive) stopEdgeing("已发送全部停止")
             val c = app.captureState.value
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP_ALL, toastText = null)
@@ -3101,7 +3320,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             btnSystemCapture.visibility = View.VISIBLE
             btnMicCapture.visibility = View.VISIBLE
-            val canStart = s.linkConnected && s.deviceReady && !otherAudio && !traditionalActive
+            val canStart = s.linkConnected && s.deviceReady && !otherAudio && !traditionalActive && !edgeingActive
             btnSystemCapture.text = "开始系统音频采集"
             btnSystemCapture.backgroundTintList = ColorStateList.valueOf(accent)
             btnSystemCapture.isEnabled = canStart
@@ -3199,6 +3418,7 @@ class MainActivity : AppCompatActivity() {
             s.mode != ControlMode.LOCAL || s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，传统模式已归零"
             c.running || c.starting -> "声控采集已开始，传统模式已归零"
             gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，传统模式已归零"
+            edgeingActive -> "寸止模式运行中，传统模式已归零"
             else -> null
         }
         if (traditionalActive && invalidTraditionalReason != null) {
@@ -3209,6 +3429,14 @@ class MainActivity : AppCompatActivity() {
             if (traditionalActive) {
                 traditionalLiveOut.text = "实时输出　吮吸 ${s.levels.suction}% / 震动 ${s.levels.vibration}% / 微电流 ${s.levels.electric}%"
             }
+        }
+        // ----- 寸止模式安全联动：离开页签 / 断链 / 开始采集 / 其他模式互斥立即归零并中止本局 -----
+        val invalidEdgeingReason = edgeingInvalidReason()
+        if (edgeingActive && invalidEdgeingReason != null) {
+            stopEdgeing(invalidEdgeingReason)
+        }
+        if (currentTab == HomeTab.EDGEING) {
+            updateEdgeingUi()
         }
         updateOverlayStatus()
     }

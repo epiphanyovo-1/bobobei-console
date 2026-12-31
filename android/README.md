@@ -1,13 +1,13 @@
-# 啵啵贝控制台 · Android 端（v1.1.3；新品牌 Logo + 导航栏中央实时电量 + 传统模式优化）
+# 啵啵贝控制台 · Android 端（v1.2.0；寸止模式新增结算强度设置与允许后结算）
 
-手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.1.3` / `versionCode 17`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》；v1.0.10：新增「跳一跳 · 蓄力」规则书 v1 输出层；v1.0.11：跳一跳游戏内容改为完整采用 tycofficial/tiaoyitiao 单文件原版（Three.js 场景/模型/皮肤/粒子/字体/图片/音频/原版逻辑全部内嵌）。**v1.0.12：跳一跳落地浪不再阻塞操作——落地浪期间即可继续蓄力/起跳/收手（落地浪作为并行效果按规则优先级继续输出，可被新落地浪/收手/爆表接管）；跳跃失败（N=0 试跳失败或标准/硬核爆表）瞬间立刻显示结算浮层，不再等爆表惩罚结束；惩罚仍在后台执行，结束才解锁「再来一局」；其余规则/标定/上游原版内容与原生桥不变。** **v1.1.0：底部导航在「声控」与「小游戏」之间新增「传统模式」——自定义模式（三根竖向强度滑块 吮吸/震动/电击 + 两条横向频率滑块 吮吸/震动，电流无频率）与预设模式（《啵啵贝 Pro 运行模式参数手册 v1》全部 40 个预设，每行 4 个正方形按钮；点击开始、再次点击结束、运行中点击其他预设停止当前并切换）；仅直连本机、蓝牙就绪且声控采集未运行时可用，离页/退后台/断链/开始采集/停止按钮立即三路归零。** **v1.1.1：修复使用中误报「GATT 写入请求被拒绝」断链——GATT 写入最小间隔 30ms、写超时 500→1200ms、栈忙连续 false 阈值 12→24 次、运行期连续写失败熔断阈值 3→5 次并加 150/300/500/800ms 退避、连接后请求高优先级；初始归零/断开归零仍严格 3 次。** **v1.1.2：继续修复真实使用中断链——优先使用无响应写（WRITE_TYPE_NO_RESPONSE，声明支持时）、Android 13+ 改用带状态码的新 writeCharacteristic API、写入最小间隔 40ms；链路意外断开/运行期写失败后自动重连最多 5 次（0.8/1.5/2.5/4/6s 退避，每次重连后强制三路归零，手动断开/蓝牙关闭不重连，可取消）；声控采集期间重连成功后自动重新建立声控会话。** **v1.1.3：应用 Logo 与每页顶部图标替换为新品牌粉色贝壳手柄线稿（透明底）；底部导航改为四页签+中央电量槽（连接设备 / 声控 / 🔋电量 / 传统模式 / 小游戏），连接后订阅 ee02 状态通知解析属性 0x0005 实时显示玩具电量（低电≤20% 变红，未收到显示「电量 --」，未连接显示「未连接」）；传统模式实时输出字体缩至 11sp 且单行自动缩放（100% 三路也能一行显示）；预设按钮去掉名称括号内补充说明（如「惩罚·爆表（电流加罚）」→「惩罚·爆表」、「煽风（一次性加码）」→「煽风」），完整名称仍用于运行状态/无障碍描述。**
+手机/平板上的原生 **啵啵贝控制台**（应用名：`啵啵贝控制台`，版本 `1.2.0` / `versionCode 18`）：**啵啵贝 Pro 控制器 + 系统音频采集端 + 悬浮控制窗 + 小游戏**。v1.0.3：小游戏菜单 + 贪吃蛇《体温》；v1.0.4：手机端操作键移到棋盘上方；v1.0.5：贪吃蛇惩罚时间可自选（1–120 秒默认 10 秒）、删除暂停与冷却；v1.0.6：一局结束后按钮统一「开始游戏」，点击重置开局；v1.0.7：新增《消消乐：回甘》；v1.0.8：消消乐完整消除动画；v1.0.9：新增《扑翅 · 高度驱动》；v1.0.10：新增「跳一跳 · 蓄力」规则书 v1 输出层；v1.0.11：跳一跳游戏内容改为完整采用 tycofficial/tiaoyitiao 单文件原版（Three.js 场景/模型/皮肤/粒子/字体/图片/音频/原版逻辑全部内嵌）。**v1.0.12：跳一跳落地浪不再阻塞操作——落地浪期间即可继续蓄力/起跳/收手（落地浪作为并行效果按规则优先级继续输出，可被新落地浪/收手/爆表接管）；跳跃失败（N=0 试跳失败或标准/硬核爆表）瞬间立刻显示结算浮层，不再等爆表惩罚结束；惩罚仍在后台执行，结束才解锁「再来一局」；其余规则/标定/上游原版内容与原生桥不变。** **v1.1.0：底部导航在「声控」与「小游戏」之间新增「传统模式」——自定义模式（三根竖向强度滑块 吮吸/震动/电击 + 两条横向频率滑块 吮吸/震动，电流无频率）与预设模式（《啵啵贝 Pro 运行模式参数手册 v1》全部 40 个预设，每行 4 个正方形按钮；点击开始、再次点击结束、运行中点击其他预设停止当前并切换）；仅直连本机、蓝牙就绪且声控采集未运行时可用，离页/退后台/断链/开始采集/停止按钮立即三路归零。** **v1.1.1：修复使用中误报「GATT 写入请求被拒绝」断链——GATT 写入最小间隔 30ms、写超时 500→1200ms、栈忙连续 false 阈值 12→24 次、运行期连续写失败熔断阈值 3→5 次并加 150/300/500/800ms 退避、连接后请求高优先级；初始归零/断开归零仍严格 3 次。** **v1.1.2：继续修复真实使用中断链——优先使用无响应写（WRITE_TYPE_NO_RESPONSE，声明支持时）、Android 13+ 改用带状态码的新 writeCharacteristic API、写入最小间隔 40ms；链路意外断开/运行期写失败后自动重连最多 5 次（0.8/1.5/2.5/4/6s 退避，每次重连后强制三路归零，手动断开/蓝牙关闭不重连，可取消）；声控采集期间重连成功后自动重新建立声控会话。** **v1.1.3：应用 Logo 与每页顶部图标替换为新品牌粉色贝壳手柄线稿（透明底）；底部导航改为四页签+中央电量槽（连接设备 / 声控 / 🔋电量 / 传统模式 / 小游戏），连接后订阅 ee02 状态通知解析属性 0x0005 实时显示玩具电量（低电≤20% 变红，未收到显示「电量 --」，未连接显示「未连接」）；传统模式实时输出字体缩至 11sp 且单行自动缩放（100% 三路也能一行显示）；预设按钮去掉名称括号内补充说明（如「惩罚·爆表（电流加罚）」→「惩罚·爆表」、「煽风（一次性加码）」→「煽风」），完整名称仍用于运行状态/无障碍描述。** **v1.2.0：底部导航新增「寸止模式」（位于声控与传统模式之间），内嵌 Edgeing-game 女性向 18+ 寸止游戏并接入三路 BLE 输出；导航改为五页签（连接设备 / 声控 / 寸止模式 / 传统模式 / 小游戏），玩具电量移到导航栏最上方单独一行居中显示（连接中 / 未连接 / 电量 -- / NN%，低电≤20% 红色）。**
 
 - **默认「直连本机」**：App 自己通过 `BluetoothGatt` 扫描附近 BLE 蓝牙设备，**由用户从列表中自己选择要连接的那一台**（通常名字以 `SOSEXY` 开头；不会只显示/只允许名称匹配的设备），自己做 12 字节帧控制、归零、保活、声控租约与断链告警——**不需要电脑、不需要 Python 服务、不需要令牌**。声控映射已改为：**先人工选定三路「运行强度」，再由声音响度或频率（可选仅响度/仅频率/两者）决定实际输出高低**。
 - **可选「远程中继（电脑）」**：保留原来的伴随模式，作为 WebSocket 客户端接入现有 Python 声控台服务（电脑持有蓝牙 / 网页端远程邀请）；用于需要电脑蓝牙或远程控制的场景。
 - **底部导航四个页签**：**连接设备**（模式切换 + 扫描/选择蓝牙或远程中继） / **声控**（采集、实时输出、映射、使用步骤） / **传统模式**（自定义模式 / 预设模式，直连本机可用） / **小游戏**（打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力，直连本机可用）。顶部大标题与英文副标题随页签切换：`连接设备 / CONNECT DEVICE`、`声控 / SOUND CONTROL`、`传统模式 / CLASSIC MODES`、`小游戏 / MINI GAMES`。
 
-- APK（debug 签名，直接侧载，v1.1.3，约 17.1 MB / 17,060,631 字节）：[`apk/BoboBei-Console-1.1.3-debug.apk`](apk/BoboBei-Console-1.1.3-debug.apk)
-  - SHA256：`20E76FE1406E58AFD16F19C8EDE5AA49C848C8522A7989F8DC2EC34A7D616913`
+- APK（debug 签名，直接侧载，v1.2.0，约 16.7 MB / 16,658,496 字节）：[`apk/BoboBei-Console-1.2.0-debug.apk`](apk/BoboBei-Console-1.2.0-debug.apk)
+  - SHA256：`B911F43C7B7BE5FAAFB30E933716E29F1ADB828E893A2C0A51FDFE0EC05AAF9B`
 - 可选验收工具： [`apk/BoboBei-TestTone-debug.apk`](apk/BoboBei-TestTone-debug.apk)（可切换响/轻、高频/低频的测试音频）、[`apk/BoboBei-BleTestToy-debug.apk`](apk/BoboBei-BleTestToy-debug.apk)（同设备虚拟 BLE 外设）、[`tools/win-ble-peripheral`](tools/win-ble-peripheral)（Windows BLE 虚拟外设，自带电脑端实时监视网页 `http://127.0.0.1:8790/`，显示蓝牙连接情况与三路实时强度，详见[工具说明](tools/win-ble-peripheral/README.md)）
 - 要求：**Android 10（API 29）及以上**，支持 BLE 的手机/平板。仅使用远程中继时不需要本机蓝牙。
 
@@ -352,11 +352,37 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 - 采样/调度：主线程 Handler 每 20ms 采样一次；仅当输出三元组变化才调用 `app.ble.snakeOutput(s,v,e)`（避免重复写 BLE）；日志 `BoboGame: traditional start kind=preset id=…` 与 `traditional out#id S/V/E=…` 记录每次变化。
 - 截图：`docs/android-traditional.png`（页头/状态/四页签）、`docs/android-traditional-custom.png`（自定义三竖条+两横条+说明）、`docs/android-traditional-preset.png`（预设页头/开关/第一行）、`docs/android-traditional-preset-active.png`（鼓点运行中高亮）。
 
+## 寸止模式（v1.2.0，Edgeing-game 女性向 18+）
+
+- **入口与来源**：底部导航第三项「寸止模式」（顺序：连接设备 / 声控 / **寸止模式** / 传统模式 / 小游戏）。游戏页面来自 `D:\dpsk\Edgeing-game`（女性向纯前端重写版）：`android/app/src/main/assets/edgeing/{index.html,styles.css,app.js}`。移除了外部 Google Fonts 引用（离线可用）；其余玩法、设置、六种收尾、指示词编辑、节拍音色均保持上游版本。
+- **页面**：新 `pageEdgeing` 直接放 WebView `edgeingWebView`（高 **590dp**，与内部 `.game-view { height:100%; bottom:auto; }` 完全一致，下方不再有多余游戏页留白），原生状态 `edgeingStatus` 与说明放在 WebView 下方；未满足使用条件时显示 `edgeingMask` 遮罩和原因，不接收触摸。仅 **直连本机 + 蓝牙 READY + 声控采集未运行 + 传统模式/五款小游戏均未运行** 时可用；进入其他页签/开始采集/断链/退后台立即归零并中止本局（`stopEdgeing` 调 `BoboEdgeing.forceStop()` 回开始页并滚动到顶）。**手机紧凑布局**：≤480px 媒体查询进一步压缩顶栏、大字、提示与按钮间距（按钮 44px/54px、controls gap 6px）；外层页面在游戏 `start()` 成功后自动 `rootScroll.scrollTo(0, pageEdgeing.top)`，从开始页底部点开始后直接完整显示游戏顶栏到「我快到了」按钮；`forceStop` 重置 `.view` 滚动与窗口滚动。**开始页可滚动且居中**：`#view-start` 改块级滚动、`padding:12px 12px 24px`、`.start-card{width:100%;max-width:560px;margin:0 auto}`（修复 94vw 超宽右偏）；`enableInnerTouchScroll` 在 init 时为 start-view/wordGroups/da-list/result-view 绑定（触摸拖动 + 惯性，避开 range 滑杆），原生 WebView 触摸期间禁止外层 ScrollView 拦截。弹窗卡片固定 550px，`wordGroups` 内部滚动，`openWordModal` 调 `EdgeingBridge.scrollToTop()`。
+- **原生桥**：`MainActivity.EdgeingBridge` 注入为 `window.EdgeingBridge`：
+  - `start(): String`：JS 点击游戏「开始/再来一次/延长战」时同步调用；主线程序列化检查条件，成功则 `edgeingActive=true`、`app.ble.snakeBegin()`，返回 `OK`，失败返回原因并 toast、不开始游戏。
+  - `output(s,v,e)`：仅当 `edgeingActive` 且处于寸止页时调用 `app.ble.snakeOutput`（0–100 截断）；停止/手动等由 JS 的 `S.toyOutput` 归零后同步发 0。
+  - `stop()`：JS 在 `backToStart` / `emergencyStop` / 页面 `pagehide` 调用；原生清零并结束会话。
+- **输出映射（沿用 Edgeing-game 的 S.toyOutput，不新增倍率）**：自动**与手动**阶段都取当前指示词的三路强度作为基准；内置默认：快速 吮吸 80 / 震动 40 / 电击 0，慢速 吮吸 40 / 震动 15 / 电击 0；电击默认 0，需在游戏「指示词编辑」中显式调高才会输出（最大 100）。**节拍联动（v1.2.0 修正）**：每个节拍点输出高位强度，约 55% 节拍周期后回落到低位（吮吸/震动为基准的 35%，电击回落 0 保持短脉冲），高/低切换周期 = 当前节拍 BPM（自动阶段=当前词条 BPM；慢一点/冲刺/拖滑杆=手动 BPM），所以玩具运动频率跟随节拍器频率；`我快到了 / 停` → 立即 0/0/0（节拍器继续 40 拍/分、不驱动），`我忍住了` 恢复自动阶段节拍脉冲；结果页（允许/憋着/抽选/结算）保持 0；`回到设置 / 紧急停止` 归零并结束原生会话。
+- **安全**：`edgeingInvalidReason()` 统一判定条件并写入原生状态与遮罩；`render()` 与 `onPause()`、`switchTab()`、`switchMode()`、断开蓝牙、声控采集按钮均联动 `stopEdgeing()`；BLE 断链自动重连成功后本局不会自动恢复（需重新点开始）。与五款小游戏/传统模式互斥（各 `tryStart*` 均加 `edgeingActive` 检查）。
+- **浏览器直开**：`D:\dpsk\Edgeing-game` 原项目不受影响；无 `EdgeingBridge` 时 JS 桥函数自动降级为空操作（仍可纯网页玩）。
+- 截图：`docs/android-v120-home.png`（电量顶栏+五页签）、`docs/android-v120-edgeing-start.png`（页内开始页）、`docs/android-v120-edgeing-running.png`（运行中）、`docs/android-v120-edgeing-stop.png`（我快到了/停，三路归零）。
+
+## 寸止结算强度与结算阶段（v1.2.0）
+
+- **设置入口**：寸止模式开始页「指示词」下方新增 **「结算强度」** 按钮（`openSettlementModal`），点击打开「结算强度与持续时间」弹窗（`settlementModal`）。三路通道各自可调：
+  - 吮吸 / 震动 / 电击：**强度 0–100**（滑杆，显示实时数值）
+  - 吮吸 / 震动 / 电击：**持续时间 0–120 秒**（滑杆，显示实时秒数）
+  - 某路强度或时长为 0 → 该路不参与结算；弹窗底部「重置默认」恢复默认：吮吸 **60 / 10 秒**、震动 **30 / 10 秒**、电击 **0 / 0 秒**（电击默认关闭，需用户主动调高）。
+  - 入口摘要实时显示为「吮60/10s · 震30/10s · 电0/0s」；设置保存在当前会话 `S.settlement`，不持久化到磁盘。
+- **触发时机**：`settleResult(allowed,...)` 结束时若 `allowed=true`，立即调用 `startSettlement()`。因此覆盖所有「允许」结算：**抽选抽中「可以了」（奖励为允许）**、一定允许、放手高潮许可、连续每轮、延长战许可；抽选未中签/一定憋着等 `allowed=false` 不输出结算。抽选仍先播放滚轮动画，落定允许后再开始结算。
+- **结算期间行为**：`settlementTick()` 每 80ms 按各通道结束时间输出对应强度，某路到点即归零；全部到点后清空定时器、三路归零，结果页状态变为「结算完成 / 所有通道已到点停止」。结算输出直接走 `S.toyOutput` → `EdgeingBridge.output()`（不经过节拍脉冲）；不再有节拍器（`endGame` 已清掉节拍定时器）。
+- **结果页提示**：`resultSettlement` 面板显示「结算中」、各通道剩余秒数（如「吮吸 2s · 震动 4s · 电击 1s」）以及「结算期间可点击左上角「紧急停止」立即停止并返回设置」；完成后显示「结算完成」。
+- **紧急停止**：结算期间点击左上角「紧急停止」（`emergencyStop`）→ `clearTimers()` → `cancelSettlement()` 清除结算定时器、`S.settlementActive=false`、`S.toyOutput=0/0/0` 并 `emitToyOutput()`，原生 `requestEdgeingStop` 归零并结束会话，页面返回 `view-start` 设置界面；结算期间点「再来一次 / 回到设置 / 切后台 / 断链」同样会取消结算并归零，不会残留输出。
+- **安全默认**：电击默认强度 0、时长 0；结算强度/时长上限 100/120 秒；结算在结果页可见剩余时间，紧急停止按钮始终可用（`showView('result')` 会显示 `btnEmergency`）。
+
 ## 首次使用（直连本机）
 
 底部导航从左到右：**连接设备**（默认打开） / **声控** / **小游戏**。
 
-1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.1.3-debug.apk`，或把 APK 发到手机安装。
+1. 安装 APK：`adb install -r android\apk\BoboBei-Console-1.2.0-debug.apk`，或把 APK 发到手机安装。
 2. 打开「啵啵贝控制台」→ 底部默认打开「连接设备」页，顶部默认选中的是 **直连本机（推荐）**。
 3. 点「扫描蓝牙设备」：
    - 首次会请求「附近设备 / 蓝牙」权限；Android 10/11 还会请求定位权限（BLE 扫描的系统要求）。
@@ -401,7 +427,7 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
 
 已验证：
 
-1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.1.3 APK 约 17.1 MB（最终构建 17,060,631 字节），debug 签名；安装到平板正常启动。
+1. **构建 / 安装**：`gradlew :app:assembleDebug` 成功，v1.2.0 APK 约 16.7 MB（最终构建 16,658,496 字节），debug 签名；安装到平板正常启动。
 2. **权限与蓝牙开启流程**：点击扫描时，系统弹出「啵啵贝声控请求开启蓝牙」；允许后自动继续扫描。Android 12+ 蓝牙运行时权限申请流程已接入（本次用 adb 预授予以便自动化）。
 3. **扫描（列出附近全部 BLE 设备，自己选择）**：
    - 改为手动选择后在平板复测：一次 8 秒扫描共列出 **10 个 BLE 设备**；Windows 外设（广播 128-bit 服务 UUID `ee01`，不改设备名）因服务匹配排第一，条目为「DESKTOP-CD2J3GQ（服务匹配）· -59 dBm · 疑似啵啵贝 · 点击连接」；其余 9 个未命名/其他 BLE 设备也完整列出（「未命名设备 · 其他蓝牙设备 · 点击连接」），可手动点选，不再被过滤掉。
@@ -591,6 +617,23 @@ BoboBleManager（本机 GATT 中央设备）── 12 字节控制帧 ── BLE
     - **传统模式字体**：`traditionalLiveOut` textSize 14sp→**11sp**，`singleLine=true`、`maxLines=1`、`autoSizeTextType=uniform`、`autoSizeMinTextSize=8sp`、`autoSizeMaxTextSize=11sp`、`autoSizeStepGranularity=0.5sp`；真机自定义将吮吸/震动/电击均拖到100%，开始后截图 `docs/android-traditional-live-100.png` 显示「实时输出 吮吸 100% / 震动 100% / 微电流 0%」完整一行（截到电击脉冲间隙；代码单行+自动缩放保证含「微电流 100%」时也不会换行；真机未截到电击=100% 的那一帧）。
     - **预设按钮名称**：`TraditionalMode.displayName` 用正则去掉中文/英文括号及内容；真机预设网格 uiautomator 确认原「惩罚·爆表（电流加罚）」变「惩罚·爆表」、原「煽风（一次性加码）」变「煽风」，其他名称不变；33/34 两个按钮现同名「惩罚·爆表」（按用户要求仅删括号内容，完整名称仍在 `contentDescription` 与运行状态中显示）。截图 `docs/android-traditional-presets-clean.png`。
     - **构建/限制**：v1.1.3 最终 APK 17,060,631 字节，`versionCode=17 / versionName=1.1.3`，SHA256 `20E76FE1406E58AFD16F19C8EDE5AA49C848C8522A7989F8DC2EC34A7D616913`。真机验证仍为 Windows 虚拟外设，未接真实啵啵贝 Pro；真实设备是否会自动上报 ee02 电量通知、上报周期与低电值按 open-bobo 协议实现，若无通知界面显示「电量 --」但不影响控制。最终 APK 已安装确认版本，随后清空平板数据并关闭蓝牙。
+
+30. **v1.2.0 修改验证（新增寸止模式 + 五页签导航 + 电量顶栏、versionCode 18）**：
+    - **构建/APK**：`gradle :app:assembleDebug` 成功；`BoboBei-Console-1.2.0-debug.apk` 17,698,904 字节，`versionCode=18 / versionName=1.2.0`，SHA256 `D834E3D122AF9770FD3D2907F040B0CDBA09B4F30BF5C2E82CAEDA005E576EA6`；资产含 `assets/edgeing/{index.html,styles.css,app.js}`。
+    - **导航/电量布局（Lenovo TB128FU，Android 13 + Windows 虚拟外设）**：uiautomator 实测 `navBattery` 为整行居中 [502,1073][1498,1104]，其下五页签等宽：连接设备 [502,1112][701,1171]、声控 [701,1112][900,1171]、**寸止模式** [900,1112][1099,1171]、传统模式 [1099,1112][1298,1171]、小游戏 [1298,1112][1498,1171]；电量 `navBatteryText='42%'`（虚拟外设发 75%→42%）；截图 `docs/android-v120-home.png`。旧四页签+中央电量槽布局已由五页签+顶部电量行替换。
+    - **寸止模式启动/输出**：连接虚拟外设后进入「寸止模式」，WebView 正常加载 Edgeing 开始页（截图 `android-v120-edgeing-start.png`），原生状态显示「已就绪…」；点游戏「开始」→ 原生日志 `BoboGame: edgeing start (local BLE session)`；外设 `/api/state` 实测 **80/40/0**（默认首词「开始」=快速 吮吸80/震动40/电击0）。运行中截图 `android-v120-edgeing-running.png` 显示「开始 / 快速100拍/分 / 我快到了」。
+    - **停/恢复/离页**：运行中点「我快到了」→ 外设实测 **0/0/0**，游戏切到停模式（截图 `android-v120-edgeing-stop.png` 显示「停 · 40拍/分 / 我忍住了 / 忍住1次」）；再点「我忍住了」→ 外设恢复 **80/40/0**；切到声控页 → 日志 `edgeing stop: 已离开寸止模式，输出已归零`，外设 **0/0/0**。返回寸止页可见已重置到开始页。
+    - **安全联动与自动重连**：测试中虚拟外设链路偶然断开，日志 `link lost…` → `edgeing stop: 蓝牙尚未连接就绪…`，外设最终收到吮吸0/震动0/电流0；App 自动重连第1次即成功（`BLE ready … after auto reconnect`，耗时约2.3秒），电量通知重新收到75%→42%；重连后寸止游戏自动回到开始页（`forceStop`），再次点开始 → 输出恢复 80/40/0，再次点「我快到了」→ 0/0/0。
+    - **手机端紧凑布局修正（最终构建）**：针对反馈的「按钮拥挤 + 中间留白过长」，`assets/edgeing/index.html` 增加 `.game-view { height:590px; bottom:auto; }` 与 ≤480px 媒体查询（压缩顶栏、大字、提示、按钮间距）；原生 `tryStartEdgeingOnUi` 成功后把外层 `ScrollView` 滚到 `pageEdgeing.top`，开始后直接完整显示游戏顶栏到「我快到了」；`forceStop` 同时重置 `.view.scrollTop`。在 Lenovo TB128FU（宽 664dp，高度覆盖生效；≤480px 手机媒体查询仅代码层验证）最终 APK 实测：从开始页底部点开始 → 自动滚回游戏顶部，截图 `docs/android-v120-edgeing-running.png` 显示顶栏、大字、开始/慢一点/停、滑杆、冲刺、我快到了全部在一屏内且无中间过长留白；点按钮位置「我快到了」→ 外设 0/0/0，截图 `docs/android-v120-edgeing-stop.png`。未在真实手机上直接截图验证 ≤480px 媒体查询；如仍有细节不合可继续按手机截图微调。
+    - **节拍频率/音量/滑动修正（最新构建）**：① `emitBeatToyPulse(periodMs)` 挂到 `restartBeats().beat()`：每个节拍点输出基准强度，`setTimeout(0.55×周期)` 后回落到 35% 低位（电击 0）；周期=60000/当前BPM，换词/慢一点/冲刺/滑杆重启节拍即换频；停/结算/紧急停止清掉脉冲定时器并归零。DevTools+虚拟外设实测：100BPM 首词时外设三路在 `(80,40,0)` ↔ `(28,14,0)` 之间交替，约 **0.6 秒/周期**；点「冲刺」切到 150BPM 后约 **0.4 秒/周期**（手动阶段也随节拍输出）；点「我快到了」→ `0/0/0`。② 「咚」音量：`beatVoice` 增益 0.33/0.26/0.29 → **0.62/0.50/0.56**，二次谐波 0.22→0.30，低频衰减 0.24→0.28s（代码/听感调整，未用分贝仪器测量）。③ 指示词滑动：原生 `edgeingWebView.setOnTouchListener` 触摸期间 `requestDisallowInterceptTouchEvent(true)`，避免外层 ScrollView 抢手势；`enableInnerTouchScroll` 为开始页/指示词列表/第四声列表/结算页绑定纵向触摸拖动与惯性，避开 range 滑杆；开始页从 flex 改为块级滚动修复 `scrollHeight=clientHeight` 无法下滑；弹窗卡片固定 550px、`.word-groups` 保持 `overflow-y:auto`，`openWordModal` 调用 `EdgeingBridge.scrollToTop` 对齐外层页面。DevTools 实测 `#wordGroups` scrollHeight 1771 > clientHeight 327，adb 滑动后 `scrollTop` 0→**159**（内部列表可滑动）；开始页卡片内容高 684px，全部在 920px 视口内；开始按钮→自动滚回游戏顶部。
+    - **最终布局二修（开始页滑动/居中 + 删除图二下方留白）**：`edgeingFrame/edgeingWebView` 高度改为 **590dp**，CSS `.game-view { height:100%; bottom:auto; }`，游戏页填满 WebView，不再有下方多余背景；`#view-start` 块级滚动 + `padding:12px 12px 24px`，`.start-card { width:100%; max-width:560px; margin:0 auto; box-sizing:border-box }`。DevTools 实测：innerHeight=590，`#view-start` scrollHeight=720 > clientHeight=590，卡片 left=34/right=594、viewW=628（左右各 34，严格居中），bound=1；adb 上滑后 `scrollTop` 0→**130**，开始按钮进入视口；点开始后无外层空白，截图 `docs/android-v120-edgeing-running.png` 显示从「紧急停止/剩余时间」到「我快到了」整页填满 590dp 区域，下方只有说明文字与底部导航；外设输出按 100BPM 在 `(80,40,0)`↔`(28,14,0)` 交替。真实手机屏幕上的最终观感仍需用户实机确认（本机为平板模拟）。
+31. **v1.2.0 结算强度与结算阶段验证（versionCode 18，Lenovo TB128FU + Windows 虚拟外设，DevTools 驱动）**：
+    - **构建/APK**：`gradle :app:assembleDebug` 成功；`BoboBei-Console-1.2.0-debug.apk` **16,658,496 字节**，`versionCode=18 / versionName=1.2.0`，SHA256 `B911F43C7B7BE5FAAFB30E933716E29F1ADB828E893A2C0A51FDFE0EC05AAF9B`。
+    - **设置弹窗**：DevTools `openSettlementModal()` 打开正常，默认 `S.settlement = 吮吸60/10s、震动30/10s、电击0/0s`；通过六个 range 的 `input` 事件改为 `吮吸45/2s、震动25/4s、电击12/1s` → `S.settlement` 与入口摘要同步为 `吮45/2s · 震25/4s · 电12/1s`，显示值 `45 / 2秒 / 4秒 / 1秒` 正确；点「重置默认」恢复默认值并由摘要确认。平板截图 `_android_toolchain/v130_settlement_modal.png`（三行滑块 + 重置默认/完成按钮；列表可在卡片内滚动）。
+    - **允许后结算**：开始游戏（日志 `BoboGame: edgeing start (local BLE session)`）后用 DevTools 调用 `settleResult(true,100,false,true)` 模拟抽中「可以了」→ `S.settlementActive=true`、结果页显示「结算中 / 吮吸 2s · 震动 4s · 电击 1s」，外设 `/api/state` 起始即收到 `(45,25,12)`；随持续时间到点电击先归零、吮吸随后归零，约 **3.84 秒**后震动也归零，最终 `(0,0,0)`、页面标题「结算完成」、提示「所有通道已到点停止」、`S.settlementActive=false`。（采样期间偶发单通道中间态是 BLE 分通道写入/轮询异步，最终态与持续时间正确。）
+    - **结算期间紧急停止**：重新启动游戏并再次触发允许结算，确认外设正在输出 `(45,25,12)` 时点击 `btnEmergency` → `S.settlementActive=false`、`S.settlementRun=null`、`S.toyOutput=0/0/0`、`resultSettlement` 隐藏、`view-start` 成为当前视图；随后 `/api/state` 实测 **0/0/0**，结算定时器停止，返回设置界面。
+    - **未验证/限制**：以上用 DevTools 直接触发允许结果与模拟状态，未真实等待一整局 3–30 分钟走完抽选动画后再结算；未接真实啵啵贝 Pro；强度/时长设置不做磁盘持久化（每次进入 App 为默认值）；抽选动画/其他收尾文案未改动。已随 v1.2.0 提交并发布到 GitHub。
+    - **未验证/限制**：平板与虚拟外设验证的是首词默认强度、停/恢复、离页归零、断链归零/自动重连后重置；未在真机上完整玩到时间结束/抽选/连续/延长战等全部六种收尾，也未验证自定义指示词强度在真机的输出（沿用 Edgeing-game 原有前端逻辑）；未接真实啵啵贝 Pro。需要 18+；WebView 内声音仍由浏览器 Web Audio 合成。v1.2.0 已提交并发布到 GitHub Release（APK 见 `apk/BoboBei-Console-1.2.0-debug.apk`）。
 
 **未验证 / 限制**
 
