@@ -12,7 +12,11 @@
 >
 > SHA256：`60AFBB8C9C315F504BE78061528D0215503E8BB06FFCB0CAB84E69843C588554`
 
-> **📝 使用反馈问卷：[点击填写反馈问卷](https://wj.qq.com/s2/29247717/l460/)**
+> **💻 Windows 桌面版 Beta（v1.2.01）：** [BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-Desktop-v1.2.01-beta.exe)
+>
+> 20,512,999 字节 · SHA256 `303BE90A856DDED1E635856BF23DBFC5682C3A47F1F637353670B75F7CE5D9E9` · 声控台 / 寸止模式 / 传统模式 / 小游戏设置 / 检查更新 · **Beta 测试版**，详见 [DESKTOP.md](DESKTOP.md)
+
+> **📝 使用反馈问卷：[点击填写反馈问卷](https://wj.qq.com/s2/29247717/l460/)** 
 >
 > 使用中遇到问题，或有功能建议与改进想法，欢迎通过反馈问卷告诉我们。
 

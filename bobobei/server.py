@@ -15,6 +15,8 @@ from typing import Any
 from aiohttp import WSMsgType, web
 
 from .config import Settings
+from .desktop_games import GAMES, GameConfigStore
+from .desktop_update import DesktopUpdateManager
 from .engine import MotorController
 from .protocol import MOTORS, clamp_level
 from .transport import TransportError, make_transport
@@ -22,6 +24,7 @@ from .transport import TransportError, make_transport
 log = logging.getLogger("bobobei.server")
 
 STATIC_DIR = Path(__file__).with_name("static")
+DESKTOP_DIR = Path(__file__).with_name("desktop")
 MAX_WS_MSG = 8192
 MAX_INVITES = 20
 MAX_INVITE_MINUTES = 1440
@@ -96,6 +99,11 @@ class Studio:
         self.audio_owner: str | None = None
         self.audio_by: str | None = None
         self.audio_deadline: float = 0.0
+        self.desktop_mode: str | None = None
+        self.desktop_deadline: float = 0.0
+        self.game_configs = GameConfigStore()
+        self.desktop_updater = DesktopUpdateManager()
+        self.desktop_exit_callback: Any = None
         self.device_warning: str | None = None
         self._control_lock = asyncio.Lock()
         self._broadcast_lock = asyncio.Lock()
@@ -115,6 +123,9 @@ class Studio:
         router = self.app.router
         router.add_get("/", self._index)
         router.add_get("/bridge.html", self._bridge_page)
+        router.add_get("/desktop", self._desktop_page)
+        router.add_get("/desktop/", self._desktop_page)
+        router.add_static("/desktop-assets", DESKTOP_DIR, show_index=True, follow_symlinks=False)
         router.add_get("/favicon.ico", self._favicon)
         router.add_static("/static", STATIC_DIR, show_index=False, follow_symlinks=False)
         router.add_get("/api/state", self._api_state)
@@ -125,6 +136,15 @@ class Studio:
         router.add_get("/api/invites", self._api_invites)
         router.add_post("/api/invite", self._api_invite)
         router.add_post("/api/invites/revoke", self._api_invite_revoke)
+        router.add_post("/api/desktop/start", self._api_desktop_start)
+        router.add_post("/api/desktop/output", self._api_desktop_output)
+        router.add_post("/api/desktop/stop", self._api_desktop_stop)
+        router.add_get("/api/desktop/game-config", self._api_desktop_game_config_get)
+        router.add_post("/api/desktop/game-config", self._api_desktop_game_config_set)
+        router.add_get("/api/desktop/update/check", self._api_desktop_update_check)
+        router.add_post("/api/desktop/update/download", self._api_desktop_update_download)
+        router.add_get("/api/desktop/update/status", self._api_desktop_update_status)
+        router.add_post("/api/desktop/update/apply", self._api_desktop_update_apply)
         router.add_get("/ws", self._ws)
         self.app.on_startup.append(self._on_startup)
         self.app.on_cleanup.append(self._on_cleanup)
@@ -161,6 +181,7 @@ class Studio:
             self.transport.connected = False
             self.engine.mark_disconnected()
             self._clear_audio_locked()
+            self._clear_desktop_locked()
             if errors:
                 log.error("关闭时归零失败: %s。请立即用机身按键关机！", "; ".join(errors))
             else:
@@ -264,6 +285,10 @@ class Studio:
         self.audio_by = None
         self.audio_deadline = 0.0
 
+    def _clear_desktop_locked(self) -> None:
+        self.desktop_mode = None
+        self.desktop_deadline = 0.0
+
     def _transport_changed(self, message: str | None) -> None:
         """传输层意外断开的同步回调：转成异步任务处理。"""
         try:
@@ -278,6 +303,7 @@ class Studio:
                 return
             self.engine.mark_disconnected()
             self._clear_audio_locked()
+            self._clear_desktop_locked()
             reason = message or "蓝牙链路断开"
             self.device_warning = f"{reason}。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。"
             await self._broadcast_locked()
@@ -285,6 +311,7 @@ class Studio:
     async def _fault_locked(self, message: str) -> None:
         """写入失败：归零无法保证送达，断开连接并把警告广播出去。"""
         self._clear_audio_locked()
+        self._clear_desktop_locked()
         self.engine.mark_disconnected()
         self.device_warning = (
             f"控制写入失败：{message}。设备可能仍在运行，请立即用机身按键关机，然后重新连接。"
@@ -312,6 +339,7 @@ class Studio:
 
     async def _stop_all_locked(self, reason: str = "stop") -> list[str]:
         self._clear_audio_locked()
+        self._clear_desktop_locked()
         errors: list[str] = []
         if self.transport.connected:
             errors = await self.engine.stop_all()
@@ -348,6 +376,27 @@ class Studio:
                     ]
                     for c in expired:
                         asyncio.create_task(c.ws.close(code=4401, message=b"invite expired"))
+                if self.desktop_mode and now_mono > self.desktop_deadline:
+                    async with self._control_lock:
+                        if self.desktop_mode and time.monotonic() > self.desktop_deadline:
+                            expired_mode = self.desktop_mode
+                            self._clear_desktop_locked()
+                            errors: list[str] = []
+                            if self.transport.connected:
+                                errors = await self.engine.stop_all()
+                            else:
+                                self.engine.mark_disconnected()
+                            if errors:
+                                self.device_warning = (
+                                    "桌面模式超时归零失败：" + "; ".join(errors)
+                                    + "。设备可能仍在运行，请立即用机身按键关机。"
+                                )
+                                self.engine.mark_disconnected()
+                                with contextlib.suppress(Exception):
+                                    await self.transport.disconnect()
+                                self.transport.connected = False
+                            log.warning("桌面模式租约超时（%s），已停止并归零；写入错误=%s", expired_mode, errors)
+                            await self._broadcast_locked()
                 if not self.audio_owner:
                     continue
                 async with self._control_lock:
@@ -408,10 +457,136 @@ class Studio:
     async def _bridge_page(self, _request: web.Request) -> web.FileResponse:
         return web.FileResponse(STATIC_DIR / "bridge.html", headers={"Cache-Control": "no-store"})
 
+    async def _desktop_page(self, _request: web.Request) -> web.FileResponse:
+        return web.FileResponse(DESKTOP_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
     async def _favicon(self, _request: web.Request) -> web.Response:
         return web.Response(status=204)
 
     # ================================================================ HTTP API
+    async def _api_desktop_start(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        body = await _read_json(request, optional=True)
+        mode = str(body.get("mode") or "desktop")[:32]
+        async with self._control_lock:
+            if not self.transport.connected:
+                raise ApiError(409, "蓝牙尚未连接，请先到「声控台」连接啵啵贝（或使用模拟模式）", "device_offline")
+            self._clear_audio_locked()
+            self._clear_desktop_locked()
+            errors = await self.engine.stop_all()
+            if errors:
+                self.device_warning = "启动前归零失败：" + "; ".join(errors) + "。设备可能仍在运行，请立即用机身按键关机。"
+                self.engine.mark_disconnected()
+                await self._broadcast_locked()
+                raise ApiError(502, self.device_warning, "init_failed")
+            self.desktop_mode = mode
+            self.desktop_deadline = time.monotonic() + 3.0
+            await self._broadcast_locked()
+            return _ok(mode=mode, state=self.public_state())
+
+    async def _api_desktop_output(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        body = await _read_json(request, optional=True)
+        try:
+            raw = {m: clamp_level(body.get(m, 0), 100) for m in MOTORS}
+        except ValueError as exc:
+            raise ApiError(400, str(exc), "bad_request") from exc
+        async with self._control_lock:
+            if not self.desktop_mode:
+                raise ApiError(409, "桌面模式未启动", "not_started")
+            if not self.transport.connected:
+                self._clear_desktop_locked()
+                await self._broadcast_locked()
+                raise ApiError(409, "设备已断开，桌面模式已停止", "device_offline")
+            self.desktop_deadline = time.monotonic() + 3.0
+            try:
+                changed = await self.engine.set_levels(raw)
+            except TransportError as exc:
+                self._clear_desktop_locked()
+                await self._fault_locked(str(exc))
+                raise ApiError(502, f"控制写入失败：{exc}", "write_failed") from exc
+            except ValueError as exc:
+                raise ApiError(400, str(exc), "bad_request") from exc
+            if changed:
+                await self._broadcast_locked()
+            return _ok(levels=self.engine.snapshot(), mode=self.desktop_mode)
+
+    async def _api_desktop_stop(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        async with self._control_lock:
+            self._clear_desktop_locked()
+            errors = await self.engine.stop_all() if self.transport.connected else []
+            if not self.transport.connected:
+                self.engine.mark_disconnected()
+            await self._broadcast_locked()
+            return _ok(levels=self.engine.snapshot(), errors=errors)
+
+    async def _api_desktop_game_config_get(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        game = request.query.get("game", "")
+        if not game:
+            return _ok(configs=self.game_configs.all())
+        if game not in GAMES:
+            raise ApiError(404, f"未知小游戏：{game}", "not_found")
+        return _ok(game=game, config=self.game_configs.get(game))
+
+    async def _api_desktop_game_config_set(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        body = await _read_json(request, optional=True)
+        game = str(body.get("game") or "")
+        if game not in GAMES:
+            raise ApiError(400, f"未知小游戏：{game}", "bad_request")
+        reset = bool(body.get("reset"))
+        raw = body.get("config")
+        if raw is not None and not isinstance(raw, dict):
+            raise ApiError(400, "config 必须是对象", "bad_request")
+        try:
+            cfg = self.game_configs.update(game, raw or {}, reset=reset)
+        except ValueError as exc:
+            raise ApiError(400, str(exc), "bad_request") from exc
+        return _ok(game=game, config=cfg, configs=self.game_configs.all())
+
+    async def _api_desktop_update_check(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        try:
+            result = await self.desktop_updater.check()
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(502, f"检查更新失败：{exc}", "update_check_failed") from exc
+        return _ok(**result)
+
+    async def _api_desktop_update_download(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        try:
+            status = await self.desktop_updater.start_download()
+        except RuntimeError as exc:
+            raise ApiError(409, str(exc), "update_download_failed") from exc
+        return _ok(status=status)
+
+    async def _api_desktop_update_status(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        return _ok(status=self.desktop_updater.get_status())
+
+    async def _api_desktop_update_apply(self, request: web.Request) -> web.Response:
+        self._need(request, ("owner",))
+        try:
+            message = self.desktop_updater.apply()
+        except RuntimeError as exc:
+            raise ApiError(409, str(exc), "update_apply_failed") from exc
+        # 替换前先安全归零，并广播给可能的控制端
+        async with self._control_lock:
+            self._clear_audio_locked()
+            self._clear_desktop_locked()
+            if self.transport.connected:
+                with contextlib.suppress(Exception):
+                    await self.engine.stop_all()
+            await self._broadcast_locked()
+        callback = self.desktop_exit_callback
+        if callback is not None:
+            # 先让 HTTP 响应回到页面，再退出进程，由更新助手等待退出后替换 EXE 并重启
+            # 给批处理更新助手足够时间启动（cmd.exe 启动很快）；助手会等待本进程退出后再覆盖 EXE
+            asyncio.get_running_loop().call_later(2.0, callback)
+        return _ok(message=message)
+
     async def _api_state(self, request: web.Request) -> web.Response:
         role, _guest = self._need(request)
         return _ok(role=role, state=self.public_state(), client_count=len(self.clients))
@@ -464,6 +639,7 @@ class Studio:
                 self.transport.connected = False
             self.engine.mark_disconnected()
             self._clear_audio_locked()
+            self._clear_desktop_locked()
             if errors:
                 self.device_warning = (
                     "断开前归零失败：" + "; ".join(errors) + "。设备可能仍在运行，请立即用机身按键关机检查。"
@@ -638,6 +814,7 @@ class Studio:
                 # 主人或声控主持者改用滑杆：手动接管，结束声控租约（不额外归零，随后覆盖该通道）
                 log.info("手动接管声控：%s", client.name)
                 self._clear_audio_locked()
+                self._clear_desktop_locked()
             try:
                 await self.engine.set_level(motor, level)
             except ValueError as exc:
@@ -658,6 +835,7 @@ class Studio:
                 await self._send_error(client, "audio_busy", f"正在由 {self.audio_by or '对方'} 进行声控，请先停止")
                 return
             # 开启声控前先归零，避免继承上一位控制者留下的强度
+            self._clear_desktop_locked()
             errors = await self.engine.stop_all()
             if errors:
                 message = "归零失败：" + "; ".join(errors) + "。设备可能仍在运行，请立即用机身按键关机。"
@@ -756,6 +934,7 @@ class Studio:
                 self.transport.connected = False
                 self.engine.mark_disconnected()
                 self._clear_audio_locked()
+                self._clear_desktop_locked()
                 self.device_warning = "蓝牙桥页面已重新连接或更换，设备状态未知；请重新连接玩具，并确认设备没有继续运行。"
             await self._broadcast_locked()
         await self._send_ws(ws, {"type": "bridge_hello"})

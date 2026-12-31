@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>贪吃蛇 · 体温</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">∿</div>
+        <div>
+          <h1>贪吃蛇 · 体温</h1>
+          <p>THERMO SNAKE · RULEBOOK v3</p>
+        </div>
+      </div>
+      <div class="tier-badge" id="tierBadge">
+        <span id="tierName">薄凉</span>
+        <small id="tierSpeed">4.0 格/秒</small>
+      </div>
+    </header>
+
+    <section class="hud">
+      <div class="hud-cell"><span>蛇长 · 体温</span><b id="lenVal">3</b></div>
+      <div class="hud-cell"><span>本局时长</span><b id="timeVal">00:00</b></div>
+      <div class="hud-cell"><span>红果 / 金果 / 冰莓</span><b id="fruitVal">0 / 0 / 0</b></div>
+      <div class="hud-cell"><span>输出 吮吸 / 震动 / 微电流</span><b id="outVal">0 / 0 / 0</b></div>
+    </section>
+
+    <div class="board-wrap">
+      <canvas id="board" width="640" height="640" aria-label="贪吃蛇游戏场地 20×20"></canvas>
+      <div id="overlay" class="overlay">
+        <div class="overlay-inner">
+          <div class="ov-title" id="ovTitle">正在准备…</div>
+          <div class="ov-sub" id="ovSub"></div>
+          <div class="ov-countdown" id="ovCountdown"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="statusText">正在加载…</span>
+      <span id="cfgSummary"></span>
+    </div>
+
+    <section class="controls">
+      <div class="dpad" aria-label="方向控制">
+        <button class="dpad-btn up" data-dir="up" aria-label="上">▲</button>
+        <button class="dpad-btn left" data-dir="left" aria-label="左">◀</button>
+        <button class="dpad-btn down" data-dir="down" aria-label="下">▼</button>
+        <button class="dpad-btn right" data-dir="right" aria-label="右">▶</button>
+      </div>
+      <div class="actions">
+        <button id="btnStart" class="action primary">开始游戏</button>
+        <div class="action-row">
+          <button id="btnMolt" class="action molt">蜕皮结算<small>空格</small></button>
+          <button id="btnEmergency" class="action danger">紧急停止<small>X</small></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="tip">
+      规则书 v3 基础玩法 · 20×20 · 薄凉 → 微温 → 发热 → 灼热 → 临界。移动：方向键 / WASD / 滑屏 / 方向按钮；空格或按钮=蜕皮结算；X 或红色按钮=紧急停止。本版本无暂停、无冷却；惩罚模式时间可自选（默认 10 秒）。离开页面、失去焦点、断链或开始声控采集会立即三路归零并中止本局。
+    </footer>
+  </div>
+  <script src="/desktop-assets/game_bridge.js"></script>
+<script src="snake.js"></script>
+</body>
+</html>

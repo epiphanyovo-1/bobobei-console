@@ -1,0 +1,4 @@
+-r requirements.txt
+# Windows 桌面版运行/打包依赖（仅桌面版构建需要）
+pywebview>=6.2,<7
+pyinstaller>=6.22,<7

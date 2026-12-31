@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>啵啵贝控制台 · 桌面版</title>
+  <link rel="stylesheet" href="/desktop-assets/desktop.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 27c4-11 8-11 13 0s8.5 11 13 0 5.5-7 8-2"/>
+          <path d="M12 15c2-3 5-4 8-3"/><path d="M25 11c4 0 7 2 9 5"/>
+          <circle cx="36" cy="34" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">啵啵贝控制台 <span>DESKTOP</span></div>
+        <div class="brand-sub">BOBOBEI CONSOLE · WINDOWS EDITION</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="update-btn" id="btnCheckUpdate" type="button" title="检查桌面版更新">⟳ 检查更新</button>
+      <button class="conn-pill" id="connPill" type="button" title="点击打开声控台连接设备">
+        <span class="conn-dot" id="connDot"></span><span id="connText">正在连接本地服务…</span>
+      </button>
+      <span class="ver-pill">v1.2.01 · Windows</span>
+    </div>
+  </header>
+
+  <div class="app">
+    <aside class="sidebar">
+      <nav class="nav">
+        <button class="nav-btn" data-tab="studio" type="button"><span class="nav-ico">◎</span><span><b>声控台</b><small>连接设备 · 声控 · 手动</small></span></button>
+        <button class="nav-btn" data-tab="edgeing" type="button"><span class="nav-ico">✿</span><span><b>寸止模式</b><small>Edgeing · 节拍 · 结算</small></span></button>
+        <button class="nav-btn" data-tab="traditional" type="button"><span class="nav-ico">☰</span><span><b>传统模式</b><small>40 个手册预设</small></span></button>
+        <button class="nav-btn" data-tab="games" type="button"><span class="nav-ico">✦</span><span><b>小游戏</b><small>打地鼠 · 贪吃蛇 · 更多</small></span></button>
+        <button class="nav-btn" data-tab="about" type="button"><span class="nav-ico">ⓘ</span><span><b>关于 / 安全</b><small>桌面移植说明</small></span></button>
+      </nav>
+      <div class="side-tip">
+        <b>使用顺序</b>
+        <p>先在「声控台」扫描并连接啵啵贝，或在启动参数使用 <code>--mode simulate</code> 模拟设备。</p>
+      </div>
+      <div class="side-foot">仅限 18+ 成年人在知情、自愿的前提下使用<br>非官方社区实现 · 与 FUNF 无关</div>
+    </aside>
+
+    <main class="content">
+      <section class="panel active" id="panel-studio">
+        <iframe id="studioFrame" class="frame" title="声控台"></iframe>
+      </section>
+
+      <section class="panel" id="panel-edgeing">
+        <iframe id="edgeingFrame" class="frame" title="寸止模式 Edgeing"></iframe>
+      </section>
+
+      <section class="panel" id="panel-traditional">
+        <div class="trad-wrap">
+          <div class="trad-head">
+            <div>
+              <h1>传统模式 <span>TRADITIONAL</span></h1>
+              <p>来自 Android 端手册的 40 个强度节奏预设。选择即开始，切换或离开即归零；所有输出经「声控台」当前连接的同一台设备。</p>
+            </div>
+            <div class="trad-actions">
+              <label class="optin"><input type="checkbox" id="electricOptIn"> <span>允许需要主动开启的电击模式</span></label>
+              <button class="btn danger" id="btnTradStop" type="button">■ 停止并归零</button>
+            </div>
+          </div>
+          <div class="trad-status">
+            <span class="live-dot" id="tradLiveDot"></span>
+            <span id="tradStatus">未运行。选择下方预设开始。</span>
+            <span class="trad-levels" id="tradLevels">吮吸 0 · 震动 0 · 电击 0</span>
+          </div>
+          <div class="trad-notice">电击类预设（惩罚·爆表、惩罚·慢锤、跳跳糖）默认禁止输出；只有勾选上方「允许…电击模式」后才会生效。强度按参考标定输出并受电脑端上限限制。</div>
+          <div id="tradGrid" class="trad-grid"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-games">
+        <div id="gameMenu" class="game-menu">
+          <div class="page-head">
+            <h1>小游戏 <span>MINI GAMES</span></h1>
+            <p>复用 Android 端的五款互动小游戏。游戏输出映射到当前连接的啵啵贝；桌面版使用默认参考标定，电击默认关闭。</p>
+          </div>
+          <div class="game-cards">
+            <button class="game-card" data-game="game" type="button"><span class="gc-ico">✦</span><b>打地鼠</b><small>连击越高，强度越高</small><em>无尽模式 · 惩罚 30 秒</em><span class="gc-cfg" id="gcCfg-game"></span><span class="gc-gear" data-gear="game" role="button" title="打地鼠设置">⚙ 设置</span></button>
+            <button class="game-card" data-game="snake" type="button"><span class="gc-ico">◉</span><b>贪吃蛇 · 体温</b><small>吃果子升温，别让温度爆表</small><em>惩罚 10 秒</em><span class="gc-cfg" id="gcCfg-snake"></span><span class="gc-gear" data-gear="snake" role="button" title="贪吃蛇设置">⚙ 设置</span></button>
+            <button class="game-card" data-game="match3" type="button"><span class="gc-ico">◆</span><b>消消乐 · 回甘</b><small>三消蓄力，连消释放波浪</small><em>回甘 / 焦糖模式</em><span class="gc-cfg" id="gcCfg-match3"></span><span class="gc-gear" data-gear="match3" role="button" title="消消乐设置">⚙ 设置</span></button>
+            <button class="game-card" data-game="flap" type="button"><span class="gc-ico">➤</span><b>扑翅 · 高度驱动</b><small>高度与穿管驱动吮吸强度</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-flap"></span><span class="gc-gear" data-gear="flap" role="button" title="扑翅设置">⚙ 设置</span></button>
+            <button class="game-card" data-game="jump" type="button"><span class="gc-ico">⇧</span><b>跳一跳 · 蓄力</b><small>蓄力跳跃，落地产生浪涌</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-jump"></span><span class="gc-gear" data-gear="jump" role="button" title="跳一跳设置">⚙ 设置</span></button>
+          </div>
+        </div>
+        <div id="gameStage" class="game-stage">
+          <div class="game-stage-head">
+            <button class="btn ghost" id="btnGameBack" type="button">‹ 返回小游戏列表</button>
+            <b id="gameStageTitle">小游戏</b>
+            <button class="btn" id="btnGameSettings" type="button">⚙ 游戏设置</button>
+            <span id="gameStageHint">离开或返回时将停止并归零</span>
+          </div>
+          <iframe id="gameFrame" class="frame game-frame" title="小游戏"></iframe>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-about">
+        <div class="about-wrap">
+          <div class="page-head">
+            <h1>关于桌面版 <span>ABOUT</span></h1>
+            <p>啵啵贝控制台 · Windows 桌面移植版，版本 v1.2.01。</p>
+          </div>
+          <div class="about-grid">
+            <div class="about-card"><h2>桌面端包含</h2><ul>
+              <li><b>声控台：</b>原有 Python 声控台完整界面：直连蓝牙 / 远程中继 / 模拟设备、手动三路滑杆、音频声控、远程邀请。</li>
+              <li><b>寸止模式：</b>嵌入 v1.2.0 版 Edgeing 游戏：节拍联动、暂停/恢复、结算强度与紧急停止。</li>
+              <li><b>传统模式：</b>移植 40 个手册预设的包络播放器（250ms 节拍），含电击主动开启保护。</li>
+              <li><b>小游戏：</b>五款 Android 端小游戏资源，通过本地桥接输出到同一台设备。</li>
+              <li><b>安全：</b>桌面输出统一走 3 秒租约，超时自动归零；离开模式、关闭窗口也会尝试归零。</li>
+            </ul></div>
+            <div class="about-card"><h2>启动与模式</h2><ul>
+              <li>默认 <code>ble</code> 模式：使用 Windows 蓝牙直连啵啵贝；在「声控台」中扫描并选择设备。</li>
+              <li>模拟验收：<code>BoboBei-Console-Desktop.exe --mode simulate</code>（或 <code>--mode web</code> 使用桥页）。</li>
+              <li>数据与令牌仅保存在本机；桌面版不包含任何 GitHub Token。</li>
+              <li>安全提醒：首次使用请将设备取下放在桌面、从低强度短时间开始，并确保随时能按到机身电源键；蓝牙断链或进程异常时软件无法保证设备一定归零。</li>
+            </ul></div>
+          </div>
+          <p class="about-foot">啵啵贝控制台为非官方社区实现，与 FUNF 无关。仅限 18 岁以上成年人在知情、自愿的前提下使用。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="modal-mask hidden" id="updateModal">
+    <div class="settings-card update-card" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <div class="settings-head">
+        <div><small id="updateKicker">DESKTOP UPDATE</small><h2 id="updateTitle">检查更新</h2></div>
+        <button class="settings-close" id="btnUpdateClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="update-body" id="updateBody"></div>
+      <div class="update-progress hidden" id="updateProgress"><div class="update-bar" id="updateBar"></div></div>
+      <div class="settings-foot">
+        <span class="settings-msg" id="updateMsg"></span>
+        <a class="btn ghost hidden" id="updateManualLink" href="#" target="_blank" rel="noopener">手动下载</a>
+        <button class="btn" id="btnUpdateLater" type="button">稍后</button>
+        <button class="btn primary hidden" id="btnUpdateAction" type="button">立即更新</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-mask hidden" id="gameSettingsModal">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="gameSettingsTitle">
+      <div class="settings-head">
+        <div><small id="gameSettingsKicker">GAME SETTINGS</small><h2 id="gameSettingsTitle">游戏设置</h2></div>
+        <button class="settings-close" id="btnSettingsClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <p class="settings-desc" id="gameSettingsDesc"></p>
+      <div class="settings-body" id="gameSettingsBody"></div>
+      <div class="settings-foot">
+        <button class="btn ghost" id="btnSettingsReset" type="button">恢复默认</button>
+        <span class="settings-msg" id="gameSettingsMsg"></span>
+        <button class="btn" id="btnSettingsCancel" type="button">取消</button>
+        <button class="btn primary" id="btnSettingsSave" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+  <script src="/desktop-assets/desktop.js"></script>
+</body>
+</html>

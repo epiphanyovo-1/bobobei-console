@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>扑翅 · 高度驱动</title>
+  <link rel="stylesheet" href="flap.css" />
+</head>
+<body>
+  <div id="flapapp">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">翅</div>
+        <div>
+          <h1>扑翅</h1>
+          <p>FLAP · 高度驱动 · 规则书 v1</p>
+        </div>
+      </div>
+      <div id="flapModeBadge" class="mode-badge">标准版</div>
+    </header>
+
+    <section class="hud" aria-label="飞行数据">
+      <div class="hud-cell"><span>已通过管数 N</span><b id="flapN">0</b></div>
+      <div class="hud-cell"><span>高度 a</span><b id="flapHeight">0%</b></div>
+      <div class="hud-cell"><span>输出 吮吸 / 震动 / 微电流</span><b id="flapOut">0 / 0 / 0</b></div>
+      <div class="hud-cell"><span>模式 / 状态</span><b id="flapMode">标准 · 待机</b></div>
+    </section>
+
+    <div id="flapStage" class="stage">
+      <div id="flapShell" class="canvas-shell">
+        <canvas id="flapCanvas" width="400" height="600" aria-label="扑翅游戏画面：点击小鸟向上扑翅"></canvas>
+        <div id="flapOverlay" class="overlay hidden" aria-live="polite">
+          <div class="overlay-card">
+            <div id="flapOvTitle" class="ov-title">本局结束</div>
+            <div id="flapOvSub" class="ov-sub"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="actions">
+      <button id="btnFlap" class="action primary" type="button">扑翅 / 起飞（空格 / ↑）</button>
+      <button id="btnFlapGlide" class="action glide" type="button" disabled>收翅（↓）</button>
+      <button id="btnFlapEmergency" class="action danger" type="button" disabled>紧急停止（X）</button>
+    </section>
+
+    <div class="status-line">
+      <span id="flapStatus">正在加载…</span>
+      <span id="flapCfg"></span>
+    </div>
+
+    <footer class="tip">
+      规则书 v1 · 飞得越高吮吸越强；松手/下落则减弱。标准版可随时「收翅」安全落地领奖励，硬核版只能一路飞到摔，撞毁必爆表（T爆开局前自选）。全游戏无暂停、无冷却，结算后可立刻再来一局。<br>
+      画面与物理改编自开源项目 AMRITO-KUNDU/Flappy-bird（MIT）；操作：点击画面/空格/↑ = 扑翅，↓ = 收翅（仅标准版飞行中），X = 紧急停止；P/Esc 不绑定。
+    </footer>
+  </div>
+  <script src="/desktop-assets/game_bridge.js"></script>
+<script src="flap.js"></script>
+</body>
+</html>

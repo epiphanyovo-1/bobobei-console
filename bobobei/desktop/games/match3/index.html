@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>消消乐 · 回甘</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="m3app">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">◈</div>
+        <div>
+          <h1>消消乐 · 回甘</h1>
+          <p>MATCH-3 · RULEBOOK v1</p>
+        </div>
+      </div>
+      <div class="pot-badge">
+        <span class="pot-label">糖罐 · 糖度 H</span>
+        <span class="pot-value"><b id="hBadge">0</b><small> / 100</small></span>
+      </div>
+    </header>
+
+    <section class="hud">
+      <div class="hud-cell"><span>糖度 H（安全线 100）</span><b id="hVal">0</b></div>
+      <div class="hud-cell"><span>累计回甘 G</span><b id="gVal">0</b></div>
+      <div class="hud-cell"><span>合计成绩 G + H</span><b id="totalVal">0</b></div>
+      <div class="hud-cell"><span>输出 吮吸 / 震动 / 微电流</span><b id="outVal">0 / 0 / 0</b></div>
+    </section>
+    <div class="pot-bar"><div class="pot-fill" id="potFill"></div><div class="pot-mark"></div></div>
+
+    <div class="board-wrap">
+      <canvas id="m3Board" width="640" height="640" aria-label="消消乐 8×8 棋盘"></canvas>
+      <div id="m3Overlay" class="overlay">
+        <div class="overlay-inner">
+          <div class="ov-title" id="ovTitle">正在准备…</div>
+          <div class="ov-sub" id="ovSub"></div>
+          <div class="ov-countdown" id="ovCountdown"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="m3Status">正在加载…</span>
+      <span id="m3Cfg"></span>
+    </div>
+
+    <section class="actions">
+      <button id="btnM3Start" class="action primary">开始游戏</button>
+      <div class="action-row">
+        <button id="btnM3Seal" class="action seal">封罐结算<small>空格 · 仅待机</small></button>
+        <button id="btnM3Pause" class="action pause">暂停<small>P / Esc · 仅待机</small></button>
+      </div>
+      <button id="btnM3Emergency" class="action danger">紧急停止<small>X</small></button>
+    </section>
+
+    <footer class="tip">
+      规则书 v1 · 8×8 · 五色三消 · 糖度 H 0–100（超过 100 溢罐）· 累计回甘 G · 特殊糖：直线 / 炸弹 / 彩虹。<br>
+      点选或拖动交换相邻两格；空格=封罐结算（仅待机）；P/Esc=暂停与继续（仅待机）；X 或红色按钮=紧急停止。慢品模式无落子计时；焦糖模式待机每步限时 10 秒。离开页面、失去焦点、断链或开始声控采集会立即三路归零并中止本局。
+    </footer>
+  </div>
+  <script src="/desktop-assets/game_bridge.js"></script>
+<script src="match3.js"></script>
+</body>
+</html>

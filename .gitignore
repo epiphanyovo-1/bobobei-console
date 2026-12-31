@@ -6,3 +6,5 @@ __pycache__/
 .runtime/
 screenshots/
 test-results/
+/build_desktop/
+/dist_desktop/

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2a0819">
+<title>啵啵贝 · 寸止游戏</title>
+<meta name="description" content="啵啵贝寸止游戏 · 女性向。跟着节拍，把控制交给 TA。">
+<link rel="stylesheet" href="styles.css?v=24">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='38' fill='%23ff7d95'/></svg>">
+<style>
+/* Android WebView 手机端紧凑适配：按钮不贴边、不裁切，缩短中段留白 */
+/* 游戏页只占上方紧凑高度；开始页/结算页仍保持 920dp 视口可滚动 */
+.game-view { height: 100%; bottom: auto; }
+/* 开始页改为普通块级滚动，修复 flex + margin:auto 下 scrollHeight 不增长、无法下滑的问题 */
+#view-start { overflow-y: auto !important; padding: 12px 12px 24px !important; box-sizing: border-box; }
+#view-start.active { display: block !important; }
+#view-start .start-card { width: 100% !important; max-width: 560px !important; margin: 0 auto !important; box-sizing: border-box; }
+/* 指示词/第四声弹窗：固定高度并让中间列表可靠滚动（原生 WebView 已禁止外层 ScrollView 抢触摸） */
+.word-modal { align-items: flex-start; padding-top: 18px; padding-bottom: 18px; }
+.word-modal-card { height: 550px; max-height: calc(100vh - 36px); }
+.word-groups { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; padding-bottom: 10px; }
+#settlementSummary { font-size: 11px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settle-row { flex: none; padding: 10px 12px; border-radius: 16px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); display: flex; flex-direction: column; gap: 8px; }
+.settle-title { display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800; letter-spacing: .1em; color: #ffd3df; }
+.settle-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.settle-dot.suction { background: #ff8fb2; box-shadow: 0 0 8px rgba(255,143,178,.55); }
+.settle-dot.vibration { background: #ffcf8a; box-shadow: 0 0 8px rgba(255,207,138,.5); }
+.settle-dot.electric { background: #8fc7ff; box-shadow: 0 0 8px rgba(143,199,255,.5); }
+.settle-field { display: flex; align-items: center; gap: 9px; font-size: 12px; color: rgba(255,255,255,.62); }
+.settle-field > span { flex: none; width: 30px; }
+.settle-field input[type="range"] { flex: 1; min-width: 0; accent-color: #ff8fb2; height: 22px; }
+.settle-field b { flex: none; width: 48px; text-align: right; font-size: 12.5px; color: #fff; font-variant-numeric: tabular-nums; }
+.result-settlement { margin: 12px auto 2px; max-width: 430px; padding: 11px 14px; border-radius: 18px; background: rgba(255,127,168,.10); border: 1px solid rgba(255,180,205,.35); text-align: center; }
+.result-settlement.hidden { display: none !important; }
+.rs-head { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 800; letter-spacing: .12em; color: #ffd3df; }
+.rs-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff8fb2; box-shadow: 0 0 10px rgba(255,143,178,.8); animation: rsPulse 1s ease-in-out infinite; }
+@keyframes rsPulse { 0%,100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+.rs-timers { margin-top: 6px; font-size: 12.5px; color: #fff; font-variant-numeric: tabular-nums; min-height: 17px; }
+.rs-hint { margin-top: 5px; font-size: 11px; color: rgba(255,255,255,.55); line-height: 1.45; }
+@media (max-width: 480px) {
+  .game-view { padding-left: 12px; padding-right: 12px; padding-bottom: 8px; }
+  .topbar { height: 58px; padding-top: 12px; }
+  .timer span { font-size: 23px; }
+  .mode-pill { top: 10px; padding: 5px 10px; font-size: 11.5px; }
+  .center-stage { padding-top: 2px; padding-bottom: 2px; }
+  .big-word { font-size: clamp(52px, min(17vh, 17vw), 96px); }
+  .meta { font-size: 13px; margin-top: 4px; }
+  .flavor { margin-top: 8px; font-size: 15px; line-height: 1.45; max-width: 92vw; }
+  .accent-line { margin: 8px auto 6px; }
+  .edges { font-size: 12px; }
+  .controls { gap: 6px; padding-bottom: 4px; }
+  .row-btns { gap: 6px; }
+  .pill-btn { height: 44px; font-size: 17px; }
+  .hint { font-size: 11px; line-height: 1.25; min-height: 0; }
+  .speed-row { gap: 7px; }
+  .bpm-read { font-size: 12px; }
+  .bpm-read b { font-size: 18px; }
+  .sprint { padding: 0 10px; font-size: 12px; height: 32px; }
+  .edge-btn { min-height: 54px; margin-top: 4px; padding: 6px 16px; }
+  .edge-btn span { font-size: 20px; }
+}
+</style>
+</head>
+<body data-theme="menu">
+
+<!-- 背景 -->
+<div class="bg" aria-hidden="true">
+  <span class="orb o1"></span>
+  <span class="orb o2"></span>
+  <span class="orb o3"></span>
+  <span class="orb o4"></span>
+  <span class="grain"></span>
+</div>
+
+<!-- 紧急停止：任何时候立即停掉一切并返回主页 -->
+<button class="emergency-btn hidden" id="btnEmergency" type="button" title="立即停止并返回主页">
+  <span class="urg-icon" aria-hidden="true">■</span><span>紧急停止</span>
+</button>
+
+<!-- ============ 开始页 ============ -->
+<section id="view-start" class="view start-view active">
+  <button class="beat-picker-btn" id="openBeatModal" type="button" title="试听并挑选第四声「哒」">
+    <span class="bp-note" aria-hidden="true">♪</span><span>第四声试听</span>
+  </button>
+  <div class="start-card">
+    <div class="brand-row"><span class="brand-dot"></span>FEMME · 女性向 · 18+</div>
+    <h1 class="start-title">啵啵贝<span>寸止游戏</span></h1>
+    <p class="start-sub">把节奏交给 TA，把忍耐留给自己。</p>
+
+    <div class="start-panel">
+      <div class="setting-group">
+        <p class="panel-label">时间</p>
+        <div class="dur-chips" id="durChips">
+          <button class="chip" type="button" data-min="3">3 分钟</button>
+          <button class="chip" type="button" data-min="5">5 分钟</button>
+          <button class="chip selected" type="button" data-min="10">10 分钟</button>
+          <button class="chip" type="button" data-min="15">15 分钟</button>
+          <button class="chip" type="button" data-min="20">20 分钟</button>
+          <button class="chip" type="button" data-min="30">30 分钟</button>
+          <button class="chip" type="button" data-min="custom">自己决定</button>
+          <button class="chip" type="button" data-min="random">随机</button>
+        </div>
+        <div class="inline-inputs hidden" id="customMinRow">
+          <span>自定义</span>
+          <input type="number" id="customMin" min="1" max="120" value="12" inputmode="numeric">
+          <span>分钟（1–120）</span>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <p class="panel-label">难度</p>
+        <div class="dur-chips" id="difficultyChips">
+          <button class="chip" type="button" data-diff="easy">简单</button>
+          <button class="chip selected" type="button" data-diff="normal">普通</button>
+          <button class="chip" type="button" data-diff="hard">困难</button>
+          <button class="chip" type="button" data-diff="oni">鬼</button>
+        </div>
+        <p class="setting-hint" id="difficultyHint"></p>
+      </div>
+
+      <div class="setting-group">
+        <p class="panel-label">最后</p>
+        <div class="dur-chips" id="endingChips">
+          <button class="chip selected" type="button" data-ending="lottery">抽选</button>
+          <button class="chip" type="button" data-ending="allow">一定允许</button>
+          <button class="chip" type="button" data-ending="deny">一定憋着</button>
+          <button class="chip" type="button" data-ending="handsfree">放手高潮</button>
+          <button class="chip" type="button" data-ending="continuous">连续（不限次数）</button>
+          <button class="chip" type="button" data-ending="extension">延长战</button>
+        </div>
+        <p class="setting-hint" id="endingHint"></p>
+      </div>
+
+      <div class="setting-group">
+        <button class="word-picker-btn" id="openWordModal" type="button">
+          <span class="wp-label">指示词</span>
+          <span class="wp-summary" id="wordPickerSummary">已选 13 / 13</span>
+          <span class="wp-cta">自选 <i>›</i></span>
+        </button>
+      </div>
+
+      <div class="setting-group">
+        <button class="word-picker-btn" id="openSettlementModal" type="button">
+          <span class="wp-label">结算强度</span>
+          <span class="wp-summary" id="settlementSummary">吮60/10s · 震30/10s · 电0/0s</span>
+          <span class="wp-cta">自选 <i>›</i></span>
+        </button>
+      </div>
+
+      <button class="cta" id="startBtn" type="button">开始<small>仅限 18 岁以上 · 请确认已成年</small></button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 游戏页 ============ -->
+<section id="view-game" class="view game-view" data-mode="auto">
+  <header class="topbar">
+    <div class="timer">剩余时间 <span id="timeLeft">10:00</span></div>
+    <div class="topline"><i id="timeDot"></i></div>
+    <button class="mode-pill" id="modePill" type="button" title="点击回到自动控制">
+      <span class="mode-dot"></span><span id="modeText">自动</span>
+    </button>
+  </header>
+
+  <main class="center-stage">
+    <div class="ghost-word" id="ghostWord" aria-hidden="true">开始</div>
+    <h1 class="big-word" id="bigWord">开始</h1>
+    <div class="beat-bars" id="beatBars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="meta" id="metaLine">快速 · 100 拍/分</p>
+    <p class="flavor" id="flavorLine">跟着节拍来，很好……</p>
+    <div class="accent-line"></div>
+    <p class="edges" id="edgesLine">忍住 0 次</p>
+  </main>
+
+  <footer class="controls">
+    <div class="row-btns">
+      <button class="pill-btn active" id="btnContinue" type="button">开始</button>
+      <button class="pill-btn" id="btnSlower" type="button">慢一点</button>
+      <button class="pill-btn" id="btnStop" type="button">停</button>
+    </div>
+    <p class="hint" id="hintLine">TA 在带你，想自己来就点上面</p>
+
+    <div class="speed-row">
+      <div class="slider-wrap">
+        <input type="range" id="bpmSlider" min="60" max="150" step="1" value="100" aria-label="节奏速度（拍/分）">
+      </div>
+      <span class="bpm-read"><b id="bpmVal">100</b> 拍/分</span>
+      <button class="sprint" id="btnSprint" type="button"><span>⚡</span> 冲刺</button>
+    </div>
+
+    <button class="edge-btn" id="btnEdge" type="button">
+      <span id="edgeLabel">我快到了</span>
+    </button>
+  </footer>
+</section>
+
+<!-- ============ 结果页 ============ -->
+<section id="view-result" class="view result-view">
+  <div class="result-card">
+    <p class="result-kicker" id="resKicker">时间到</p>
+
+    <!-- 抽选动画（仅「最后：抽选」出现） -->
+    <div class="draw-stage hidden" id="drawStage" data-draw="drawing">
+      <div class="draw-machine" id="drawMachine">
+        <div class="draw-card">
+          <span class="draw-tag" id="drawTag">抽选中</span>
+          <div class="draw-reel" id="drawReel">？</div>
+        </div>
+      </div>
+      <p class="draw-caption" id="drawCaption">正在为你抽取……</p>
+    </div>
+
+    <h1 class="result-title" id="resTitle" data-result="allow">可以了</h1>
+    <p class="result-flavor" id="resFlavor"></p>
+
+    <!-- 抽选奖励结算 -->
+    <div class="reward-box hidden" id="rewardBox" data-result="allow">
+      <div class="reward-left">
+        <span class="reward-label" id="rewardLabel">抽选奖励</span>
+        <span class="reward-note" id="rewardNote"></span>
+      </div>
+      <b class="reward-value" id="rewardValue">可以了</b>
+    </div>
+
+    <div class="result-stats" id="resultStats">
+      <div><b id="resTime">00:00</b><span>坚持时长</span></div>
+      <div><b id="resEdges">0</b><span>忍住次数</span></div>
+      <div><b id="resRate">70%</b><span>最终许可率</span></div>
+    </div>
+    <div class="result-settlement hidden" id="resultSettlement">
+      <div class="rs-head"><span class="rs-dot"></span><span id="resultSettlementTitle">结算中</span></div>
+      <div class="rs-timers" id="resultSettlementTimers"></div>
+      <div class="rs-hint">结算期间可点击左上角「紧急停止」立即停止并返回设置</div>
+    </div>
+    <button class="cta hidden" id="extendBtn" type="button">延长战<small>+3 分钟 · 忍住次数保留</small></button>
+    <button class="cta hidden" id="againBtn" type="button">再来一次<small>连续模式 · 同样的设置</small></button>
+    <button class="link-btn" id="backStartBtn" type="button">回到设置</button>
+  </div>
+</section>
+
+<!-- ============ 自选指示词弹窗 ============ -->
+<div class="word-modal hidden" id="wordModal" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
+  <div class="word-modal-backdrop" id="wordModalBackdrop"></div>
+  <div class="word-modal-card">
+    <div class="word-modal-head">
+      <div>
+        <p class="word-modal-kicker">自选指示词</p>
+        <h2 class="word-modal-title" id="wordModalTitle">编辑你的指示词</h2>
+      </div>
+      <button class="word-modal-close" id="wordModalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="word-modal-desc">点文字可直接编辑主句与副文案；左边勾选决定是否出现；<b>♩ 数字</b> 选择这条指示词的<b>节拍频率</b>（60–150 拍/分，游戏里轮到它就按这个 BPM 走）；右边分别调节<b>吮吸 / 震动 / 电击</b>强度（0–100）。每组底部可<b>新增自定义指示词</b>，自定义词右侧 <b>×</b> 可删除；至少保留 1 条启用词。</p>
+    <div class="word-groups" id="wordGroups"></div>
+    <div class="word-modal-foot">
+      <button class="mini-btn" id="wordSelectAll" type="button">全选</button>
+      <button class="mini-btn" id="wordRestore" type="button">重置强度</button>
+      <span class="word-count" id="wordCount">已选 13 / 13</span>
+      <button class="cta word-modal-done" id="wordDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 结算强度设置弹窗 ============ -->
+<div class="word-modal hidden" id="settlementModal" role="dialog" aria-modal="true" aria-labelledby="settlementModalTitle">
+  <div class="word-modal-backdrop" id="settlementModalBackdrop"></div>
+  <div class="word-modal-card">
+    <div class="word-modal-head">
+      <div>
+        <p class="word-modal-kicker">结算设置</p>
+        <h2 class="word-modal-title" id="settlementModalTitle">结算强度与持续时间</h2>
+      </div>
+      <button class="word-modal-close" id="settlementModalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="word-modal-desc">抽选结算奖励为<b>「可以了」</b>（以及其他允许结算）后，立即按下列强度与持续时间开始结算；某一路强度或时长设为 0 即不输出该路；到点自动停止。<b>结算期间点左上角「紧急停止」可立即停止并返回设置页。</b></p>
+    <div class="word-groups settlement-list" id="settlementList">
+      <div class="settle-row" data-ch="suction">
+        <div class="settle-title"><span class="settle-dot suction"></span>吮吸</div>
+        <div class="settle-field"><span>强度</span><input type="range" id="settleSuctionStrength" min="0" max="100" step="1" value="60"><b id="settleSuctionStrengthVal">60</b></div>
+        <div class="settle-field"><span>持续</span><input type="range" id="settleSuctionDuration" min="0" max="120" step="1" value="10"><b id="settleSuctionDurationVal">10 秒</b></div>
+      </div>
+      <div class="settle-row" data-ch="vibration">
+        <div class="settle-title"><span class="settle-dot vibration"></span>震动</div>
+        <div class="settle-field"><span>强度</span><input type="range" id="settleVibrationStrength" min="0" max="100" step="1" value="30"><b id="settleVibrationStrengthVal">30</b></div>
+        <div class="settle-field"><span>持续</span><input type="range" id="settleVibrationDuration" min="0" max="120" step="1" value="10"><b id="settleVibrationDurationVal">10 秒</b></div>
+      </div>
+      <div class="settle-row" data-ch="electric">
+        <div class="settle-title"><span class="settle-dot electric"></span>电击</div>
+        <div class="settle-field"><span>强度</span><input type="range" id="settleElectricStrength" min="0" max="100" step="1" value="0"><b id="settleElectricStrengthVal">0</b></div>
+        <div class="settle-field"><span>持续</span><input type="range" id="settleElectricDuration" min="0" max="120" step="1" value="0"><b id="settleElectricDurationVal">0 秒</b></div>
+      </div>
+    </div>
+    <div class="word-modal-foot">
+      <button class="mini-btn" id="settlementReset" type="button">重置默认</button>
+      <span class="word-count">强度 0–100 · 时长 0–120 秒</span>
+      <button class="cta word-modal-done" id="settlementDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 第四声「哒」试听 / 选择弹窗 ============ -->
+<div class="word-modal hidden" id="beatModal" role="dialog" aria-modal="true" aria-labelledby="beatModalTitle">
+  <div class="word-modal-backdrop" id="beatModalBackdrop"></div>
+  <div class="word-modal-card beat-card">
+    <div class="word-modal-head">
+      <div>
+        <p class="word-modal-kicker">节拍器 · 第四声</p>
+        <h2 class="word-modal-title" id="beatModalTitle">挑一个你喜欢的「哒」</h2>
+      </div>
+      <button class="word-modal-close" id="beatModalClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="word-modal-desc">点一下即刻试听并选中；游戏里每四拍响一次「咚 · 咚 · 咚 · 哒」。可以反复点、反复对比。</p>
+    <div class="da-list" id="daList"></div>
+    <div class="beat-modal-foot">
+      <button class="mini-btn" id="daAuditionBar" type="button">▶ 四拍试听</button>
+      <span class="da-current" id="daCurrent">当前：电子滴答</span>
+      <button class="cta word-modal-done" id="beatDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti" id="confetti" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/desktop-assets/edgeing_bridge.js"></script>
+<script src="app.js?v=24"></script>
+</body>
+</html>

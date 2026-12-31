@@ -1,0 +1,6 @@
+﻿Upstream project: AMRITO-KUNDU/Flappy-bird
+URL: https://github.com/AMRITO-KUNDU/Flappy-bird
+License: MIT (Copyright (c) 2026; see LICENSE-upstream.txt)
+Commit: a72bc3178108920da3a5c6d61a4ea2a773b4ddd6
+Files reused/adapted: src/game.js physics structure (gravity, jump impulse, bird rotation, pipe spawn/speed/gap, collision and scoring), canvas scene/palette (sky, green pipes, scrolling ground, bird body/wing/eye/beak drawing), src/style.css retro canvas presentation.
+Adaptation: rewritten as a self-contained WebView game for 啵啵贝 Pro; added stump idle, standard/hardcore modes, glide landing, height-driven suction (0.4s smoothing + 250ms send), cloud waves, vibration pulses, burst 2Hz/current windows, native bridge and tests; removed upstream shop, coins, power-ups, weather, pause and music.
