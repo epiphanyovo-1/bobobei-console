@@ -957,6 +957,28 @@ class MainActivity : AppCompatActivity() {
         onSeek(seekTraditionalElectricStrength) { applyTraditionalConfigFromUi() }
         onSeek(seekTraditionalSuctionFreq) { applyTraditionalConfigFromUi() }
         onSeek(seekTraditionalVibrationFreq) { applyTraditionalConfigFromUi() }
+        // 竖排强度条是 rotation=270 的横向 SeekBar：拖动方向在屏幕上表现为竖向，
+        // 默认会被外层 ScrollView 当成翻页手势抢走。触摸期间禁止外层拦截，松手/取消后恢复可翻页。
+        val verticalBars = listOf(
+            seekTraditionalSuctionStrength,
+            seekTraditionalVibrationStrength,
+            seekTraditionalElectricStrength,
+        )
+        verticalBars.forEach { bar ->
+            bar.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        rootScroll.requestDisallowInterceptTouchEvent(true)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_OUTSIDE -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                        rootScroll.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                false
+            }
+        }
         checkTraditionalPresetElectric.setOnCheckedChangeListener { _, _ -> applyTraditionalConfigFromUi() }
         btnTraditionalCustomTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.CUSTOM) }
         btnTraditionalPresetTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.PRESET) }

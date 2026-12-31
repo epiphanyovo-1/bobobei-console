@@ -1,5 +1,22 @@
 # 更新日志
 
+## v1.2.11 · 传统模式竖排强度条滑动修复（整合于 v1.2.1 Release）
+
+> 版本：`1.2.11`（`versionCode 21`）
+> 状态：直接整合进 GitHub Release **v1.2.1**（tag 仍为 v1.2.1，主 APK 资产更新为 `BoboBei-Console-1.2.11-debug.apk`）
+
+### 🐛 修复
+- 传统模式「自定义模式」的吮吸 / 震动 / 电击三根竖排强度条与外层页面翻页滚动冲突。
+- 根因：三根竖条是 `rotation=270` 的横向 SeekBar，在屏幕上拖动表现为竖向，会被外层 ScrollView 当成翻页手势拦截。
+- 修复：为三根竖条设置触摸监听，`ACTION_DOWN / ACTION_MOVE` 时对父容器和 `rootScroll` 调用 `requestDisallowInterceptTouchEvent(true)`，`ACTION_UP / ACTION_CANCEL / ACTION_OUTSIDE` 时恢复；仅影响这三根竖条，空白区域上下滑动仍正常翻页。
+
+### 📦 版本信息
+- 应用版本：`v1.2.11`；`versionCode`：`21`
+- 安装包：`android/apk/BoboBei-Console-1.2.11-debug.apk`
+- 大小：16,710,416 字节
+- SHA256：`ECFCD59DF65061173213DA59E5C69E4A80FCED8F6C98862EF5DF0A31309A536C`
+- 全量功能包含：底部「战绩」页签与本地持久化战绩、App 内更新；桌面版 Beta v1.2.01 资产继续保留在同一 Release。
+
 ## v1.2.1 · 战绩记录
 
 > 版本：`1.2.1`（`versionCode 20`）
