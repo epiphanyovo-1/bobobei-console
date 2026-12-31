@@ -14,9 +14,11 @@
 | --- | --- |
 | ![设置](docs/android-v130-heart-settings.png) | ![运行](docs/android-v130-heart-active.png) |
 
-> **💻 Windows 桌面版 Beta（v1.2.01）：** [BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-Desktop-v1.2.01-beta.exe)
+> **💻 Windows 桌面版 v1.3.0 Beta** · [BoboBei-Console-Desktop-v1.3.0-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.3.0/BoboBei-Console-Desktop-v1.3.0-beta.exe)
 >
-> 20,512,999 字节 · SHA256 `303BE90A856DDED1E635856BF23DBFC5682C3A47F1F637353670B75F7CE5D9E9` · 声控台 / 寸止模式 / 传统模式 / 小游戏设置 / 检查更新 · **Beta 测试版**，详见 [DESKTOP.md](DESKTOP.md)
+> 新增心动模式与本机战绩，优化桌面布局。详见 [桌面版说明](DESKTOP.md)。
+>
+> 21,566,096 字节 · SHA-256 `ff4df15769e104785923cd962de68be9a59cc51c251831c28bb084b4ecca5625`
 
 > **📝 使用反馈问卷：[点击填写反馈问卷](https://wj.qq.com/s2/29247717/l460/)** 
 >

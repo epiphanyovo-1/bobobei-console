@@ -100,10 +100,10 @@
     const dev = state.device || {};
     if (dev.connected) {
       dot.className = 'conn-dot ' + (dev.simulated ? 'sim' : 'ok');
-      text.textContent = dev.simulated ? '模拟设备已就绪（不会真正发蓝牙指令）' : ('已连接 · ' + (dev.name || dev.address || '啵啵贝'));
+      text.textContent = dev.simulated ? '模拟设备 · 无硬件输出' : ('已连接 · ' + (dev.name || dev.address || '啵啵贝'));
     } else {
       dot.className = 'conn-dot bad';
-      text.textContent = '设备未连接 · 点击前往声控台连接';
+      text.textContent = '设备未连接';
     }
   }
 
@@ -119,6 +119,160 @@
   }
 
   // ------------------------------------------------------------------ 导航
+  const recordsUrl = '/api/desktop/records';
+  async function loadRecords(clear=false) {
+    try {
+      const {records,persisted} = await api(recordsUrl,{method:clear?'DELETE':'GET'});
+      const list=$('recordRows');
+      list.replaceChildren();
+      $('clearRecords').disabled=!records.length;
+      $('historySummary').textContent=records.length+' 条记录  ·  '+(persisted?'仅保存在本机，最多保留 1,000 条':'写入失败，请检查本地目录权限');
+      for (const r of records) {
+        const tr=document.createElement('tr');
+        const seconds=Math.floor(r.durationMs/1000);
+        const duration=seconds<1?'不足 1 秒':seconds<60?seconds+' 秒':Math.floor(seconds/60)+' 分 '+seconds%60+' 秒';
+        for (const text of [new Date(r.time).toLocaleString('zh-CN',{hour12:false}), r.project,duration,r.outcome]) {
+          const td=document.createElement('td');
+          td.textContent=text;
+          tr.append(td);
+        }
+        list.append(tr);
+      }
+      $('recordEmpty').hidden=!!records.length;
+    } catch(e) { $('historySummary').textContent=e.message; }
+  }
+  $('clearRecords').onclick=()=>{ $('clearPrompt').returnValue=''; $('clearPrompt').showModal(); };
+  $('clearPrompt').onclose=()=>{ if ($('clearPrompt').returnValue==='clear') loadRecords(true); };
+
+  const heart=$('heartWindow'), warn=$('heartWarning');
+  let session=0, heartBusy=false, demo=false, playing=false, poll=null, cooldown=0;
+  const hr=(cmd,body={})=>api('/api/desktop/heart/'+cmd,{method:'POST',body,keepalive:cmd==='leave'||cmd==='stop'});
+  const message=text=>{ $('heartMessage').textContent=text; };
+  const palette=['#69d7be','#f3b466','#c49bff'];
+  ['吮吸','震动','电流'].forEach((name,i)=>{
+    const title='<b style="--dot:'+palette[i]+'" class="channel">'+name+'</b>';
+    $('channels').insertAdjacentHTML('beforeend',title+['基础','上限'].map((key,j)=>
+      '<input type="number" required id="h'+(2*i+j)+'" min="0" max="'+(i===2?15:100)+'" aria-label="'+name+key+'">').join(''));
+    $('meters').insertAdjacentHTML('beforeend','<div class="row">'+title+'<span id="meter'+i+'"></span></div><progress id="bar'+i+'" style="accent-color:'+palette[i]+'" value="0" max="100"></progress>');
+  });
+  function showHeart(r) {
+    const ended=playing&&!r.running;
+    playing=r.running;
+    if(ended) {
+      cooldown=Date.now()+1500;
+      message(r.message||'已停止');
+    }
+    $('bpm').textContent=r.bpm||'—';
+    $('bandState').textContent=r.sensor;
+    $('bandSetup').hidden=playing||demo;
+    $('demoBox').hidden=!demo;
+    $('heartForm').hidden=playing;
+    $('timerBox').hidden=$('meters').hidden=$('stopHeart').hidden=!playing;
+    $('startHeart').hidden=playing;
+    $('startHeart').disabled=heartBusy||Date.now()<cooldown;
+    if(playing) {
+      $('countdown').textContent=[Math.floor(r.remain/60), r.remain%60].map(i=>String(i).padStart(2,'0')).join(':');
+      $('heartOrigin').textContent='起始 '+r.origin+' bpm   ·   '+r.config[7]+' bpm 停止';
+      r.levels.forEach((n,i)=>{
+        const cap=r.config[2*i+1];
+        $('meter'+i).textContent=cap?n+' / '+cap:'已关闭';
+        $('bar'+i).value=cap?100*n/cap:0;
+      });
+    }
+  }
+  async function watchHeart(id) {
+    if(id!==session||!heart.open)return;
+    try {
+      if(!heartBusy){
+        if(demo)await hr('demo',{bpm:Number($('demoRate').value)});
+        if(id!==session||!heart.open)return;
+        const previous=playing;
+        const r=await hr('state',{active:playing&&!document.hidden});
+        if(id===session&&!heartBusy&&previous===playing)showHeart(r);
+      }
+    } catch(e){ if(id===session)message('本机服务连接中断，请检查设备并手动关机'); }
+    if(id===session)poll=setTimeout(()=>watchHeart(id),400);
+  }
+  $('heartCard').onclick=()=>{warn.returnValue='';warn.showModal();};
+  warn.onclose=async()=>{
+    if(warn.returnValue!=='continue')return;
+    const id=++session;
+    $('bandSetup').hidden=$('demoBox').hidden=true;
+    $('meters').hidden=$('timerBox').hidden=$('stopHeart').hidden=true;
+    $('heartForm').hidden=$('startHeart').hidden=false;
+    message('');heart.showModal();
+    $('bands').replaceChildren();
+    $('startHeart').disabled=true;
+    $('bpm').textContent='—';
+    $('demoRate').value=80;
+    $('demoValue').textContent='80';
+    try {
+      const r=await hr('state');
+      if(id!==session)return;
+      demo=r.simulate;
+      r.config.forEach((v,i)=>$('h'+i).value=v);
+      showHeart(r);
+      if(!r.connected)message('请先在声控台连接设备');
+      watchHeart(id);
+    }catch(e){ message(e.message); }
+  };
+  $('demoRate').oninput=e=>$('demoValue').textContent=e.target.value;
+  $('bandScan').onclick=async()=>{
+    const id=session;
+    $('bands').replaceChildren();
+    $('bandScan').disabled=true;
+    message('正在搜索附近的心率广播…');
+    try {
+      const r=await hr('scan');
+      if(id!==session)return;
+      message(r.devices.length?'请选择手环':'未找到广播，请检查手环设置');
+      for(const device of r.devices){
+        const b=document.createElement('button');
+        b.className='btn';b.textContent=device.name;
+        b.onclick=async()=>{
+          $('bands').replaceChildren();
+          message('正在连接…');
+          try{await hr('connect',{address:device.address});if(id===session)message('');}
+          catch(e){if(id===session)message(e.message);}
+        };
+        $('bands').append(b);
+      }
+    }catch(e){if(id===session)message(e.message);}
+    finally{$('bandScan').disabled=false;}
+  };
+  $('heartForm').onsubmit=async e=>{
+    e.preventDefault();
+    if(heartBusy||playing||Date.now()<cooldown)return;
+    const id=session;
+    const config=Array.from({length:8},(_,i)=>$('h'+i).valueAsNumber);
+    heartBusy=true; $('startHeart').disabled=true; message('');
+    try {
+      const r=await hr('start',{config});
+      if(id===session)showHeart(r);
+      else await hr('stop');
+    }catch(e){if(id===session)message(e.message);}
+    finally{heartBusy=false;}
+  };
+  $('stopHeart').onclick=async()=>{
+    heartBusy=true;
+    try{showHeart(await hr('stop'));}
+    catch(e){message('无法确认停止，请立即用设备电源键关机');}
+    finally{heartBusy=false;}
+  };
+  function leaveHeart(){
+    if(!heart.open)return;
+    session++;clearTimeout(poll);
+    playing=false;
+    heart.close();
+    hr('leave').catch(()=>alert('无法确认归零，请检查设备电源'));
+  }
+  $('leaveHeart').onclick=leaveHeart;
+  heart.oncancel=e=>{e.preventDefault();leaveHeart();};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveHeart();});
+  window.addEventListener('pagehide',leaveHeart);
+  window.addEventListener('blur',()=>{if(heart.open&&(playing||heartBusy))leaveHeart();});
+
+
   function switchTab(name) {
     if (name === currentTab) return;
     // 离开任何桌面输出页面前归零
@@ -134,6 +288,10 @@
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
     ensureFrame(name);
+    if(name==="records") {
+      loadRecords();
+      setTimeout(()=>{ if(currentTab==='records')loadRecords(); },400);
+    }
   }
 
   function ensureFrame(name) {
@@ -434,8 +592,8 @@
     if (gameKey === 'game') {
       return '上限 吮' + cfg.maxSuction + ' / 震' + cfg.maxVibration + ' / 电' + cfg.maxElectric + ' · 惩罚 ' + cfg.penaltyPercent + '% × ' + cfg.penaltySeconds + 's';
     }
-    const elec = cfg.electricEnabled ? ('电' + cfg.cElectric) : '电关';
-    const base = 'D吸' + cfg.dSuction + '/P吸' + cfg.pSuction + ' · D震' + cfg.dVibration + '/P震' + cfg.pVibration + ' · ' + elec;
+    const elec = cfg.electricEnabled ? ('电' + cfg.cElectric) : '电流关闭';
+    const base = '吮吸 ' + cfg.dSuction + ' / ' + cfg.pSuction + '   ·   震动 ' + cfg.dVibration + ' / ' + cfg.pVibration + '   ·   ' + elec;
     if (gameKey === 'snake') return base + ' · 惩罚' + cfg.penaltySeconds + 's';
     if (gameKey === 'match3') return base + ' · ' + (cfg.caramelMode ? '焦糖' : '慢品') + (cfg.inventoryBonus ? ' · 存货加成' : '');
     if (gameKey === 'flap') return (cfg.mode === 'hardcore' ? '硬核版' : '标准版') + ' · ' + base + ' · 爆表' + cfg.burstSeconds + 's';
@@ -736,7 +894,7 @@
       }
     });
     $('btnGameBack').addEventListener('click', () => leaveGameStage(false));
-    document.querySelectorAll('.game-card').forEach(c => c.addEventListener('click', (e) => {
+    document.querySelectorAll('.game-card[data-game]').forEach(c => c.addEventListener('click', (e) => {
       const gear = e.target.closest ? e.target.closest('.gc-gear') : null;
       if (gear) {
         e.preventDefault();
@@ -781,7 +939,15 @@
   }
 
   async function init() {
+    $('studioFrame').addEventListener('load',()=>{
+      const doc=$('studioFrame').contentDocument;
+      if(!doc)return;
+      const style=doc.createElement('link');
+      style.rel='stylesheet';style.href='/desktop-assets/studio.css';
+      doc.head.append(style);
+    });
     bind();
+    document.querySelector('[data-tab="studio"]').classList.add('active');
     ensureFrame('studio');
     updateConnPill();
     loadModes();

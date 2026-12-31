@@ -54,7 +54,7 @@ def is_newer(latest: str, current: str) -> bool:
 
 class DesktopUpdateManager:
     def __init__(self, current_version: str | None = None) -> None:
-        self.current_version = current_version or os.environ.get("BOBOBEI_DESKTOP_VERSION") or "1.2.01"
+        self.current_version = current_version or os.environ.get("BOBOBEI_DESKTOP_VERSION") or "1.3.0"
         self.info: dict[str, Any] | None = None
         self.status: dict[str, Any] = {
             "state": "idle",  # idle / downloading / ready / error / applying

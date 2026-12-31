@@ -1,14 +1,22 @@
-# 啵啵贝控制台 · Windows 桌面版（EXE）· **Beta 测试版**
+# 啵啵贝控制台 · Windows 桌面版 v1.3.0 Beta
 
-版本：`v1.2.01` · Windows 10/11 x64 · 单文件 EXE，无需安装 Python。
+[下载 Windows 10/11 x64 桌面版 Beta](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.3.0/BoboBei-Console-Desktop-v1.3.0-beta.exe) · 21,566,096 字节
 
-> **Beta 说明：** 桌面版为第一版移植 Beta，尚在测试中；Android 端功能更完整。桌面版的 Windows 蓝牙直连尚未在真实啵啵贝 Pro 上验证，首次真机测试请将设备离体、从低强度短时间开始并确保能按到机身电源键。
+SHA-256 `ff4df15769e104785923cd962de68be9a59cc51c251831c28bb084b4ecca5625`
 
-- GitHub Release 下载（随最新 v1.2.1 Release 提供，仍为 Beta v1.2.01）：[BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-Desktop-v1.2.01-beta.exe)
-- 文件大小：20,512,999 字节；SHA256：`303BE90A856DDED1E635856BF23DBFC5682C3A47F1F637353670B75F7CE5D9E9`
-- 更新源：桌面版「检查更新」读取 GitHub `/releases/latest` 中名称包含 `BoboBei-Console-Desktop` 的 `.exe` 资产（当前资产带 `-beta` 标记；版本号从文件名读取）。
+## 心动模式与战绩
 
-## 下载 / 运行
+**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** 仅限知情、自愿的成年人。心率数据可能延迟或失真，阈值不代表安全心率。断链后无法保证归零，请确保能随时使用设备电源键。
+
+1. 在声控台直连设备，停止已有输出。打开「小游戏 → 心动模式」，每次进入均需确认危险提示。
+2. 在手环上开启标准 BLE 心率广播，搜索并选择自己的手环，等待有效读数。当前使用标准心率服务 180D 和测量通知 2A37。网页桥接模式不支持心动模式。
+3. 分别设置基础和上限。吮吸、震动为 0–100，电流为 0–15 的短脉冲，默认关闭。时长 1–3600 秒，危险心率默认 150 bpm，最高 180 bpm。
+4. 达到阈值、心率中断 4 秒、控制界面失联 3 秒、到时或离开运行窗口会停止并请求归零。可随时点「紧急停止并归零」。
+5. 无需硬件体验时以 `--mode simulate` 启动，用模拟心率滑杆查看强度变化。
+
+「战绩」显示开始时间、项目、时长和结果。记录连接、声控、传统模式、寸止模式、小游戏及心动模式。最多保存最近 1,000 条，清空需要确认。数据位于 `%LOCALAPPDATA%\BoboBeiDesktop\play_records.json`，心动参数位于同目录的 `heart.json`。不保存心率采样，不与手机自动传输记录。
+
+## 运行
 
 `dist_desktop/BoboBei-Console-Desktop.exe`
 
@@ -36,15 +44,15 @@ BoboBei-Console-Desktop.exe --mode simulate
 | 声控台 | 完整复用原 PC 端：BLE 扫描/连接、手动三路、声控（本地音乐 / 麦克风 / 系统声音）、远程邀请 |
 | 寸止模式 | 移植 Android 端 Edgeing：节拍脉冲跟随 BPM、开始/慢一点/冲刺/停、我快到了/我忍住了、结算强度与允许后结算、紧急停止 |
 | 传统模式 | 40 个手册预设（250ms 包络播放），含电击类预设主动开启保护 |
-| 小游戏 | 打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力（Android 端游戏资源 + 桌面桥接）；**每款均有「⚙ 设置」弹窗，可自由调节强度、惩罚参数、游戏模式与开关** |
-| 检查更新 | 顶栏「⟳ 检查更新」按钮 + 启动时静默检查 GitHub Releases；发现新的桌面 EXE 后显示版本/说明/大小/SHA-256，点击下载 → 校验 → 退出并自动替换重启 |
+| 小游戏 | 打地鼠 / 贪吃蛇·体温 / 消消乐·回甘 / 扑翅·高度驱动 / 跳一跳·蓄力（Android 端游戏资源 + 桌面桥接）；**每款均有「设置」弹窗，可自由调节强度、惩罚参数、游戏模式与开关** |
+| 检查更新 | 顶栏「检查更新」按钮 + 启动时静默检查 GitHub Releases；发现新的桌面 EXE 后显示版本/说明/大小/SHA-256，点击下载 → 校验 → 退出并自动替换重启 |
 | 安全 | 桌面输出统一 3 秒租约，超时自动归零；离开模式、关闭窗口尝试归零；电击受本机上限限制（默认手动/桌面 30%，声控 15%） |
 
 ## 桌面版检查更新
 
-- 入口：右上角顶栏 **「⟳ 检查更新」**；启动约 1.4 秒后还会静默检查一次（只有发现更高版本才弹窗）。
+- 入口：右上角顶栏 **「检查更新」**；启动约 1.4 秒后还会静默检查一次（只有发现更高版本才弹窗）。
 - 更新源：默认请求 `https://api.github.com/repos/epiphanyovo-1/bobobei-console/releases/latest`；可用环境变量 `BOBOBEI_UPDATE_API` 指向镜像 / 本地测试服务。
-- 资产约定：在最新正式 Release 的 assets 中查找文件名包含 `BoboBei-Console-Desktop` 且以 `.exe` 结尾的安装包；版本号优先取文件名中的 `x.y.z`（如 `BoboBei-Console-Desktop-v1.2.02.exe`），没有则回退 Release tag。**当前 GitHub Release v1.2.0 只有 Android APK，没有桌面 EXE，因此首次点击会提示「未找到桌面版安装包资产」，这是正常现象；上传桌面 EXE 资产后即可检查/更新。**
+- 资产约定：在最新正式 Release 的 assets 中查找文件名包含 `BoboBei-Console-Desktop` 且以 `.exe` 结尾的安装包；版本号优先取文件名中的 `x.y.z`（如 `BoboBei-Console-Desktop-v1.2.02.exe`），没有则回退 Release tag。
 - 流程：检查 → 弹窗显示当前版本、最新版本、更新说明、大小、SHA-256 →「立即更新」→ 进度条下载到 `%LOCALAPPDATA%\BoboBeiDesktop\updates\BoboBei-Console-Desktop-update.exe` → 对照 Release asset `digest` 做 SHA-256 校验（缺失摘要直接拒绝自动更新；校验失败删除文件）→「立即安装并重启」→ 停止输出 → 程序退出 → 批处理更新助手（cmd.exe）等待进程退出后替换原 EXE 并带原启动参数重新启动。
 - 下载期间可关闭弹窗；更新助手只在点击「立即安装并重启」后启动。源码运行模式（`python desktop_main.py`）不会替换自身，会提示需在打包后的 EXE 中使用或手动下载。
 - 首次从旧桌面 EXE（没有检查更新功能的版本）升级时，需要手动下载一次新 EXE；之后的版本可直接使用 App 内更新。
@@ -52,7 +60,7 @@ BoboBei-Console-Desktop.exe --mode simulate
 
 ## 桌面版与 Android 端的差异（第一版）
 
-- 小游戏设置已对齐 Android 端配置模型，入口在每个小游戏卡片右上角「⚙ 设置」及游戏页顶部「⚙ 游戏设置」。配置保存在 `%LOCALAPPDATA%\BoboBeiDesktop\game_configs.json`，下次启动仍生效；新配置在下一局生效（保存时若该游戏页已打开会自动重载页面）。
+- 小游戏设置已对齐 Android 端配置模型，入口在每个小游戏卡片右上角「设置」及游戏页顶部「⚙ 游戏设置」。配置保存在 `%LOCALAPPDATA%\BoboBeiDesktop\game_configs.json`，下次启动仍生效；新配置在下一局生效（保存时若该游戏页已打开会自动重载页面）。
   - 打地鼠：吮吸最大强度、震动最大强度、电击最大强度（0–15 短脉冲）、惩罚强度比例（0–100%）、惩罚持续时间（5–120 秒）。
   - 贪吃蛇：D吸/P吸/D震/P震/C电、电击加罚开关、爆表惩罚时长。
   - 消消乐：D吸/P吸/D震/P震/C电、电击加罚开关、存货加成、焦糖模式（慢品 / 10 秒待机）。
@@ -86,7 +94,11 @@ BoboBei-Console-Desktop.exe --mode simulate
 
 日志：`%LOCALAPPDATA%\BoboBeiDesktop\desktop.log`
 
-## 验证记录
+## v1.3.0 验证
+
+38 项自动化测试通过。打包 EXE 在模拟设备模式下验证了警告、心率升降、达到阈值、定时、急停、离页停止、战绩读取和重启保留。Windows 原生窗口启动与关闭正常，蓝牙扫描完成，未发现可用手环。未验证实际手环及真实设备双连接。
+
+## 旧版验证记录
 
 - 原后端测试套件：35 项全部通过（`pytest -q`）。
 - 真实 EXE（PyInstaller 单文件，simulate 模式）启动成功，WebView2 窗口加载「声控台」并显示模拟设备已就绪。

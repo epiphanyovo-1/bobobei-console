@@ -280,6 +280,9 @@ class Studio:
                     with contextlib.suppress(Exception):
                         await client.ws.close(code=1011, message=b"slow client")
 
+    def track(self, key: str, name: str) -> None:
+        """DesktopStudio records completed sessions locally."""
+
     def _clear_audio_locked(self) -> None:
         self.audio_owner = None
         self.audio_by = None
@@ -468,7 +471,11 @@ class Studio:
         self._need(request, ("owner",))
         body = await _read_json(request, optional=True)
         mode = str(body.get("mode") or "desktop")[:32]
+        if mode == "heart":
+            raise ApiError(400, "请通过心动模式专用入口启动")
         async with self._control_lock:
+            if self.desktop_mode == "heart":
+                raise ApiError(409, "请先停止心动模式")
             if not self.transport.connected:
                 raise ApiError(409, "蓝牙尚未连接，请先到「声控台」连接啵啵贝（或使用模拟模式）", "device_offline")
             self._clear_audio_locked()
@@ -480,6 +487,7 @@ class Studio:
                 await self._broadcast_locked()
                 raise ApiError(502, self.device_warning, "init_failed")
             self.desktop_mode = mode
+            self.track("mode", getattr(self, "names", {}).get(mode, "桌面控制"))
             self.desktop_deadline = time.monotonic() + 3.0
             await self._broadcast_locked()
             return _ok(mode=mode, state=self.public_state())
@@ -492,7 +500,7 @@ class Studio:
         except ValueError as exc:
             raise ApiError(400, str(exc), "bad_request") from exc
         async with self._control_lock:
-            if not self.desktop_mode:
+            if not self.desktop_mode or self.desktop_mode == "heart":
                 raise ApiError(409, "桌面模式未启动", "not_started")
             if not self.transport.connected:
                 self._clear_desktop_locked()
@@ -800,6 +808,9 @@ class Studio:
             return
 
         async with self._control_lock:
+            if self.desktop_mode == "heart":
+                await self._send_error(client, "busy", "请先停止心动模式")
+                return
             if not self.transport.connected:
                 await self._send_error(client, "device_offline", "设备未连接，请先连接蓝牙玩具")
                 return
@@ -828,6 +839,9 @@ class Studio:
 
     async def _handle_audio_start(self, client: Client) -> None:
         async with self._control_lock:
+            if self.desktop_mode == "heart":
+                await self._send_error(client, "busy", "请先停止心动模式")
+                return
             if not self.transport.connected:
                 await self._send_error(client, "device_offline", "设备未连接，无法开启声控")
                 return
@@ -848,6 +862,7 @@ class Studio:
                 await self._send_error(client, "write_failed", message)
                 await self._broadcast_locked()
                 return
+            self.track("audio", "声控")
             self.audio_owner = client.client_id
             self.audio_by = client.name
             self.audio_deadline = time.monotonic() + float(self.settings.audio_lease_ttl)
@@ -1003,6 +1018,7 @@ class Studio:
                         self.transport.connected = False
                         self.engine.mark_disconnected()
                         self._clear_audio_locked()
+                        self._clear_desktop_locked()
                         self.device_warning = "蓝牙桥已离线。设备可能仍在运行，请立即检查并物理关机。"
                         await self._broadcast_locked()
                     log.info("蓝牙桥已断开")

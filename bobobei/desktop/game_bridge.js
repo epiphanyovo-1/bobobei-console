@@ -36,12 +36,28 @@
     sendAsync('/api/desktop/output', { suction: suction, vibration: vibration, electric: electric });
   }
 
+  let current = '', hits = 0;
+  function outcome() {
+    if(current === 'mole')return '最高连击 '+hits;
+    const app = {snake:window.BoboSnake, match3:window.BoboMatch3, flap:window.BoboFlap, jump:window.BoboJump}[current];
+    const r = app && app.getState && app.getState().result;
+    if(!r)return '本局结束';
+    if(r.type==='abort')return '中止 · '+(r.reason || '离开游戏');
+    const label = {molt:'蜕皮结算', cold:'受凉结束', burst:'爆表', close:'收手结算',
+      seal:current==='match3'?'封罐结算':'安全落地'}[r.type] || '本局结束';
+    const stats = {snake:'长度 '+(r.len||0)+' · 红 '+(r.red||0)+' / 金 '+(r.gold||0)+' / 冰 '+(r.ice||0),
+      match3:'糖度 '+(r.preH ?? r.H ?? 0)+' · 回甘 '+(r.G||0),flap:'穿过 '+(r.N||0)+' 管',jump:'第 '+(r.N||0)+' 跳'};
+    return label+' · '+stats[current];
+  }
   function stopOutput() {
-    requestSync('POST', '/api/desktop/stop', { mode: 'game' });
+    let result='本局结束';
+    try { result=outcome(); } catch(e) {}
+    requestSync('POST', '/api/desktop/stop', { mode:current, result });
   }
 
   function startMode(mode, failText) {
     const r = requestSync('POST', '/api/desktop/start', { mode: mode });
+    if (r && r.ok) { current=mode; hits=0; }
     return (r && r.ok) ? 'OK' : ((r && (r.message || r.error)) || failText || '启动失败');
   }
 
@@ -97,6 +113,7 @@
       if (!moleActive) return;
       const c = getConfig('mole');
       const comboValue = Math.max(1, Math.min(100, parseInt(combo, 10) || 1));
+      hits=Math.max(hits,Number(combo)||0);
       const pct = Math.min(100, comboValue * 5);
       moleHeld = {
         suction: round((c.maxSuction || 0) * pct / 100),
@@ -110,7 +127,7 @@
     onPenaltyEnd: function () {
       moleStopTicker();
       moleHeld = { suction: 0, vibration: 0, electric: 0 };
-      if (moleActive) sendAsync('/api/desktop/output', moleHeld);
+      if (moleActive) { moleActive = false; stopOutput(); }
     },
 
     getSnakeConfig: function () { return JSON.stringify(getConfig('snake')); },

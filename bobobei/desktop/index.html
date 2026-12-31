@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>啵啵贝控制台 · 桌面版</title>
   <link rel="stylesheet" href="/desktop-assets/desktop.css">
+  <link rel="stylesheet" href="/desktop-assets/refine.css">
 </head>
 <body>
   <header class="topbar">
@@ -22,22 +23,23 @@
       </div>
     </div>
     <div class="topbar-right">
-      <button class="update-btn" id="btnCheckUpdate" type="button" title="检查桌面版更新">⟳ 检查更新</button>
+      <button class="update-btn" id="btnCheckUpdate" type="button" title="检查桌面版更新">检查更新</button>
       <button class="conn-pill" id="connPill" type="button" title="点击打开声控台连接设备">
         <span class="conn-dot" id="connDot"></span><span id="connText">正在连接本地服务…</span>
       </button>
-      <span class="ver-pill">v1.2.01 · Windows</span>
+      <span class="ver-pill">v1.3.0 · Windows</span>
     </div>
   </header>
 
   <div class="app">
     <aside class="sidebar">
       <nav class="nav">
-        <button class="nav-btn" data-tab="studio" type="button"><span class="nav-ico">◎</span><span><b>声控台</b><small>连接设备 · 声控 · 手动</small></span></button>
-        <button class="nav-btn" data-tab="edgeing" type="button"><span class="nav-ico">✿</span><span><b>寸止模式</b><small>Edgeing · 节拍 · 结算</small></span></button>
-        <button class="nav-btn" data-tab="traditional" type="button"><span class="nav-ico">☰</span><span><b>传统模式</b><small>40 个手册预设</small></span></button>
-        <button class="nav-btn" data-tab="games" type="button"><span class="nav-ico">✦</span><span><b>小游戏</b><small>打地鼠 · 贪吃蛇 · 更多</small></span></button>
-        <button class="nav-btn" data-tab="about" type="button"><span class="nav-ico">ⓘ</span><span><b>关于 / 安全</b><small>桌面移植说明</small></span></button>
+        <button class="nav-btn" data-tab="studio" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4M8 6v12M13 3v18M18 7v10M22 10v4"/></svg></span><span><b>声控台</b><small>连接设备 · 声控 · 手动</small></span></button>
+        <button class="nav-btn" data-tab="edgeing" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3H19M5 21H19M7 3V7L17 17V21M17 3V7L7 17V21"/></svg></span><span><b>寸止模式</b><small>Edgeing · 节拍 · 结算</small></span></button>
+        <button class="nav-btn" data-tab="traditional" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4V20M12 4V20M20 4V20M2 8H6M10 16H14M18 10H22"/></svg></span><span><b>传统模式</b><small>40 个手册预设</small></span></button>
+        <button class="nav-btn" data-tab="games" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6H17Q21 6 22 17Q22 21 16 16H8Q2 21 2 17Q3 6 7 6ZM6 11H10M8 9V13M15 12h.1M18 10h.1"/></svg></span><span><b>小游戏</b><small>打地鼠 · 贪吃蛇 · 更多</small></span></button>
+        <button class="nav-btn" data-tab="records" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11A9 9 0 1 1 5 18M3 5V11H9M12 7V12L16 14"/></svg></span><span><b>战绩</b></span></button>
+        <button class="nav-btn" data-tab="about" type="button"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21A9 9 0 1 1 12.1 21ZM12 11V16M12 7V7.2"/></svg></span><span><b>关于与安全</b><small>桌面移植说明</small></span></button>
       </nav>
       <div class="side-tip">
         <b>使用顺序</b>
@@ -60,7 +62,7 @@
           <div class="trad-head">
             <div>
               <h1>传统模式 <span>TRADITIONAL</span></h1>
-              <p>来自 Android 端手册的 40 个强度节奏预设。选择即开始，切换或离开即归零；所有输出经「声控台」当前连接的同一台设备。</p>
+              <p>选择预设立即开始，再次点击或离开本页即可停止。</p>
             </div>
             <div class="trad-actions">
               <label class="optin"><input type="checkbox" id="electricOptIn"> <span>允许需要主动开启的电击模式</span></label>
@@ -81,14 +83,15 @@
         <div id="gameMenu" class="game-menu">
           <div class="page-head">
             <h1>小游戏 <span>MINI GAMES</span></h1>
-            <p>复用 Android 端的五款互动小游戏。游戏输出映射到当前连接的啵啵贝；桌面版使用默认参考标定，电击默认关闭。</p>
+            <p>开始前请在声控台连接设备。离开游戏时会停止输出。</p>
           </div>
           <div class="game-cards">
-            <button class="game-card" data-game="game" type="button"><span class="gc-ico">✦</span><b>打地鼠</b><small>连击越高，强度越高</small><em>无尽模式 · 惩罚 30 秒</em><span class="gc-cfg" id="gcCfg-game"></span><span class="gc-gear" data-gear="game" role="button" title="打地鼠设置">⚙ 设置</span></button>
-            <button class="game-card" data-game="snake" type="button"><span class="gc-ico">◉</span><b>贪吃蛇 · 体温</b><small>吃果子升温，别让温度爆表</small><em>惩罚 10 秒</em><span class="gc-cfg" id="gcCfg-snake"></span><span class="gc-gear" data-gear="snake" role="button" title="贪吃蛇设置">⚙ 设置</span></button>
-            <button class="game-card" data-game="match3" type="button"><span class="gc-ico">◆</span><b>消消乐 · 回甘</b><small>三消蓄力，连消释放波浪</small><em>回甘 / 焦糖模式</em><span class="gc-cfg" id="gcCfg-match3"></span><span class="gc-gear" data-gear="match3" role="button" title="消消乐设置">⚙ 设置</span></button>
-            <button class="game-card" data-game="flap" type="button"><span class="gc-ico">➤</span><b>扑翅 · 高度驱动</b><small>高度与穿管驱动吮吸强度</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-flap"></span><span class="gc-gear" data-gear="flap" role="button" title="扑翅设置">⚙ 设置</span></button>
-            <button class="game-card" data-game="jump" type="button"><span class="gc-ico">⇧</span><b>跳一跳 · 蓄力</b><small>蓄力跳跃，落地产生浪涌</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-jump"></span><span class="gc-gear" data-gear="jump" role="button" title="跳一跳设置">⚙ 设置</span></button>
+            <button class="game-card" id="heartCard" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21C-9 7 7-3 12 6C17-3 33 7 12 21ZM4 12H9L11 8L14 16L16 12H20"/></svg></span><b>心动模式</b><small>随手环心率变化调整强度</small><span class="gc-cfg">设置强度、时长和停止阈值</span></button>
+            <button class="game-card" data-game="game" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19H22M5 19V12A7 7 0 0 1 19 12V19M9 12V13M15 12V13M11 16H13"/></svg></span><b>打地鼠</b><small>连击越高，强度越高</small><em>无尽模式 · 惩罚 30 秒</em><span class="gc-cfg" id="gcCfg-game"></span><span class="gc-gear" data-gear="game" role="button" title="打地鼠设置">设置</span></button>
+            <button class="game-card" data-game="snake" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5H16A4 4 0 0 1 16 13H8A3 3 0 0 0 8 19H18M6 3V7H2V3Z"/></svg></span><b>贪吃蛇 · 体温</b><small>吃果子升温，别让温度爆表</small><em>惩罚 10 秒</em><span class="gc-cfg" id="gcCfg-snake"></span><span class="gc-gear" data-gear="snake" role="button" title="贪吃蛇设置">设置</span></button>
+            <button class="game-card" data-game="match3" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3H10V10H3ZM14 14H21V21H14ZM3 14H10V21H3ZM17 2L22 7L17 12L12 7Z"/></svg></span><b>消消乐 · 回甘</b><small>三消蓄力，连消释放波浪</small><em>回甘 / 焦糖模式</em><span class="gc-cfg" id="gcCfg-match3"></span><span class="gc-gear" data-gear="match3" role="button" title="消消乐设置">设置</span></button>
+            <button class="game-card" data-game="flap" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5L22 12L2 19L6 12ZM6 12H21"/></svg></span><b>扑翅 · 高度驱动</b><small>高度与穿管驱动吮吸强度</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-flap"></span><span class="gc-gear" data-gear="flap" role="button" title="扑翅设置">设置</span></button>
+            <button class="game-card" data-game="jump" type="button"><span class="gc-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19H10M15 12H22M5 14Q7 1 17 6M12 7L17 6L16 2"/></svg></span><b>跳一跳 · 蓄力</b><small>蓄力跳跃，落地产生浪涌</small><em>标准版 / 硬核版</em><span class="gc-cfg" id="gcCfg-jump"></span><span class="gc-gear" data-gear="jump" role="button" title="跳一跳设置">设置</span></button>
           </div>
         </div>
         <div id="gameStage" class="game-stage">
@@ -102,18 +105,24 @@
         </div>
       </section>
 
+      <section class="panel history" id="panel-records">
+        <div class="row"><h1>战绩</h1><button class="btn" id="clearRecords">清空战绩</button></div>
+        <p id="historySummary"></p>
+        <table><thead><tr><th>开始时间</th><th>项目</th><th>使用时长</th><th>结果</th></tr></thead><tbody id="recordRows"></tbody></table>
+        <p id="recordEmpty">还没有战绩。结束一次使用后，记录会出现在这里。</p>
+      </section>
       <section class="panel" id="panel-about">
         <div class="about-wrap">
           <div class="page-head">
             <h1>关于桌面版 <span>ABOUT</span></h1>
-            <p>啵啵贝控制台 · Windows 桌面移植版，版本 v1.2.01。</p>
+            <p>啵啵贝控制台 · Windows 桌面移植版，版本 v1.3.0。</p>
           </div>
           <div class="about-grid">
             <div class="about-card"><h2>桌面端包含</h2><ul>
               <li><b>声控台：</b>原有 Python 声控台完整界面：直连蓝牙 / 远程中继 / 模拟设备、手动三路滑杆、音频声控、远程邀请。</li>
               <li><b>寸止模式：</b>嵌入 v1.2.0 版 Edgeing 游戏：节拍联动、暂停/恢复、结算强度与紧急停止。</li>
               <li><b>传统模式：</b>移植 40 个手册预设的包络播放器（250ms 节拍），含电击主动开启保护。</li>
-              <li><b>小游戏：</b>五款 Android 端小游戏资源，通过本地桥接输出到同一台设备。</li>
+              <li><b>小游戏：</b>五款小游戏和心动模式。手环需支持标准 BLE 心率广播。</li><li><b>战绩：</b>在此电脑保留最近 1,000 条记录。</li>
               <li><b>安全：</b>桌面输出统一走 3 秒租约，超时自动归零；离开模式、关闭窗口也会尝试归零。</li>
             </ul></div>
             <div class="about-card"><h2>启动与模式</h2><ul>
@@ -160,6 +169,52 @@
       </div>
     </div>
   </div>
-  <script src="/desktop-assets/desktop.js"></script>
+  <dialog id="heartWarning" class="notice">
+  <h2>危险提示</h2><p>高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。</p>
+  <form method="dialog"><button class="btn" value="cancel" autofocus>退出</button><button class="btn rose" value="continue">已了解，继续</button></form>
+</dialog>
+<dialog id="heartWindow">
+  <header class="row"><h2>心动模式</h2><button class="btn" id="leaveHeart">返回小游戏</button></header>
+  <div class="heart-columns">
+    <div class="heart-left">
+      <div class="readout">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 21C-9 7 7-3 12 6C17-3 33 7 12 21ZM4 12H9L11 8L14 16L16 12H20"/></svg>
+        <strong id="bpm">—</strong> bpm
+      </div>
+      <p id="bandState">等待连接</p>
+      <div id="bandSetup">
+        <button class="btn" id="bandScan">搜索心率手环</button><div id="bands"></div>
+        <p>在手环上开启标准蓝牙心率广播，选中自己的设备后等待实时读数。</p>
+      </div>
+      <label id="demoBox" hidden>模拟心率 <output id="demoValue">80</output> bpm
+        <input type="range" id="demoRate" min="40" max="190" value="80">
+        <small>仅用于模拟设备，不发送蓝牙指令。</small>
+      </label>
+      <div id="timerBox" hidden>剩余时间<strong id="countdown"></strong><span id="heartOrigin"></span></div>
+    </div>
+    <div>
+      <form id="heartForm">
+        <div class="channel-grid" id="channels"><b>输出强度</b><span>基础</span><span>上限</span></div>
+        <small>吮吸、震动 0–100，电流短脉冲 0–15。上限设为 0 即关闭。</small>
+        <div class="pair">
+          <label>时长（秒）<input type="number" required min="1" max="3600" value="60" id="h6"></label>
+          <label>危险心率（bpm）<input type="number" required min="31" max="180" value="150" id="h7"></label>
+        </div>
+      </form>
+      <div id="meters" hidden><div class="row"><b>实时强度</b><small>当前 / 上限</small></div></div>
+      <p>从基础强度开始，随心率升降调整。达到阈值、心率中断 4 秒或离开页面时停止。阈值不代表安全心率，蓝牙断开后请用设备电源键关机。</p>
+    </div>
+  </div>
+  <footer><span id="heartMessage" role="status"></span>
+    <button id="startHeart" class="btn rose" form="heartForm">开始心动模式</button>
+    <button id="stopHeart" class="btn danger" hidden>紧急停止并归零</button>
+  </footer>
+</dialog>
+<dialog id="clearPrompt" class="notice">
+  <h2>清空本机战绩？</h2><p>所有已结束的记录都会删除，无法恢复。</p>
+  <form method="dialog"><button class="btn" value="cancel" autofocus>取消</button><button class="btn danger" value="clear">确认清空</button></form>
+</dialog>
+
+<script src="/desktop-assets/desktop.js"></script>
 </body>
 </html>

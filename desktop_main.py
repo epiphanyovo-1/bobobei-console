@@ -26,10 +26,11 @@ from pathlib import Path
 from aiohttp import web
 
 from bobobei.config import Settings
-from bobobei.server import STUDIO_KEY, create_app
+from bobobei.server import STUDIO_KEY
+from bobobei.desktop_session import DesktopStudio
 
 APP_NAME = "啵啵贝控制台 · 桌面版"
-APP_VERSION = "1.2.01"
+APP_VERSION = "1.3.0"
 
 
 def setup_logging() -> Path | None:
@@ -73,7 +74,7 @@ class ServerThread(threading.Thread):
         asyncio.set_event_loop(loop)
         self.holder["loop"] = loop
         try:
-            app = create_app(self.settings)
+            app = DesktopStudio(self.settings).app
             self.holder["app"] = app
             self.holder["studio"] = app[STUDIO_KEY]
             # 自更新助手替换完成前，由更新接口安排进程退出
@@ -116,6 +117,9 @@ def shutdown_output(holder: dict) -> None:
         async def do_stop() -> None:
             async with studio._control_lock:
                 studio._clear_desktop_locked()
+                studio._clear_audio_locked()
+                studio.finish("link", "窗口关闭")
+                studio.flush_records()
                 if studio.transport.connected:
                     try:
                         await studio.engine.stop_all()
@@ -178,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:
         width=1320,
         height=880,
         min_size=(1040, 680),
-        background_color="#0b0812",
+        background_color="#111316",
         text_select=True,
     )
 
