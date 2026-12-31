@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0B0812</color>
-    <color name="bg_nav">#0B0812</color>
-    <color name="surface">#171220</color>
-    <color name="text">#F7F1F5</color>
-    <color name="muted">#A59CAF</color>
-    <color name="faint">#766D80</color>
-    <color name="accent">#FF7FA8</color>
-    <color name="accent2">#9A7BFF</color>
+    <color name="bg">#111215</color>
+    <color name="bg_nav">#111215</color>
+    <color name="surface">#1E2025</color>
+    <color name="text">#F5F4F3</color>
+    <color name="muted">#B8BAC2</color>
+    <color name="faint">#999DA8</color>
+    <color name="accent">#F6A6B5</color>
+    <color name="accent2">#D8A6B4</color>
     <color name="suction">#4FE3C1</color>
     <color name="vibration">#FFB45E</color>
     <color name="electric">#C49BFF</color>
-    <color name="danger">#FF5470</color>
+    <color name="danger">#C8334C</color>
     <color name="ok">#4FE3A5</color>
     <color name="white">#FFFFFF</color>
     <color name="logo_bg">#140F1C</color>
+    <color name="on_accent">#30151C</color>
+    <color name="control_surface">#303239</color>
+    <color name="low_battery">#FF8491</color>
+    <color name="heart_threshold_bg">#581F2B</color>
 </resources>

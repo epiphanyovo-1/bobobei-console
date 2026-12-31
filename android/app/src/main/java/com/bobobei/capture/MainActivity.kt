@@ -153,7 +153,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGameJump: MaterialButton
     private lateinit var btnJumpBack: MaterialButton
     private lateinit var headerTitle: TextView
-    private lateinit var headerSubtitle: TextView
 
     // 模式切换
     private lateinit var btnModeLocal: MaterialButton
@@ -550,7 +549,11 @@ class MainActivity : AppCompatActivity() {
         if (::app.isInitialized) app.ble.refreshAdapter()
     }
 
+    private var heartDialog: HeartDialog? = null
+
     override fun onPause() {
+        heartDialog?.dismiss()
+        heartDialog = null
         if (edgeingActive || currentTab == HomeTab.EDGEING) {
             stopEdgeing("App 已切到后台，寸止模式已归零")
         }
@@ -747,7 +750,6 @@ class MainActivity : AppCompatActivity() {
         btnGameJump = findViewById(R.id.btnGameJump)
         btnJumpBack = findViewById(R.id.btnJumpBack)
         headerTitle = findViewById(R.id.headerTitle)
-        headerSubtitle = findViewById(R.id.headerSubtitle)
 
         seekGameSuction = findViewById(R.id.seekGameSuction)
         seekGameVibration = findViewById(R.id.seekGameVibration)
@@ -1016,7 +1018,7 @@ class MainActivity : AppCompatActivity() {
             b.setIncludeFontPadding(false)
             b.setLineSpacing(0f, 1.0f)
             b.setTextColor(ContextCompat.getColor(this, R.color.text))
-            b.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2A2233"))
+            b.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.control_surface))
             b.contentDescription = "${mode.id} ${mode.name}"
             val lp = GridLayout.LayoutParams()
             lp.width = 0
@@ -1087,8 +1089,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePresetButtonStyles(canStart: Boolean) {
         val accent = ContextCompat.getColor(this, R.color.accent)
-        val inactiveBg = Color.parseColor("#2A2233")
-        val activeText = Color.parseColor("#2A0A15")
+        val inactiveBg = ContextCompat.getColor(this, R.color.control_surface)
+        val activeText = ContextCompat.getColor(this, R.color.on_accent)
         val textColor = ContextCompat.getColor(this, R.color.text)
         for ((id, b) in traditionalPresetButtons) {
             val active = traditionalActive && traditionalKind == TraditionalKind.PRESET && traditionalPresetId == id
@@ -1113,8 +1115,8 @@ class MainActivity : AppCompatActivity() {
         panelTraditionalCustom.visibility = if (traditionalPanel == TraditionalPanel.CUSTOM) View.VISIBLE else View.GONE
         panelTraditionalPreset.visibility = if (traditionalPanel == TraditionalPanel.PRESET) View.VISIBLE else View.GONE
         val accent = ContextCompat.getColor(this, R.color.accent)
-        val inactiveBg = Color.parseColor("#2A2233")
-        val activeText = Color.parseColor("#2A0A15")
+        val inactiveBg = ContextCompat.getColor(this, R.color.control_surface)
+        val activeText = ContextCompat.getColor(this, R.color.on_accent)
         val muted = ContextCompat.getColor(this, R.color.muted)
         val customSel = traditionalPanel == TraditionalPanel.CUSTOM
         btnTraditionalCustomTab.backgroundTintList = ColorStateList.valueOf(if (customSel) accent else inactiveBg)
@@ -1404,11 +1406,11 @@ class MainActivity : AppCompatActivity() {
         electricWarning.visibility = if (c.enabledElectric) View.VISIBLE else View.GONE
 
         val accent = ContextCompat.getColor(this, R.color.accent)
-        val inactiveBg = Color.parseColor("#2A2233")
+        val inactiveBg = ContextCompat.getColor(this, R.color.control_surface)
         val muted = ContextCompat.getColor(this, R.color.muted)
         fun styleDriver(button: MaterialButton, selected: Boolean) {
             button.backgroundTintList = ColorStateList.valueOf(if (selected) accent else inactiveBg)
-            button.setTextColor(if (selected) Color.WHITE else muted)
+            button.setTextColor(if (selected) ContextCompat.getColor(this, R.color.on_accent) else muted)
         }
         styleDriver(btnDriveBoth, c.driveSource == DriveSource.LOUDNESS_AND_FREQUENCY)
         styleDriver(btnDriveLoud, c.driveSource == DriveSource.LOUDNESS)
@@ -3204,27 +3206,21 @@ class MainActivity : AppCompatActivity() {
         when (tab) {
             HomeTab.CONNECT -> {
                 headerTitle.text = "连接设备"
-                headerSubtitle.text = "CONNECT DEVICE"
             }
             HomeTab.AUDIO -> {
                 headerTitle.text = "声控"
-                headerSubtitle.text = "SOUND CONTROL"
             }
             HomeTab.EDGEING -> {
                 headerTitle.text = "寸止模式"
-                headerSubtitle.text = "EDGEING MODE"
             }
             HomeTab.TRADITIONAL -> {
                 headerTitle.text = "传统模式"
-                headerSubtitle.text = "CLASSIC MODES"
             }
             HomeTab.GAME -> {
                 headerTitle.text = "小游戏"
-                headerSubtitle.text = "MINI GAMES"
             }
             HomeTab.RECORD -> {
                 headerTitle.text = "战绩"
-                headerSubtitle.text = "PLAY HISTORY"
             }
         }
         modeRow.visibility = if (tab == HomeTab.CONNECT) View.VISIBLE else View.GONE
@@ -3254,7 +3250,7 @@ class MainActivity : AppCompatActivity() {
         val muted = ContextCompat.getColor(this, R.color.muted)
         fun styleNav(label: TextView, indicator: View, selected: Boolean) {
             label.setTextColor(if (selected) accent else muted)
-            indicator.alpha = if (selected) 1f else 0f
+            indicator.backgroundTintList = ColorStateList.valueOf(if (selected) accent else muted)
         }
         styleNav(navLabelConnect, navIndConnect, tab == HomeTab.CONNECT)
         styleNav(navLabelAudio, navIndAudio, tab == HomeTab.AUDIO)
@@ -3328,6 +3324,21 @@ class MainActivity : AppCompatActivity() {
         navTraditional.setOnClickListener { switchTab(HomeTab.TRADITIONAL) }
         navGame.setOnClickListener { switchTab(HomeTab.GAME) }
         navRecord.setOnClickListener { switchTab(HomeTab.RECORD) }
+        findViewById<MaterialButton>(R.id.btnHeart).setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("危险提示")
+                .setIcon(R.drawable.ic_heart_warning)
+                .setMessage("高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。")
+                .setCancelable(false)
+                .setNegativeButton("退出", null)
+                .setPositiveButton("已了解，继续") { _, _ ->
+                    if (currentTab == HomeTab.GAME && gameSubView == GameSubView.MENU && !isFinishing) {
+                        heartDialog = HeartDialog(this, app) { time, outcome ->
+                            addRecord("心动模式", time, outcome)
+                        }.also { it.show() }
+                    }
+                }.show()
+        }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
         btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
@@ -3533,13 +3544,13 @@ class MainActivity : AppCompatActivity() {
         // ----- 模式按钮 -----
         val localSel = s.mode == ControlMode.LOCAL
         val accent = ContextCompat.getColor(this, R.color.accent)
-        val inactiveBg = Color.parseColor("#2A2233")
-        val white = Color.WHITE
+        val inactiveBg = ContextCompat.getColor(this, R.color.control_surface)
+        val selectedText = ContextCompat.getColor(this, R.color.on_accent)
         val muted = ContextCompat.getColor(this, R.color.muted)
         btnModeLocal.backgroundTintList = ColorStateList.valueOf(if (localSel) accent else inactiveBg)
         btnModeRemote.backgroundTintList = ColorStateList.valueOf(if (!localSel) accent else inactiveBg)
-        btnModeLocal.setTextColor(if (localSel) white else muted)
-        btnModeRemote.setTextColor(if (!localSel) white else muted)
+        btnModeLocal.setTextColor(if (localSel) selectedText else muted)
+        btnModeRemote.setTextColor(if (!localSel) selectedText else muted)
         if (currentTab == HomeTab.CONNECT) {
             cardLocal.visibility = if (localSel) View.VISIBLE else View.GONE
             cardRemote.visibility = if (localSel) View.GONE else View.VISIBLE
@@ -3550,12 +3561,12 @@ class MainActivity : AppCompatActivity() {
             ControlMode.LOCAL -> when (s.bleConn) {
                 BleConnState.READY -> setBadge(badgeConn, "蓝牙已连接", 0xFF4FE3A5.toInt())
                 BleConnState.CONNECTING -> setBadge(badgeConn, "蓝牙连接中…", 0xFFFFB45E.toInt())
-                else -> setBadge(badgeConn, "蓝牙未连接", 0xFFA59CAF.toInt())
+                else -> setBadge(badgeConn, "蓝牙未连接", ContextCompat.getColor(this, R.color.muted))
             }
             ControlMode.REMOTE -> when (s.remoteConn) {
                 ConnState.CONNECTED -> setBadge(badgeConn, "已连接", 0xFF4FE3A5.toInt())
                 ConnState.CONNECTING -> setBadge(badgeConn, "连接中…", 0xFFFFB45E.toInt())
-                else -> setBadge(badgeConn, "未连接", 0xFFA59CAF.toInt())
+                else -> setBadge(badgeConn, "未连接", ContextCompat.getColor(this, R.color.muted))
             }
         }
         if (s.deviceReady) {
@@ -3566,12 +3577,12 @@ class MainActivity : AppCompatActivity() {
             }
             setBadge(badgeDevice, text, if (s.deviceMode == "simulate") 0xFFFFB45E.toInt() else 0xFF4FE3A5.toInt())
         } else {
-            setBadge(badgeDevice, "设备离线", 0xFFA59CAF.toInt())
+            setBadge(badgeDevice, "设备离线", ContextCompat.getColor(this, R.color.muted))
         }
         when {
             c.running -> setBadge(badgeCapture, if (c.mode == CaptureMode.MIC) "采集：麦克风" else "采集：系统音频", 0xFF4FE3A5.toInt())
             c.starting -> setBadge(badgeCapture, "采集启动中…", 0xFFFFB45E.toInt())
-            else -> setBadge(badgeCapture, "采集待机", 0xFFA59CAF.toInt())
+            else -> setBadge(badgeCapture, "采集待机", ContextCompat.getColor(this, R.color.muted))
         }
 
         // ----- 警告横幅 -----
@@ -3615,12 +3626,14 @@ class MainActivity : AppCompatActivity() {
             btnSystemCapture.text = if (c.running) "停止声控并归零" else "正在启动…"
             btnSystemCapture.isEnabled = c.running
             btnSystemCapture.alpha = if (c.running) 1f else 0.6f
+            btnSystemCapture.setTextColor(Color.WHITE)
             btnSystemCapture.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.danger))
         } else {
             btnSystemCapture.visibility = View.VISIBLE
             btnMicCapture.visibility = View.VISIBLE
             val canStart = s.linkConnected && s.deviceReady && !otherAudio && !traditionalActive && !edgeingActive
             btnSystemCapture.text = "开始系统音频采集"
+            btnSystemCapture.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
             btnSystemCapture.backgroundTintList = ColorStateList.valueOf(accent)
             btnSystemCapture.isEnabled = canStart
             btnSystemCapture.alpha = if (canStart) 1f else 0.42f
@@ -3784,7 +3797,7 @@ class MainActivity : AppCompatActivity() {
         when (b.conn) {
             BleConnState.READY -> setBadge(localPill, "已就绪", 0xFF4FE3A5.toInt())
             BleConnState.CONNECTING -> setBadge(localPill, "连接中…", 0xFFFFB45E.toInt())
-            BleConnState.DISCONNECTED -> setBadge(localPill, "未连接", 0xFFA59CAF.toInt())
+            BleConnState.DISCONNECTED -> setBadge(localPill, "未连接", ContextCompat.getColor(this, R.color.muted))
         }
         localStatus.text = when (b.conn) {
             BleConnState.READY -> buildString {
@@ -3795,7 +3808,7 @@ class MainActivity : AppCompatActivity() {
             }
             BleConnState.CONNECTING -> b.statusText.ifBlank { "正在连接…" }
             BleConnState.DISCONNECTED -> if (b.statusText.isBlank() || b.statusText == "未连接") {
-                "未连接。请确保玩具已开机，且没有被官方 App 或其他设备占用蓝牙；点击“扫描蓝牙设备”后从列表选择你的设备。"
+                "请打开设备电源，并断开其他应用或手机的蓝牙连接。"
             } else {
                 b.statusText
             }
@@ -3815,7 +3828,7 @@ class MainActivity : AppCompatActivity() {
                 this,
                 when {
                     !batteryReady -> R.color.faint
-                    battery != null && battery <= 20 -> R.color.danger
+                    battery != null && battery <= 20 -> R.color.low_battery
                     else -> R.color.accent
                 },
             )
@@ -3892,9 +3905,8 @@ class MainActivity : AppCompatActivity() {
         view.text = text
         val bg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 999f * resources.displayMetrics.density
+            cornerRadius = 6f * resources.displayMetrics.density
             setColor(Color.argb(38, Color.red(color), Color.green(color), Color.blue(color)))
-            setStroke((1f * resources.displayMetrics.density).roundToInt(), Color.argb(120, Color.red(color), Color.green(color), Color.blue(color)))
         }
         view.background = bg
         view.setTextColor(Color.argb(255, minOf(255, Color.red(color) + 16), minOf(255, Color.green(color) + 16), minOf(255, Color.blue(color) + 16)))

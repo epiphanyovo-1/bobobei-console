@@ -49,22 +49,12 @@
                     android:id="@+id/headerTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:letterSpacing="0.05"
+                    android:letterSpacing="0"
                     android:text="连接设备"
                     android:textColor="@color/text"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/headerSubtitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:letterSpacing="0.13"
-                    android:text="CONNECT DEVICE"
-                    android:textColor="@color/faint"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
@@ -107,9 +97,9 @@
                 android:id="@+id/btnModeLocal"
                 style="@style/BoboButton"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="直连本机（推荐）"
+                android:text="直连本机"
                 android:textSize="13sp" />
 
             <Space
@@ -120,9 +110,9 @@
                 android:id="@+id/btnModeRemote"
                 style="@style/BoboButton.Ghost"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="远程中继（电脑）"
+                android:text="电脑中继"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -157,7 +147,7 @@
                     style="@style/CardTitle"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:text="连接啵啵贝（本机蓝牙）" />
+                    android:text="蓝牙设备" />
 
                 <TextView
                     android:id="@+id/localPill"
@@ -167,13 +157,13 @@
 
             <TextView
                 style="@style/CardSub"
-                android:text="App 直接通过蓝牙连接啵啵贝：扫描后会列出附近所有 BLE 蓝牙设备，由你自己选择要连接的那一台（通常名字以 SOSEXY 开头；带“疑似啵啵贝”的只是识别线索）。点选后直接建立连接，无需在系统设置里单独配对；也不需要电脑或 Python 服务。连接成功后会先强制把三路归零。" />
+                android:text="扫描后请核对设备名称，通常以 SOSEXY 开头。“疑似啵啵贝”仅供参考。点选即可连接，无需系统配对，连接后会自动将三路归零。" />
 
             <TextView
                 android:id="@+id/localStatus"
                 style="@style/CardSub"
                 android:layout_marginTop="10dp"
-                android:text="未连接。请确保玩具已开机，且没有被官方 App 或其他设备占用蓝牙；点击“扫描蓝牙设备”后从列表选择你的设备。" />
+                android:text="请打开设备电源，并断开其他应用或手机的蓝牙连接。" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -280,7 +270,7 @@
 
             <TextView
                 style="@style/CardSub"
-                android:text="系统音频采集可捕获其他 App 正在播放的音乐（Android 10+），并显示悬浮控制窗。每次开启都需要在系统弹窗中确认；受 DRM 保护或声明禁止采集的 App 可能只能采到静音。" />
+                android:text="每次采集都需系统授权。开启后可在悬浮窗控制，受版权保护或禁止录音的应用可能没有声音。" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSystemCapture"
@@ -292,7 +282,7 @@
                 android:id="@+id/btnMicCapture"
                 style="@style/BoboButton.Ghost"
                 android:layout_marginTop="9dp"
-                android:text="麦克风拾音（兜底）" />
+                android:text="使用麦克风" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -339,7 +329,7 @@
 
             <TextView
                 style="@style/CardSub"
-                android:text="当前控制通道的实时强度（直连蓝牙，或远程中继服务器）。声控开启后，三路数值随播放的音乐起伏。" />
+                android:text="声控开启后，三路强度随声音实时变化。" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -463,7 +453,7 @@
             <TextView
                 style="@style/SettingLabel"
                 android:layout_marginTop="14dp"
-                android:text="声控驱动依据（什么让运行强度升高）" />
+                android:text="声音参数" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -726,7 +716,7 @@
                     android:id="@+id/edgeingMask"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#F20B0812"
+                    android:background="#F2111215"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
@@ -803,7 +793,8 @@
                     android:id="@+id/btnTraditionalStop"
                     style="@style/BoboButton"
                     android:layout_marginTop="10dp"
-                    android:backgroundTint="@color/danger"
+                    android:textColor="@color/white"
+                    app:backgroundTint="@color/danger"
                     android:enabled="false"
                     android:text="立即停止并归零" />
             </LinearLayout>
@@ -818,7 +809,7 @@
                     android:id="@+id/btnTraditionalCustomTab"
                     style="@style/BoboButton"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_weight="1"
                     android:text="自定义模式"
                     android:textColor="#2A0A15" />
@@ -827,7 +818,7 @@
                     android:id="@+id/btnTraditionalPresetTab"
                     style="@style/BoboButton"
                     android:layout_width="0dp"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
                     android:text="预设模式" />
@@ -1113,49 +1104,77 @@
 
                     <TextView
                         style="@style/CardTitle"
-                        android:text="小游戏 · 选择游戏" />
+                        android:text="选择游戏" />
 
                     <TextView
                         style="@style/CardSub"
-                        android:text="选择一款小游戏。全部仅支持「直连本机」模式，并且需要蓝牙已连接就绪、声控采集未运行；游玩中离开小游戏页或退到后台会立即停止并归零。" />
+                        android:text="请先用「直连本机」连接设备，并停止声控采集。离开游戏页或切到后台会立即停止并归零。" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHeart"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_marginTop="16dp"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
+                        android:text="心动模式" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameMole"
-                        style="@style/BoboButton"
+                        style="@style/BoboButton.Ghost"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
                         android:layout_marginTop="16dp"
                         android:text="打地鼠" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameSnake"
-                        style="@style/BoboButton"
+                        style="@style/BoboButton.Ghost"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="@color/vibration"
-                        android:text="贪吃蛇"
-                        android:textColor="#1B1020" />
+                        android:text="贪吃蛇" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameMatch3"
-                        style="@style/BoboButton"
+                        style="@style/BoboButton.Ghost"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="@color/electric"
-                        android:text="消消乐"
-                        android:textColor="#1B1020" />
+                        android:text="消消乐" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameFlap"
-                        style="@style/BoboButton"
+                        style="@style/BoboButton.Ghost"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="@color/ok"
-                        android:text="扑翅"
-                        android:textColor="#1B1020" />
+                        android:text="扑翅" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnGameJump"
-                        style="@style/BoboButton"
+                        style="@style/BoboButton.Ghost"
+                        android:gravity="start|center_vertical"
+                        android:paddingStart="16dp"
+                        app:icon="@drawable/ic_forward"
+                        app:iconTint="@color/muted"
+                        app:iconGravity="end"
                         android:layout_marginTop="10dp"
-                        android:backgroundTint="@color/suction"
-                        android:text="跳一跳"
-                        android:textColor="#1B1020" />
+                        android:text="跳一跳" />
 
                     <TextView
                         style="@style/FinePrint"
@@ -2759,7 +2778,7 @@
 
             <TextView
                 style="@style/CardSub"
-                android:text="1. 底部「连接设备」：确保啵啵贝开机 → 点“扫描蓝牙设备” → 授权后从附近蓝牙设备列表中选择自己的啵啵贝（直连本机，推荐）；或切“远程中继（电脑）”填地址 / 令牌连接。\n2. 底部「声控」：点“开始系统音频采集”并确认系统授权；在“声控映射与运行强度”里先选三路运行强度与驱动依据（响度 / 频率 / 两者）。\n3. 切到音乐 App 放歌：声音越响或频率越高，输出越接近所选强度；越轻或越低，输出越低。拖动悬浮窗标题可以移动，点标题可以收起 / 展开。\n4. 结束后点悬浮窗或本页“全部停止”；直连模式可在「连接设备」页点“归零并断开”。底部「小游戏」先进入菜单，可选打地鼠或贪吃蛇·体温（均需使用直连本机并先停止声控采集）。" />
+                android:text="1. 底部「连接设备」：确保啵啵贝开机 → 点“扫描蓝牙设备” → 授权后从附近蓝牙设备列表中选择自己的啵啵贝（直连本机，推荐）；或切“电脑中继”填地址 / 令牌连接。\n2. 底部「声控」：点“开始系统音频采集”并确认系统授权；在“声控映射与运行强度”里先选三路运行强度与驱动依据（响度 / 频率 / 两者）。\n3. 切到音乐 App 放歌：声音越响或频率越高，输出越接近所选强度；越轻或越低，输出越低。拖动悬浮窗标题可以移动，点标题可以收起 / 展开。\n4. 结束后点悬浮窗或本页“全部停止”；直连模式可在「连接设备」页点“归零并断开”。底部「小游戏」先进入菜单，可选打地鼠或贪吃蛇·体温（均需使用直连本机并先停止声控采集）。" />
 
             <TextView
                 style="@style/CardSub"
@@ -2885,7 +2904,7 @@
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#0F0B18"
+        android:background="@color/bg_nav"
         android:elevation="12dp"
         android:orientation="vertical"
         android:paddingBottom="4dp">
@@ -2949,18 +2968,18 @@
 
                 <View
                     android:id="@+id/navIndConnect"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_connect" />
 
                 <TextView
                     android:id="@+id/navLabelConnect"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="连接设备"
                     android:textColor="@color/accent"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
 
             <LinearLayout
@@ -2979,18 +2998,17 @@
 
                 <View
                     android:id="@+id/navIndAudio"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_audio" />
 
                 <TextView
                     android:id="@+id/navLabelAudio"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="声控"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
 
             <LinearLayout
@@ -3009,18 +3027,17 @@
 
                 <View
                     android:id="@+id/navIndEdgeing"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_edgeing" />
 
                 <TextView
                     android:id="@+id/navLabelEdgeing"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="寸止模式"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
 
             <LinearLayout
@@ -3039,18 +3056,17 @@
 
                 <View
                     android:id="@+id/navIndTraditional"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_traditional" />
 
                 <TextView
                     android:id="@+id/navLabelTraditional"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="传统模式"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
 
             <LinearLayout
@@ -3069,18 +3085,17 @@
 
                 <View
                     android:id="@+id/navIndGame"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_game" />
 
                 <TextView
                     android:id="@+id/navLabelGame"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="小游戏"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
 
             <LinearLayout
@@ -3099,18 +3114,17 @@
 
                 <View
                     android:id="@+id/navIndRecord"
-                    android:layout_width="30dp"
-                    android:layout_height="3dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_nav_indicator" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:background="@drawable/ic_nav_record" />
 
                 <TextView
                     android:id="@+id/navLabelRecord"
                     style="@style/SettingValue"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="3dp"
                     android:text="战绩"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="11sp"
+                    android:textStyle="normal" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

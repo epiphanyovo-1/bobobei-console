@@ -289,7 +289,11 @@ class InAppUpdater(private val activity: AppCompatActivity) {
         fun raw(v: String): List<String> {
             return v.trim().removePrefix("v").substringBefore("-").split(".")
         }
-        fun parse(v: String): List<Int> = raw(v).map { it.toIntOrNull() ?: 0 }
+        // 1.2.11 是 1.2.1 的手势修复版，发布顺序在 1.2.2 之前。
+        fun parse(v: String): List<Int> {
+            val parts = raw(v).map { it.toIntOrNull() ?: 0 }
+            return if (parts == listOf(1, 2, 11)) listOf(1, 2, 1, 1) else parts
+        }
 
         val a = parse(latest)
         val b = parse(current)

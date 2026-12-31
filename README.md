@@ -4,13 +4,15 @@
 
 **啵啵贝控制台**是一个面向 FUNF 繁野 啵啵贝 Pro 的社区开源控制项目。它把设备控制、声控交互、小游戏和测试工具放在同一个本地工作流里：默认由 Android App 直接通过 BLE 连接设备，不依赖云端账号或 Python 服务；同时保留电脑端远程中继模式和 Windows 虚拟外设，方便开发与验收。仓库同时包含原 Python 服务端与浏览器控制台（BoboBei Pro Studio），共同构成本项目的电脑端部分。
 
-> **📱 最新 Android App：[啵啵贝控制台 v1.2.11（APK）](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-1.2.11-debug.apk)**
+> **[下载 Android v1.3.0](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.3.0/BoboBei-Console-1.3.0-debug.apk)** · Android 10+ · versionCode 23 · debug 签名
 >
-> 安卓 **v1.2.11 修正**（传统模式竖排强度条滑动手势修复）已直接整合进 **v1.2.1 Release**（不另建 Release，tag 仍为 v1.2.1，主 APK 资产更新为 v1.2.11）；同时保留战绩记录、App 内更新与 Windows 桌面版 Beta
+> 新增「小游戏 → 心动模式」。**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** [使用说明与测试范围](android/README.md#心动模式)
 >
-> `versionName 1.2.11` · `versionCode 21` · 约 16.7 MB · Android 10+ · debug 签名可直接侧载
->
-> SHA256：`ECFCD59DF65061173213DA59E5C69E4A80FCED8F6C98862EF5DF0A31309A536C`
+> SHA-256 `aba73e5865324f6793193fc394c24191470b0be7a39588ae1dd9bed0b5886107`
+
+| 心动模式设置 | 运行界面（模拟心率） |
+| --- | --- |
+| ![设置](docs/android-v130-heart-settings.png) | ![运行](docs/android-v130-heart-active.png) |
 
 > **💻 Windows 桌面版 Beta（v1.2.01）：** [BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-Desktop-v1.2.01-beta.exe)
 >
