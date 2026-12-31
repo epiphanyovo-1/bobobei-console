@@ -1,5 +1,38 @@
 # 更新日志
 
+## v1.2.01 · App 内更新（整合于 v1.2.0 Release）
+
+> 版本：`1.2.01`（`versionCode 19`）
+> 适用平台：Android 10 及以上
+> 说明：本版本不单独创建 GitHub Release，直接整合在 **v1.2.0 Release** 中（Release tag 仍为 `v1.2.0`，主 APK 资产更新为 `BoboBei-Console-1.2.01-debug.apk`）。
+
+### ✨ 新增
+- **App 内检查更新**：连接设备页新增「检查更新」按钮；每次启动时静默检查 GitHub Releases 最新版本，不打断使用。
+- **更新提示弹窗**：发现新版本时显示版本号和更新说明，可选择「立即更新」或「稍后」；已提示过的版本可在本次安装中静默跳过。
+- **应用内下载与校验**：使用系统 DownloadManager 下载 APK 到 App 专属目录，完成后按 GitHub Release 的 `digest` 做 SHA-256 校验，不匹配则删除并拒绝安装。
+- **系统安装器接入**：通过 FileProvider 安全地调起系统安装器；未开启「安装未知应用」时自动跳转授权页，授权返回 App 后自动继续安装。
+- **下载异常处理**：下载超时或进入等待重试时取消请求并提示「下载超时，请检查网络后重试」，避免无限等待。
+- **版本号比较**：支持 `1.2.01` 这类带前导零的版本；数值相等时按原始分段字典序兜底。
+
+### 🔧 配置
+- `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />`
+- 新增 `androidx.core.content.FileProvider`（authority: `${applicationId}.fileprovider`）与 `res/xml/file_paths.xml`（`external-files-path` → `Download/`）。
+- 新增 `Updater.kt`（`InAppUpdater`）。
+
+### 📦 版本信息
+- 应用版本：`v1.2.01`；`versionCode`：`19`
+- 安装包：`android/apk/BoboBei-Console-1.2.01-debug.apk`
+- 大小：17,188,176 字节（约 17.2 MB）
+- SHA256：`60AFBB8C9C315F504BE78061528D0215503E8BB06FFCB0CAB84E69843C588554`
+- 签名：debug 签名，可直接侧载
+- 发布：整合进 GitHub Release `v1.2.0`（资产 `BoboBei-Console-1.2.01-debug.apk`）
+
+### 📝 验证与已知说明
+- 真实 GitHub API：临时 v1.1.9 启动后成功弹出「发现新版本 v1.2.0」并显示真实 Release 说明。
+- 当前网络访问 GitHub Release 资产 CDN 很慢（DownloadManager `HTTP_DATA_ERROR: timeout`），公开源下载未完成；改用本地模拟 Release（同一 APK 与 SHA-256）经 `adb reverse` 验证完整流程：下载 16,658,496 字节 → SHA-256 校验通过 → 授权「安装未知应用」→ 系统安装成功，版本从 1.1.9(17) 升级到 1.2.0(18)。
+- 最终 v1.2.01 已恢复 GitHub 正式 API 并验证启动、版本显示；当前 GitHub 最新 tag 为 v1.2.0，因此 v1.2.01 检查更新不会误提示；后续发布需使用更高版本号并与当前 APK 保持相同签名。
+- 更新设置保存在本地 SharedPreferences（仅「已跳过版本」提示状态）；App 内更新不包含任何 GitHub Token。
+
 ## v1.2.0 · 寸止模式与结算强度
 
 > 版本：`1.2.0`（`versionCode 18`）

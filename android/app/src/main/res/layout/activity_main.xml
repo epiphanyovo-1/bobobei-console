@@ -207,6 +207,20 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCheckUpdate"
+                style="@style/BoboButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="检查更新" />
+
+            <TextView
+                android:id="@+id/updateStatus"
+                style="@style/FinePrint"
+                android:layout_marginTop="6dp"
+                android:text="当前版本 · 启动时自动检查更新（GitHub Releases）" />
         </LinearLayout>
 
         <!-- ================= 连接声控台 ================= -->

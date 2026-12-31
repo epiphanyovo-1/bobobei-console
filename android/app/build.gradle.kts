@@ -11,8 +11,8 @@ android {
         applicationId = "com.bobobei.capture"
         minSdk = 29
         targetSdk = 34
-        versionCode = 18
-        versionName = "1.2.0"
+        versionCode = 19
+        versionName = "1.2.01"
     }
 
     buildTypes {

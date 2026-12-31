@@ -4,11 +4,13 @@
 
 **啵啵贝控制台**是一个面向 FUNF 繁野 啵啵贝 Pro 的社区开源控制项目。它把设备控制、声控交互、小游戏和测试工具放在同一个本地工作流里：默认由 Android App 直接通过 BLE 连接设备，不依赖云端账号或 Python 服务；同时保留电脑端远程中继模式和 Windows 虚拟外设，方便开发与验收。仓库同时包含原 Python 服务端与浏览器控制台（BoboBei Pro Studio），共同构成本项目的电脑端部分。
 
-> **📱 最新 Android App：[啵啵贝控制台 v1.2.0（APK）](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-1.2.0-debug.apk)**
+> **📱 最新 Android App：[啵啵贝控制台 v1.2.01（APK）](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-1.2.01-debug.apk)**
 >
-> `versionName 1.2.0` · `versionCode 18` · 约 16.7 MB · Android 10+ · debug 签名可直接侧载
+> 安卓 v1.2.01 已整合进 **v1.2.0 Release**（不另建 Release；资产为 v1.2.01 APK）
 >
-> SHA256：`B911F43C7B7BE5FAAFB30E933716E29F1ADB828E893A2C0A51FDFE0EC05AAF9B`
+> `versionName 1.2.01` · `versionCode 19` · 约 17.2 MB · Android 10+ · debug 签名可直接侧载
+>
+> SHA256：`60AFBB8C9C315F504BE78061528D0215503E8BB06FFCB0CAB84E69843C588554`
 
 > **📝 使用反馈问卷：[点击填写反馈问卷](https://wj.qq.com/s2/29247717/l460/)**
 >
@@ -667,6 +669,9 @@ python scripts/ui_smoke.py
   - 允许结算后自动进入结算：实测抽中「可以了」触发 `startSettlement()`，外设起始收到 `(45,25,12)`，随时间到点电击→吮吸→震动依次归零，约 3.84 秒后全 0，结果页显示「结算完成 / 所有通道已到点停止」。覆盖抽选允许、一定允许、放手高潮许可、连续每轮、延长战许可；未中签/憋着不输出。
   - 结算期间点左上角「紧急停止」→ 定时器取消、`S.toyOutput=0/0/0`、外设实测 `0/0/0`、返回设置页（`view-start` 激活），不会残留结算输出。结果页结算面板显示剩余秒数与紧急停止提示。
   - 未真实等待一整局 3–30 分钟走完抽选动画后结算（用 DevTools 直接触发允许结果验证输出/计时）；未接真实啵啵贝 Pro；设置不持久化。完整记录见 [android/README.md](android/README.md) 第 31 条。
+- **Android v1.2.01（App 内更新试用，已整合进 v1.2.0 Release）验证**（`versionCode=19 / versionName=1.2.01`，17,188,176 字节，SHA256 `60AFBB8C9C315F504BE78061528D0215503E8BB06FFCB0CAB84E69843C588554`）：
+  - 连接设备页新增「检查更新」，启动时静默检查 GitHub Releases；发现新版本弹窗显示版本与更新说明；下载后按 Release digest 校验 SHA-256，并通过 FileProvider 调起系统安装器；覆盖了「安装未知应用」权限授权返回后继续安装。
+  - 实测：临时 v1.1.9(17) 启动成功从 GitHub API 弹出「发现新版本 v1.2.0」；因当前网络从 GitHub Release 资产 CDN 下载超时，改用本地模拟 Release（同一 v1.2.0 APK 与 SHA-256）通过 adb reverse 跑通完整流程：下载 16,658,496 字节 → 校验通过 → 跳转安装未知应用 → 返回后系统自动安装 → 包信息从 1.1.9(17) 更新为 1.2.0(18)，日志 `InstallSuccess`。最终 1.2.01 已恢复指向 GitHub 正式 API 并验证启动/版本显示；当前 GitHub release tag 仍为 v1.2.0，更高版本发布前不会误提示。
 - **未在真实啵啵贝 Pro 硬件上验证**：直连 BLE 的真机验收使用 Windows 上的协议兼容虚拟外设（服务 UUID、写入特征、12 字节帧按社区逆向实现），并非真实玩具；协议帧、UUID、连接 / 归零 / 保活流程依据上述社区成果实现。首次真机请按「安全设计」低强度、让设备离体并确保能按到机身电源键；直连模式下 App 进程被强杀或断链时设备可能保持最后强度，软件无法保证归零。
 
 开发提示：

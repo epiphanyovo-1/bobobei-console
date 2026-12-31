@@ -63,6 +63,10 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "BoboGame"
     }
 
+    private lateinit var updater: InAppUpdater
+    private lateinit var btnCheckUpdate: MaterialButton
+    private lateinit var updateStatus: TextView
+
     private enum class HomeTab { CONNECT, AUDIO, EDGEING, TRADITIONAL, GAME }
     private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP, JUMP }
     private enum class TraditionalPanel { CUSTOM, PRESET }
@@ -468,6 +472,17 @@ class MainActivity : AppCompatActivity() {
         updateOverlayStatus()
         applyTabVisibility()
 
+        // App 内更新：启动时静默检查 GitHub Releases 最新版本；也可在「连接设备」页手动检查
+        updater = InAppUpdater(this)
+        val currentVersion = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
+        } catch (e: Exception) {
+            "0"
+        }
+        updateStatus.text = "当前版本 v$currentVersion · 启动时自动检查更新（GitHub Releases）"
+        btnCheckUpdate.setOnClickListener { updater.checkForUpdate(silent = false) }
+        updater.checkForUpdate(silent = true)
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(app.controlSnapshot, app.captureState) { s, c -> s to c }
@@ -493,6 +508,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::updater.isInitialized) updater.retryPendingInstall()
         updateOverlayStatus()
         if (::app.isInitialized) app.ble.refreshAdapter()
     }
@@ -516,6 +532,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun bindViews() {
         rootScroll = findViewById(R.id.rootScroll)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        updateStatus = findViewById(R.id.updateStatus)
         navConnect = findViewById(R.id.navConnect)
         navAudio = findViewById(R.id.navAudio)
         navEdgeing = findViewById(R.id.navEdgeing)
