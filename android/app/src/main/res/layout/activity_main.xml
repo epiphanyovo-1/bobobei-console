@@ -2767,6 +2767,111 @@
                 android:text="• 悬浮窗只是界面；真正抓取系统播放音频的是 Android 的 MediaProjection + AudioPlaybackCapture（Android 10 及以上）。\n• 通话、微信 / QQ 语音、铃声、DRM 内容以及声明禁止采集的 App 不会被采集。\n• 采集期间必须保留前台服务通知，系统会显示投屏 / 录音类状态提示；这不是隐藏或窃听工具。\n• 手机切后台或断网时服务端约 1.6 秒自动归零；若蓝牙链路断开设备可能继续运行，请保持能按到机身电源键。\n• 国产系统请在设置里允许本 App 自启动 / 后台运行并关闭电池优化，否则悬浮窗服务可能被清理。" />
         </LinearLayout>
 
+        <!-- ================= 战绩 ================= -->
+        <LinearLayout
+            android:id="@+id/pageRecord"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout style="@style/Card">
+                <TextView
+                    style="@style/CardTitle"
+                    android:text="战绩" />
+                <TextView
+                    style="@style/CardSub"
+                    android:text="每次连接、声控、寸止、传统模式和小游戏都会留下一条记录。数据只保存在本机（应用内部文件），应用更新不会清除；卸载或清除应用数据才会删除。" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/recordCount"
+                        style="@style/CardSub"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:text="共 0 条记录" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearRecords"
+                        style="@style/BoboButton.Danger"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="清空战绩"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- 表头：使用时间 / 时长 / 项目 / 结局 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="#14FFFFFF"
+                    android:orientation="horizontal"
+                    android:paddingTop="7dp"
+                    android:paddingBottom="7dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.45"
+                        android:paddingStart="6dp"
+                        android:text="使用时间"
+                        android:textColor="@color/accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.8"
+                        android:text="玩了多久"
+                        android:textColor="@color/accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.15"
+                        android:text="游玩项目"
+                        android:textColor="@color/accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.75"
+                        android:text="游玩结局"
+                        android:textColor="@color/accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/recordRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/recordEmpty"
+                    style="@style/FinePrint"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="8dp"
+                    android:gravity="center"
+                    android:text="暂无战绩。去连接设备或开始一次游戏吧。" />
+            </LinearLayout>
+        </LinearLayout>
+
         <TextView
             style="@style/FinePrint"
             android:layout_marginTop="16dp"
@@ -2974,6 +3079,36 @@
                     style="@style/SettingValue"
                     android:layout_marginTop="5dp"
                     android:text="小游戏"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navRecord"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="战绩"
+                android:focusable="true"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingTop="5dp"
+                android:paddingBottom="7dp">
+
+                <View
+                    android:id="@+id/navIndRecord"
+                    android:layout_width="30dp"
+                    android:layout_height="3dp"
+                    android:alpha="0"
+                    android:background="@drawable/bg_nav_indicator" />
+
+                <TextView
+                    android:id="@+id/navLabelRecord"
+                    style="@style/SettingValue"
+                    android:layout_marginTop="5dp"
+                    android:text="战绩"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>

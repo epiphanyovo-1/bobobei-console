@@ -24,6 +24,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -47,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -66,8 +68,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updater: InAppUpdater
     private lateinit var btnCheckUpdate: MaterialButton
     private lateinit var updateStatus: TextView
+    private lateinit var recordStore: PlayRecordStore
+    private lateinit var pageRecord: LinearLayout
+    private lateinit var recordCount: TextView
+    private lateinit var recordRows: LinearLayout
+    private lateinit var recordEmpty: TextView
+    private lateinit var btnClearRecords: MaterialButton
+    private var bleRecordStart = 0L
+    private var bleRecordProject = "连接设备"
+    private var audioRecordStart = 0L
+    private var audioRecordSource = ""
+    private var edgeingRecordStart = 0L
+    @Volatile
+    private var edgeingStatsJson: String? = null
+    private var traditionalRecordStart = 0L
+    private var traditionalRecordName = ""
+    private var gameRecordStart = 0L
+    private var gameRecordProject = ""
+    private val gameRecordMeta = mutableMapOf<String, Any>()
 
-    private enum class HomeTab { CONNECT, AUDIO, EDGEING, TRADITIONAL, GAME }
+    private enum class HomeTab { CONNECT, AUDIO, EDGEING, TRADITIONAL, GAME, RECORD }
     private enum class GameSubView { MENU, MOLE, SNAKE, MATCH3, FLAP, JUMP }
     private enum class TraditionalPanel { CUSTOM, PRESET }
     private enum class TraditionalKind { CUSTOM, PRESET }
@@ -84,16 +104,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navEdgeing: LinearLayout
     private lateinit var navTraditional: LinearLayout
     private lateinit var navGame: LinearLayout
+    private lateinit var navRecord: LinearLayout
     private lateinit var navLabelConnect: TextView
     private lateinit var navLabelAudio: TextView
     private lateinit var navLabelEdgeing: TextView
     private lateinit var navLabelTraditional: TextView
     private lateinit var navLabelGame: TextView
+    private lateinit var navLabelRecord: TextView
     private lateinit var navIndConnect: View
     private lateinit var navIndAudio: View
     private lateinit var navIndEdgeing: View
     private lateinit var navIndTraditional: View
     private lateinit var navIndGame: View
+    private lateinit var navIndRecord: View
     private lateinit var navBatteryIcon: ImageView
     private lateinit var navBatteryText: TextView
     private lateinit var modeRow: LinearLayout
@@ -453,6 +476,7 @@ class MainActivity : AppCompatActivity() {
         app = application as BoboApp
         WebView.setWebContentsDebuggingEnabled(true)
         setContentView(R.layout.activity_main)
+        recordStore = PlayRecordStore(this)
         bindViews()
         setupTraditionalUi()
         setupConfigUi()
@@ -471,6 +495,19 @@ class MainActivity : AppCompatActivity() {
         fillSavedConnection()
         updateOverlayStatus()
         applyTabVisibility()
+        refreshRecords()
+        btnClearRecords.setOnClickListener {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("清空战绩？")
+                .setMessage("将删除本机保存的全部战绩记录，且无法恢复。")
+                .setPositiveButton("清空") { _, _ ->
+                    recordStore.clear()
+                    refreshRecords()
+                    toast("战绩已清空")
+                }
+                .setNegativeButton("取消", null)
+                .show()
+        }
 
         // App 内更新：启动时静默检查 GitHub Releases 最新版本；也可在「连接设备」页手动检查
         updater = InAppUpdater(this)
@@ -530,6 +567,127 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    // ============================================================ 战绩记录
+    private fun addRecord(project: String, startAt: Long, outcome: String) {
+        if (startAt <= 0L) return
+        val dur = (System.currentTimeMillis() - startAt).coerceAtLeast(0L)
+        recordStore.add(PlayRecord(startAt, dur, project, outcome))
+        if (currentTab == HomeTab.RECORD) refreshRecords()
+    }
+
+    private fun refreshRecords() {
+        if (!::recordRows.isInitialized) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            runOnUiThread { refreshRecords() }
+            return
+        }
+        val list = recordStore.all()
+        recordCount.text = "共 ${list.size} 条记录"
+        recordEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+        recordRows.removeAllViews()
+        val timeColor = Color.parseColor("#E6DDEB")
+        val accentColor = Color.parseColor("#FFD0DD")
+        val outcomeColor = Color.parseColor("#C6BCD3")
+        fun cell(text: String, weight: Float, color: Int, padStart: Int = 0, padEnd: Int = 0): TextView {
+            return TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+                this.text = text
+                textSize = 10.5f
+                setTextColor(color)
+                includeFontPadding = false
+                setLineSpacing(0f, 1.18f)
+                setPadding(dp(padStart), dp(2), dp(padEnd), dp(2))
+                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+            }
+        }
+        for (r in list) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.TOP
+                setPadding(0, dp(7), 0, dp(7))
+                isClickable = false
+            }
+            row.addView(cell(PlayRecordStore.formatTime(r.startAt), 1.45f, timeColor, padStart = 6))
+            row.addView(cell(PlayRecordStore.formatDuration(r.durationMs), 0.8f, accentColor))
+            row.addView(cell(r.project, 1.15f, accentColor))
+            row.addView(cell(r.outcome, 1.75f, outcomeColor, padEnd = 4))
+            recordRows.addView(row)
+            val divider = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                setBackgroundColor(Color.parseColor("#1CFFFFFF"))
+            }
+            recordRows.addView(divider)
+        }
+    }
+
+    private fun startGameRecord(project: String) {
+        gameRecordStart = System.currentTimeMillis()
+        gameRecordProject = project
+        gameRecordMeta.clear()
+    }
+
+    private fun finishGameRecordSimple(outcome: String) {
+        val start = gameRecordStart
+        if (start == 0L) return
+        gameRecordStart = 0L
+        addRecord(gameRecordProject.ifEmpty { "小游戏" }, start, outcome)
+    }
+
+    /** 小游戏自然结束/JS 主动停止：读取页面快照（各游戏暴露的 BoboX.getState()）生成结局摘要。 */
+    private fun finishGameRecordFromWeb(web: WebView, fallbackReason: String) {
+        val start = gameRecordStart
+        if (start == 0L) return
+        val project = gameRecordProject.ifEmpty { "小游戏" }
+        gameRecordStart = 0L
+        val js = "(function(){try{var names=['BoboSnake','BoboMatch3','BoboFlap','BoboJump'];for(var i=0;i<names.length;i++){var b=window[names[i]];if(b&&typeof b.getState==='function'){return JSON.stringify(b.getState());}}return '';}catch(e){return '';}})()"
+        web.evaluateJavascript(js) { raw ->
+            val outcome = summarizeGameSnapshot(project, raw, fallbackReason)
+            addRecord(project, start, outcome)
+        }
+    }
+
+    private fun summarizeGameSnapshot(project: String, raw: String?, fallback: String): String {
+        val decoded = try {
+            (org.json.JSONTokener(raw ?: "").nextValue() as? String) ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        val root = try {
+            if (decoded.isBlank()) null else JSONObject(decoded)
+        } catch (_: Exception) {
+            null
+        }
+        val r = root?.optJSONObject("result") ?: return "已结束 · $fallback"
+        val type = r.optString("type", "")
+        if (type == "abort") return "中止 · ${r.optString("reason", fallback).ifBlank { fallback }}"
+        return when (project) {
+            "小游戏·贪吃蛇·体温" -> when (type) {
+                "molt" -> "蜕皮结算 · 长度 ${r.optInt("len")} · 红${r.optInt("red")}/金${r.optInt("gold")}/冰${r.optInt("ice")}"
+                "burst" -> "爆表 · 坚持 ${PlayRecordStore.formatDuration(r.optLong("durationMs"))} · 长度 ${r.optInt("len")} · 红${r.optInt("red")}/金${r.optInt("gold")}/冰${r.optInt("ice")}"
+                "cold" -> "受凉结束 · 长度 ${r.optInt("len")} · 红${r.optInt("red")}/金${r.optInt("gold")}/冰${r.optInt("ice")}"
+                else -> "已结束 · $fallback"
+            }
+            "小游戏·消消乐·回甘" -> when (type) {
+                "seal" -> "封罐结算 · H ${r.optInt("H")} · G ${r.optInt("G")} · 总计 ${r.optInt("total")}"
+                "burst" -> "爆表 · H ${r.optInt("preH")} · G ${r.optInt("G")} · 爆表 ${r.optInt("burstSec")} 秒"
+                else -> "已结束 · $fallback"
+            }
+            "小游戏·扑翅·高度驱动" -> when (type) {
+                "seal" -> "安全落地 · 穿过 ${r.optInt("N")} 管 · ${if (r.optString("mode") == "hardcore") "硬核版" else "标准版"}"
+                "burst" -> "爆表 · 穿过 ${r.optInt("N")} 管 · 爆表 ${r.optInt("burstSec")} 秒"
+                "cold" -> "受凉结束 · 穿过 0 管"
+                else -> "已结束 · $fallback"
+            }
+            "小游戏·跳一跳·蓄力" -> when (type) {
+                "burst" -> "爆表 · 第 ${r.optInt("N")} 跳 · 爆表 ${r.optInt("burstSec")} 秒"
+                "close" -> "收手结算 · 第 ${r.optInt("N")} 跳"
+                "cold" -> "受凉结束 · 第 0 跳"
+                else -> "已结束 · $fallback"
+            }
+            else -> "已结束 · $fallback"
+        }
+    }
+
     private fun bindViews() {
         rootScroll = findViewById(R.id.rootScroll)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
@@ -539,16 +697,24 @@ class MainActivity : AppCompatActivity() {
         navEdgeing = findViewById(R.id.navEdgeing)
         navTraditional = findViewById(R.id.navTraditional)
         navGame = findViewById(R.id.navGame)
+        navRecord = findViewById(R.id.navRecord)
         navLabelConnect = findViewById(R.id.navLabelConnect)
         navLabelAudio = findViewById(R.id.navLabelAudio)
         navLabelEdgeing = findViewById(R.id.navLabelEdgeing)
         navLabelTraditional = findViewById(R.id.navLabelTraditional)
         navLabelGame = findViewById(R.id.navLabelGame)
+        navLabelRecord = findViewById(R.id.navLabelRecord)
         navIndConnect = findViewById(R.id.navIndConnect)
         navIndAudio = findViewById(R.id.navIndAudio)
         navIndEdgeing = findViewById(R.id.navIndEdgeing)
         navIndTraditional = findViewById(R.id.navIndTraditional)
         navIndGame = findViewById(R.id.navIndGame)
+        navIndRecord = findViewById(R.id.navIndRecord)
+        pageRecord = findViewById(R.id.pageRecord)
+        recordCount = findViewById(R.id.recordCount)
+        recordRows = findViewById(R.id.recordRows)
+        recordEmpty = findViewById(R.id.recordEmpty)
+        btnClearRecords = findViewById(R.id.btnClearRecords)
         navBatteryIcon = findViewById(R.id.navBatteryIcon)
         navBatteryText = findViewById(R.id.navBatteryText)
         modeRow = findViewById(R.id.modeRow)
@@ -974,6 +1140,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopTraditionalOutputOnly() {
         traditionalHandler.removeCallbacks(traditionalTickRunnable)
         traditionalTickScheduled = false
+        finishTraditionalRecord("已结束")
         traditionalActive = false
         traditionalKind = null
         traditionalPresetId = null
@@ -985,6 +1152,7 @@ class MainActivity : AppCompatActivity() {
     private fun stopTraditional(message: String, toast: Boolean = false) {
         val wasActive = traditionalActive
         if (wasActive) {
+            finishTraditionalRecord(message)
             stopTraditionalOutputOnly()
             Log.i(TAG, "traditional stop: $message")
         }
@@ -1008,6 +1176,8 @@ class MainActivity : AppCompatActivity() {
         if (traditionalActive) stopTraditionalOutputOnly()
         val now = SystemClock.elapsedRealtime()
         val cfg = app.traditionalConfig.config
+        traditionalRecordStart = System.currentTimeMillis()
+        traditionalRecordName = "传统模式·自定义"
         traditionalActive = true
         traditionalKind = TraditionalKind.CUSTOM
         traditionalPresetId = null
@@ -1047,6 +1217,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (traditionalActive) stopTraditionalOutputOnly()
         val rt = PresetRuntime(mode, now, checkTraditionalPresetElectric.isChecked)
+        traditionalRecordStart = System.currentTimeMillis()
+        traditionalRecordName = "传统模式·${mode.name}"
         traditionalActive = true
         traditionalKind = TraditionalKind.PRESET
         traditionalPresetId = mode.id
@@ -1064,6 +1236,13 @@ class MainActivity : AppCompatActivity() {
         Log.i(TAG, "traditional start kind=preset id=${mode.id} name=${mode.name} loop=${mode.loop} optInE=${checkTraditionalPresetElectric.isChecked}")
         scheduleTraditionalTick(20)
         refreshTraditionalUi(force = true)
+    }
+
+    private fun finishTraditionalRecord(reason: String) {
+        val start = traditionalRecordStart
+        if (start == 0L) return
+        traditionalRecordStart = 0L
+        addRecord(traditionalRecordName.ifEmpty { "传统模式" }, start, reason)
     }
 
     private fun tickTraditional() {
@@ -2011,6 +2190,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        @JavascriptInterface
+        fun stats(json: String) {
+            edgeingStatsJson = json
+        }
     }
 
     private fun edgeingInvalidReason(): String? {
@@ -2054,6 +2238,8 @@ class MainActivity : AppCompatActivity() {
             val why = edgeingInvalidReason()
             if (why != null) return why
             edgeingActive = true
+            edgeingRecordStart = System.currentTimeMillis()
+            edgeingStatsJson = null
             app.ble.snakeBegin()
             Log.i(TAG, "edgeing start (local BLE session)")
             updateEdgeingUi()
@@ -2070,6 +2256,7 @@ class MainActivity : AppCompatActivity() {
             edgeingActive = false
             app.ble.stopGame()
             Log.i(TAG, "edgeing stop: $message")
+            finishEdgeingRecord(message)
         }
         if (stopWeb && edgeingWebLoaded) {
             edgeingWebView.evaluateJavascript(
@@ -2081,9 +2268,41 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleEdgeingStoppedByJs() {
+        if (edgeingActive) finishEdgeingRecord("已停止")
         edgeingActive = false
         lastEdgeingReadySig = null
         updateEdgeingUi()
+    }
+
+    private fun finishEdgeingRecord(fallbackReason: String) {
+        val start = edgeingRecordStart
+        if (start == 0L) return
+        edgeingRecordStart = 0L
+        val stats = try {
+            edgeingStatsJson?.let { JSONObject(it) }
+        } catch (_: Exception) {
+            null
+        }
+        val ending = when (stats?.optString("ending", "") ?: "") {
+            "lottery" -> "抽选"
+            "allow" -> "一定允许"
+            "deny" -> "一定憋着"
+            "handsfree" -> "放手高潮"
+            "continuous" -> "连续"
+            "extension" -> "延长战"
+            else -> ""
+        }
+        val edges = stats?.optInt("edges", 0) ?: 0
+        val allowed = stats?.optBoolean("allowed", false) == true
+        val interrupted = stats?.optBoolean("interrupted", false) == true
+        val outcome = when {
+            stats == null -> "中止 · $fallbackReason"
+            interrupted -> "紧急停止 · 忍住 $edges 次"
+            ending.isNotEmpty() -> "$ending · ${if (allowed) "可以了" else "憋着"} · 忍住 $edges 次"
+            else -> "中止 · 忍住 $edges 次"
+        }
+        addRecord("寸止模式", start, outcome)
+        edgeingStatsJson = null
     }
 
     private inner class GameBridge {
@@ -2308,6 +2527,7 @@ class MainActivity : AppCompatActivity() {
             }
             activeGameConfig = cfg
             gameActive = true
+            startGameRecord("小游戏·打地鼠")
             gamePenaltyUntilElapsed = 0
             gameLastAction = "等待第一只地鼠…"
             updateGameControlsEnabled(false)
@@ -2321,6 +2541,8 @@ class MainActivity : AppCompatActivity() {
         if (!gameActive) return
         val c = activeGameConfig
         val comboValue = combo.coerceIn(1, 100)
+        val prevCombo = gameRecordMeta["maxCombo"] as? Int ?: 0
+        if (comboValue > prevCombo) gameRecordMeta["maxCombo"] = comboValue
         val pct = (comboValue * 5).coerceAtMost(100)
         val s = Math.round(c.maxSuction * pct / 100f).coerceIn(0, 100)
         val v = Math.round(c.maxVibration * pct / 100f).coerceIn(0, 100)
@@ -2353,6 +2575,8 @@ class MainActivity : AppCompatActivity() {
         val v = Math.round(c.maxVibration * factor).coerceIn(0, 100)
         val e = Math.round(c.maxElectric * factor).coerceIn(0, 15)
         val seconds = c.penaltySeconds.coerceIn(5, 120)
+        val maxCombo = gameRecordMeta["maxCombo"] as? Int ?: 0
+        finishGameRecordSimple("得分 $score · 最高连击 $maxCombo · ${if (byQuit) "主动结束" else "漏掉·进入惩罚 ${seconds} 秒"}")
         val durationMs = seconds * 1000L
         app.ble.gamePenalty(s, v, e, durationMs)
         gamePenaltyUntilElapsed = SystemClock.elapsedRealtime() + durationMs
@@ -2444,6 +2668,8 @@ class MainActivity : AppCompatActivity() {
     private fun resetGameOnLeave(reason: String) {
         val wasPenalty = SystemClock.elapsedRealtime() < gamePenaltyUntilElapsed
         if (gameActive || wasPenalty) Log.i(TAG, "end: $reason")
+        val maxCombo = gameRecordMeta["maxCombo"] as? Int ?: 0
+        finishGameRecordSimple("中止 · 最高连击 $maxCombo · $reason")
         gameActive = false
         gamePenaltyUntilElapsed = 0
         gameLastAction = ""
@@ -2462,6 +2688,8 @@ class MainActivity : AppCompatActivity() {
         val wasPenalty = SystemClock.elapsedRealtime() < gamePenaltyUntilElapsed
         if (!gameActive && !wasPenalty) return
         Log.i(TAG, "end: $reason")
+        val maxCombo = gameRecordMeta["maxCombo"] as? Int ?: 0
+        finishGameRecordSimple("中止 · 最高连击 $maxCombo · $reason")
         gameActive = false
         gamePenaltyUntilElapsed = 0
         gameLastAction = ""
@@ -2494,6 +2722,7 @@ class MainActivity : AppCompatActivity() {
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
             activeSnakeConfig = app.snakeConfig.config.normalized()
             snakeActive = true
+            startGameRecord("小游戏·贪吃蛇·体温")
             snakeLastAction = "进行中 · 贪吃蛇《体温》"
             updateSnakeControlsEnabled(false)
             lastSnakeReadySig = null
@@ -2509,6 +2738,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleSnakeStoppedByJs() {
         Log.i(TAG, "snake stop (native zero)")
+        finishGameRecordFromWeb(snakeWebView, "贪吃蛇结束")
         snakeActive = false
         snakeLastAction = ""
         app.ble.stopGame()
@@ -2519,6 +2749,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetSnakeOnLeave(reason: String) {
         if (snakeActive) Log.i(TAG, "snake end: $reason")
+        finishGameRecordSimple("中止 · $reason")
         snakeActive = false
         snakeLastAction = ""
         app.ble.stopGame()
@@ -2625,6 +2856,7 @@ class MainActivity : AppCompatActivity() {
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
             activeMatch3Config = app.match3Config.config.normalized()
             match3Active = true
+            startGameRecord("小游戏·消消乐·回甘")
             match3LastAction = "进行中 · 消消乐《回甘》"
             updateMatch3ControlsEnabled(false)
             lastMatch3ReadySig = null
@@ -2640,6 +2872,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleMatch3StoppedByJs() {
         Log.i(TAG, "match3 stop (native zero)")
+        finishGameRecordFromWeb(match3WebView, "消消乐结束")
         match3Active = false
         match3LastAction = ""
         app.ble.stopGame()
@@ -2650,6 +2883,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetMatch3OnLeave(reason: String) {
         if (match3Active) Log.i(TAG, "match3 end: $reason")
+        finishGameRecordSimple("中止 · $reason")
         match3Active = false
         match3LastAction = ""
         app.ble.stopGame()
@@ -2717,6 +2951,7 @@ class MainActivity : AppCompatActivity() {
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
             activeFlapConfig = app.flapConfig.config.normalized()
             flapActive = true
+            startGameRecord("小游戏·扑翅·高度驱动")
             flapLastAction = "进行中 · 扑翅《高度驱动》"
             updateFlapControlsEnabled(false)
             lastFlapReadySig = null
@@ -2733,6 +2968,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleFlapStoppedByJs() {
         Log.i(TAG, "flap stop (native zero)")
+        finishGameRecordFromWeb(flapWebView, "扑翅结束")
         flapActive = false
         flapLastAction = ""
         app.ble.stopGame()
@@ -2743,6 +2979,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetFlapOnLeave(reason: String) {
         if (flapActive) Log.i(TAG, "flap end: $reason")
+        finishGameRecordSimple("中止 · $reason")
         flapActive = false
         flapLastAction = ""
         app.ble.stopGame()
@@ -2810,6 +3047,7 @@ class MainActivity : AppCompatActivity() {
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
             activeJumpConfig = app.jumpConfig.config.normalized()
             jumpActive = true
+            startGameRecord("小游戏·跳一跳·蓄力")
             jumpLastAction = "进行中 · 跳一跳《蓄力》"
             updateJumpControlsEnabled(false)
             lastJumpReadySig = null
@@ -2826,6 +3064,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleJumpStoppedByJs() {
         Log.i(TAG, "jump stop (native zero)")
+        finishGameRecordFromWeb(jumpWebView, "跳一跳结束")
         jumpActive = false
         jumpLastAction = ""
         app.ble.stopGame()
@@ -2836,6 +3075,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetJumpOnLeave(reason: String) {
         if (jumpActive) Log.i(TAG, "jump end: $reason")
+        finishGameRecordSimple("中止 · $reason")
         jumpActive = false
         jumpLastAction = ""
         app.ble.stopGame()
@@ -2924,6 +3164,7 @@ class MainActivity : AppCompatActivity() {
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
         if (tab == HomeTab.TRADITIONAL && !traditionalActive) traditionalStatusMessage = ""
+        if (tab == HomeTab.RECORD) refreshRecords()
         applyTabVisibility()
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         lastGameReadySig = null
@@ -2959,6 +3200,10 @@ class MainActivity : AppCompatActivity() {
                 headerTitle.text = "小游戏"
                 headerSubtitle.text = "MINI GAMES"
             }
+            HomeTab.RECORD -> {
+                headerTitle.text = "战绩"
+                headerSubtitle.text = "PLAY HISTORY"
+            }
         }
         modeRow.visibility = if (tab == HomeTab.CONNECT) View.VISIBLE else View.GONE
         cardCapture.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
@@ -2974,6 +3219,7 @@ class MainActivity : AppCompatActivity() {
         pageJump.visibility = if (gameSubView == GameSubView.JUMP) View.VISIBLE else View.GONE
         pageTraditional.visibility = if (tab == HomeTab.TRADITIONAL) View.VISIBLE else View.GONE
         pageEdgeing.visibility = if (tab == HomeTab.EDGEING) View.VISIBLE else View.GONE
+        pageRecord.visibility = if (tab == HomeTab.RECORD) View.VISIBLE else View.GONE
         if (tab == HomeTab.CONNECT) {
             val local = app.controlMode.value == ControlMode.LOCAL
             cardLocal.visibility = if (local) View.VISIBLE else View.GONE
@@ -2993,6 +3239,7 @@ class MainActivity : AppCompatActivity() {
         styleNav(navLabelEdgeing, navIndEdgeing, tab == HomeTab.EDGEING)
         styleNav(navLabelTraditional, navIndTraditional, tab == HomeTab.TRADITIONAL)
         styleNav(navLabelGame, navIndGame, tab == HomeTab.GAME)
+        styleNav(navLabelRecord, navIndRecord, tab == HomeTab.RECORD)
     }
 
     // ============================================================ 模式切换 / 蓝牙权限
@@ -3058,6 +3305,7 @@ class MainActivity : AppCompatActivity() {
         navEdgeing.setOnClickListener { switchTab(HomeTab.EDGEING) }
         navTraditional.setOnClickListener { switchTab(HomeTab.TRADITIONAL) }
         navGame.setOnClickListener { switchTab(HomeTab.GAME) }
+        navRecord.setOnClickListener { switchTab(HomeTab.RECORD) }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
         btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
@@ -3249,6 +3497,17 @@ class MainActivity : AppCompatActivity() {
 
     // ============================================================ 渲染：控制快照
     private fun render(s: ControlSnapshot, c: CaptureUiState) {
+        if (c.running && audioRecordStart == 0L) {
+            audioRecordStart = System.currentTimeMillis()
+            audioRecordSource = when (c.mode) {
+                CaptureMode.SYSTEM -> "系统声音"
+                CaptureMode.MIC -> "麦克风"
+                null -> "音频采集"
+            }
+        } else if (!c.running && !c.starting && audioRecordStart != 0L) {
+            addRecord("声控", audioRecordStart, "采集结束 · 来源：$audioRecordSource")
+            audioRecordStart = 0L
+        }
         // ----- 模式按钮 -----
         val localSel = s.mode == ControlMode.LOCAL
         val accent = ContextCompat.getColor(this, R.color.accent)
@@ -3492,6 +3751,14 @@ class MainActivity : AppCompatActivity() {
     // ============================================================ 渲染：本机蓝牙卡
     private fun renderBleUi(b: BleState) {
         if (!::localPill.isInitialized) return
+        val bleReadyNow = b.conn == BleConnState.READY
+        if (bleReadyNow && bleRecordStart == 0L) {
+            bleRecordStart = System.currentTimeMillis()
+            bleRecordProject = b.deviceName?.takeIf { it.isNotBlank() }?.let { "连接设备·$it" } ?: "连接设备"
+        } else if (!bleReadyNow && bleRecordStart != 0L) {
+            addRecord(bleRecordProject, bleRecordStart, "连接结束")
+            bleRecordStart = 0L
+        }
         when (b.conn) {
             BleConnState.READY -> setBadge(localPill, "已就绪", 0xFF4FE3A5.toInt())
             BleConnState.CONNECTING -> setBadge(localPill, "连接中…", 0xFFFFB45E.toInt())

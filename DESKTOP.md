@@ -4,7 +4,7 @@
 
 > **Beta 说明：** 桌面版为第一版移植 Beta，尚在测试中；Android 端功能更完整。桌面版的 Windows 蓝牙直连尚未在真实啵啵贝 Pro 上验证，首次真机测试请将设备离体、从低强度短时间开始并确保能按到机身电源键。
 
-- GitHub Release 下载（整合于 v1.2.0 Release）：[BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-Desktop-v1.2.01-beta.exe)
+- GitHub Release 下载（随最新 v1.2.1 Release 提供，仍为 Beta v1.2.01）：[BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-Desktop-v1.2.01-beta.exe)
 - 文件大小：20,512,999 字节；SHA256：`303BE90A856DDED1E635856BF23DBFC5682C3A47F1F637353670B75F7CE5D9E9`
 - 更新源：桌面版「检查更新」读取 GitHub `/releases/latest` 中名称包含 `BoboBei-Console-Desktop` 的 `.exe` 资产（当前资产带 `-beta` 标记；版本号从文件名读取）。
 

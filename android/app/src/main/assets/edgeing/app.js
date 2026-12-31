@@ -382,6 +382,23 @@ function requestEdgeingStop() {
   try { b.stop(); } catch (e) {}
 }
 
+/* 战绩：把本局结果（结局/忍住次数/是否允许）交给 Android 原生层落账 */
+function reportEdgeingStats(extra) {
+  const b = edgeingBridge();
+  if (!b || typeof b.stats !== 'function') return;
+  try {
+    const payload = Object.assign({
+      edges: S.edges | 0,
+      ending: S.ending || '',
+      round: S.round | 0,
+      running: !!S.running,
+      interrupted: false,
+      allowed: false
+    }, extra || {});
+    b.stats(JSON.stringify(payload));
+  } catch (e) {}
+}
+
 /* 节拍联动：每个节拍点输出设定强度（高位），拍间回落到 35% 低位（电击回落到 0，
    保持短脉冲安全特性）。高/低切换周期 = 当前 BPM，所以玩具运动频率跟着节拍器走。 */
 function emitBeatToyPulse(periodMs) {
@@ -1084,6 +1101,8 @@ function endGame() {
   else if (S.ending === 'deny') allowed = false;
   else allowed = Math.random() * 100 < rate; // 抽选 / 放手高潮 / 延长战
 
+  reportEdgeingStats({ edges: S.edges | 0, ending: S.ending || '', round: S.round | 0, allowed: allowed, interrupted: false });
+
   const handsFree = S.ending === 'handsfree';
 
   if (S.ending === 'lottery') {
@@ -1106,6 +1125,7 @@ function backToStart() {
 
 /* 紧急停止：立刻停掉计时 / 节拍 / 抽选动画 / 彩带 / 声音，清空本局状态并返回主页 */
 function emergencyStop() {
+  reportEdgeingStats({ edges: S.edges | 0, ending: S.ending || '', round: S.round | 0, interrupted: true });
   S.running = false;
   S.mode = 'ended';
   S.round = 1;

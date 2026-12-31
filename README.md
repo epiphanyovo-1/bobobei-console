@@ -4,15 +4,15 @@
 
 **啵啵贝控制台**是一个面向 FUNF 繁野 啵啵贝 Pro 的社区开源控制项目。它把设备控制、声控交互、小游戏和测试工具放在同一个本地工作流里：默认由 Android App 直接通过 BLE 连接设备，不依赖云端账号或 Python 服务；同时保留电脑端远程中继模式和 Windows 虚拟外设，方便开发与验收。仓库同时包含原 Python 服务端与浏览器控制台（BoboBei Pro Studio），共同构成本项目的电脑端部分。
 
-> **📱 最新 Android App：[啵啵贝控制台 v1.2.01（APK）](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-1.2.01-debug.apk)**
+> **📱 最新 Android App：[啵啵贝控制台 v1.2.1（APK）](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-1.2.1-debug.apk)**
 >
-> 安卓 v1.2.01 已整合进 **v1.2.0 Release**（不另建 Release；资产为 v1.2.01 APK）
+> **v1.2.1 已发布到 GitHub Release v1.2.1**（新增底部「战绩」页签与本地持久化战绩记录）；Windows 桌面版 Beta 继续随最新 Release 提供
 >
-> `versionName 1.2.01` · `versionCode 19` · 约 17.2 MB · Android 10+ · debug 签名可直接侧载
+> `versionName 1.2.1` · `versionCode 20` · 约 16.7 MB · Android 10+ · debug 签名可直接侧载
 >
-> SHA256：`60AFBB8C9C315F504BE78061528D0215503E8BB06FFCB0CAB84E69843C588554`
+> SHA256：`98E94FE60722867B600FFA508F83826967981041F0415864B5F7683C303EFBDB`
 
-> **💻 Windows 桌面版 Beta（v1.2.01）：** [BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.0/BoboBei-Console-Desktop-v1.2.01-beta.exe)
+> **💻 Windows 桌面版 Beta（v1.2.01）：** [BoboBei-Console-Desktop-v1.2.01-beta.exe](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.2.1/BoboBei-Console-Desktop-v1.2.01-beta.exe)
 >
 > 20,512,999 字节 · SHA256 `303BE90A856DDED1E635856BF23DBFC5682C3A47F1F637353670B75F7CE5D9E9` · 声控台 / 寸止模式 / 传统模式 / 小游戏设置 / 检查更新 · **Beta 测试版**，详见 [DESKTOP.md](DESKTOP.md)
 
