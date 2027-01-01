@@ -383,7 +383,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var valTraditionalSuctionFreq: TextView
     private lateinit var valTraditionalVibrationFreq: TextView
     private lateinit var btnTraditionalCustomToggle: MaterialButton
-    private lateinit var checkTraditionalPresetElectric: CheckBox
+    private lateinit var presetSuction: SeekBar
+    private lateinit var presetVibration: SeekBar
+    private lateinit var presetElectric: SeekBar
+    private fun presetLimits() = TraditionalLevels(presetSuction.progress, presetVibration.progress, presetElectric.progress)
+
     private lateinit var traditionalPresetGrid: GridLayout
     private var traditionalPanel = TraditionalPanel.CUSTOM
     private var traditionalActive = false
@@ -397,7 +401,7 @@ class MainActivity : AppCompatActivity() {
     private val traditionalHandler = Handler(Looper.getMainLooper())
     private var traditionalTickScheduled = false
     private var traditionalModes: List<TraditionalMode> = emptyList()
-    private val traditionalPresetButtons = LinkedHashMap<Int, SquareMaterialButton>()
+    private val traditionalPresetButtons = LinkedHashMap<Int, MaterialButton>()
     private var traditionalUiSig: String? = null
     private var traditionalConfigSyncing = false
     private val traditionalTickRunnable = object : Runnable {
@@ -477,6 +481,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         recordStore = PlayRecordStore(this)
         bindViews()
+        setupAppearance()
         setupTraditionalUi()
         setupConfigUi()
         setupGameConfigUi()
@@ -517,7 +522,7 @@ class MainActivity : AppCompatActivity() {
         }
         updateStatus.text = "当前版本 v$currentVersion · 启动时自动检查更新（GitHub Releases）"
         btnCheckUpdate.setOnClickListener { updater.checkForUpdate(silent = false) }
-        updater.checkForUpdate(silent = true)
+        if (savedInstanceState == null) updater.checkForUpdate(silent = true)
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -588,9 +593,9 @@ class MainActivity : AppCompatActivity() {
         recordCount.text = "共 ${list.size} 条记录"
         recordEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         recordRows.removeAllViews()
-        val timeColor = Color.parseColor("#E6DDEB")
-        val accentColor = Color.parseColor("#FFD0DD")
-        val outcomeColor = Color.parseColor("#C6BCD3")
+        val timeColor = getColor(R.color.record_time)
+        val accentColor = getColor(R.color.record_accent)
+        val outcomeColor = getColor(R.color.record_result)
         fun cell(text: String, weight: Float, color: Int, padStart: Int = 0, padEnd: Int = 0): TextView {
             return TextView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
@@ -617,7 +622,7 @@ class MainActivity : AppCompatActivity() {
             recordRows.addView(row)
             val divider = View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(Color.parseColor("#1CFFFFFF"))
+                setBackgroundColor(getColor(R.color.divider))
             }
             recordRows.addView(divider)
         }
@@ -925,7 +930,9 @@ class MainActivity : AppCompatActivity() {
         valTraditionalSuctionFreq = findViewById(R.id.valTraditionalSuctionFreq)
         valTraditionalVibrationFreq = findViewById(R.id.valTraditionalVibrationFreq)
         btnTraditionalCustomToggle = findViewById(R.id.btnTraditionalCustomToggle)
-        checkTraditionalPresetElectric = findViewById(R.id.checkTraditionalPresetElectric)
+        presetSuction = findViewById(R.id.presetSuction)
+        presetVibration = findViewById(R.id.presetVibration)
+        presetElectric = findViewById(R.id.presetElectric)
         traditionalPresetGrid = findViewById(R.id.traditionalPresetGrid)
     }
 
@@ -944,12 +951,13 @@ class MainActivity : AppCompatActivity() {
         seekTraditionalElectricStrength.progress = cfg.customElectric
         seekTraditionalSuctionFreq.progress = cfg.customSuctionFreq
         seekTraditionalVibrationFreq.progress = cfg.customVibrationFreq
-        checkTraditionalPresetElectric.isChecked = cfg.presetElectricOptIn
+        presetSuction.progress = cfg.presetSuction
+        presetVibration.progress = cfg.presetVibration
         traditionalPanel = TraditionalPanel.CUSTOM
         refreshTraditionalConfigLabels()
         try {
-            traditionalModes = TraditionalModes.load(this)
-            buildTraditionalPresetButtons()
+            findViewById<MaterialButton>(R.id.addWavePreset).setOnClickListener { editWave(null) }
+            reloadPresets()
         } catch (e: Exception) {
             Log.e(TAG, "traditional modes load failed", e)
             traditionalStatusMessage = "预设参数加载失败：${e.message}"
@@ -981,7 +989,21 @@ class MainActivity : AppCompatActivity() {
                 false
             }
         }
-        checkTraditionalPresetElectric.setOnCheckedChangeListener { _, _ -> applyTraditionalConfigFromUi() }
+        fun bindPreset(bar: SeekBar, label: Int) {
+            val value = findViewById<TextView>(label)
+            value.text = bar.progress.toString()
+            onSeek(bar) {
+                value.text = bar.progress.toString()
+                if (bar != presetElectric) {
+                    val store = app.traditionalConfig
+                    store.update(store.config.copy(presetSuction = presetSuction.progress, presetVibration = presetVibration.progress))
+                }
+                if (traditionalKind == TraditionalKind.PRESET) scheduleTraditionalTick(0)
+            }
+        }
+        bindPreset(presetSuction, R.id.presetSuctionValue)
+        bindPreset(presetVibration, R.id.presetVibrationValue)
+        bindPreset(presetElectric, R.id.presetElectricValue)
         btnTraditionalCustomTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.CUSTOM) }
         btnTraditionalPresetTab.setOnClickListener { switchTraditionalPanel(TraditionalPanel.PRESET) }
         btnTraditionalCustomToggle.setOnClickListener {
@@ -997,14 +1019,28 @@ class MainActivity : AppCompatActivity() {
         refreshTraditionalUi(force = true)
     }
 
+    private fun editWave(wave: WavePreset?) {
+        if (traditionalActive) stopTraditional("编辑预设，输出已归零")
+        val names = traditionalModes.filter { it.id != wave?.id }.map { it.name }.toSet()
+        WaveEditor(this, wave, names, presetLimits()) {
+            reloadPresets()
+            refreshTraditionalUi(force = true)
+        }.show()
+    }
+
+    private fun reloadPresets() {
+        traditionalModes = WaveStore(this).load().map { it.mode() } + TraditionalModes.load(this)
+        buildTraditionalPresetButtons()
+    }
+
     private fun buildTraditionalPresetButtons() {
         traditionalPresetGrid.removeAllViews()
         traditionalPresetButtons.clear()
         val margin = dp(3)
         val wideScreen = resources.configuration.screenWidthDp >= 600
         for (mode in traditionalModes) {
-            val b = SquareMaterialButton(this)
-            b.text = mode.displayName
+            val b = MaterialButton(this)
+            b.text = if (mode.wave == null) mode.name else "✎  ${mode.name}"
             b.textSize = if (wideScreen) 13f else 10.5f
             b.maxLines = 3
             b.isAllCaps = false
@@ -1022,12 +1058,26 @@ class MainActivity : AppCompatActivity() {
             b.contentDescription = "${mode.id} ${mode.name}"
             val lp = GridLayout.LayoutParams()
             lp.width = 0
-            lp.height = GridLayout.LayoutParams.WRAP_CONTENT
+            lp.height = dp(52)
             lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             lp.rowSpec = GridLayout.spec(GridLayout.UNDEFINED)
             lp.setMargins(margin, margin, margin, margin)
             b.layoutParams = lp
             b.setOnClickListener { onTraditionalPresetClicked(mode) }
+            b.setOnLongClickListener {
+                val dialog = MaterialAlertDialogBuilder(this)
+                    .setTitle("${mode.name} · 波形预览")
+                    .setView(PresetWaveView(this, mode, presetLimits()))
+                    .setPositiveButton("关闭", null)
+                mode.wave?.let { wave ->
+                    dialog.setNeutralButton("编辑") { _, _ -> editWave(wave) }
+                }
+                if (traditionalActive) {
+                    dialog.setNegativeButton("立即停止并归零") { _, _ -> stopTraditional("已停止并归零") }
+                }
+                dialog.show()
+                true
+            }
             traditionalPresetGrid.addView(b)
             traditionalPresetButtons[mode.id] = b
         }
@@ -1045,22 +1095,16 @@ class MainActivity : AppCompatActivity() {
     private fun applyTraditionalConfigFromUi() {
         if (traditionalConfigSyncing) return
         val old = app.traditionalConfig.config
-        val newCfg = TraditionalConfig(
+        val newCfg = old.copy(
             customSuction = seekTraditionalSuctionStrength.progress.coerceIn(0, 100),
             customVibration = seekTraditionalVibrationStrength.progress.coerceIn(0, 100),
             customElectric = seekTraditionalElectricStrength.progress.coerceIn(0, 100),
             customSuctionFreq = seekTraditionalSuctionFreq.progress.coerceIn(0, 100),
             customVibrationFreq = seekTraditionalVibrationFreq.progress.coerceIn(0, 100),
-            presetElectricOptIn = checkTraditionalPresetElectric.isChecked,
         )
         app.traditionalConfig.update(newCfg)
         refreshTraditionalConfigLabels()
-        val optInChanged = old.presetElectricOptIn != newCfg.presetElectricOptIn
-        if (optInChanged && traditionalActive && traditionalKind == TraditionalKind.PRESET) {
-            stopTraditional("可选电流设置已更改，当前预设已停止")
-        } else if (optInChanged) {
-            refreshTraditionalUi(force = true)
-        }
+        refreshTraditionalUi(force = true)
     }
 
     private fun switchTraditionalPanel(panel: TraditionalPanel) {
@@ -1095,8 +1139,8 @@ class MainActivity : AppCompatActivity() {
         for ((id, b) in traditionalPresetButtons) {
             val active = traditionalActive && traditionalKind == TraditionalKind.PRESET && traditionalPresetId == id
             val enabled = active || canStart || traditionalActive
-            b.isEnabled = enabled
-            b.alpha = if (enabled) 1f else 0.42f
+            // 断开连接仍可长按预览，短按由 onTraditionalPresetClicked 校验连接。
+            b.alpha = if (enabled) 1f else 0.82f
             b.backgroundTintList = ColorStateList.valueOf(if (active) accent else inactiveBg)
             b.setTextColor(if (active) activeText else textColor)
         }
@@ -1107,7 +1151,7 @@ class MainActivity : AppCompatActivity() {
         val reason = if (currentTab == HomeTab.TRADITIONAL) traditionalInvalidReason() else null
         val sig = listOf(
             traditionalActive, traditionalKind, traditionalPresetId, traditionalPanel,
-            checkTraditionalPresetElectric.isChecked, reason, currentTab,
+            reason, currentTab,
             app.traditionalConfig.config,
         ).joinToString("|")
         if (!force && sig == traditionalUiSig) return
@@ -1146,7 +1190,7 @@ class MainActivity : AppCompatActivity() {
             val fallback = if (traditionalPanel == TraditionalPanel.CUSTOM) {
                 "未运行。调整强度/频率后点击「开始自定义模式」。"
             } else {
-                "未运行。点击下方预设即可开始。"
+                "点按预设开始循环，再点同一预设停止。"
             }
             reason ?: traditionalStatusMessage.ifEmpty { fallback }
         }
@@ -1180,6 +1224,7 @@ class MainActivity : AppCompatActivity() {
             stopTraditionalOutputOnly()
             Log.i(TAG, "traditional stop: $message")
         }
+        presetElectric.progress = 0
         traditionalStatusMessage = message
         traditionalLiveOut.text = "实时输出　吮吸 0% / 震动 0% / 微电流 0%"
         refreshTraditionalUi(force = true)
@@ -1222,14 +1267,6 @@ class MainActivity : AppCompatActivity() {
     private fun onTraditionalPresetClicked(mode: TraditionalMode) {
         val now = SystemClock.elapsedRealtime()
         if (traditionalActive && traditionalKind == TraditionalKind.PRESET && traditionalPresetId == mode.id) {
-            val rt = traditionalRuntime
-            if (mode.interactive && rt != null && rt.releaseAtMs == null) {
-                rt.release(now)
-                traditionalStatusMessage = "蓄力上升 · 释放中…"
-                scheduleTraditionalTick(12)
-                refreshTraditionalUi(force = true)
-                return
-            }
             stopTraditional("预设已结束：${mode.name}")
             return
         }
@@ -1240,7 +1277,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (traditionalActive) stopTraditionalOutputOnly()
-        val rt = PresetRuntime(mode, now, checkTraditionalPresetElectric.isChecked)
+        val rt = PresetRuntime(mode, now)
         traditionalRecordStart = System.currentTimeMillis()
         traditionalRecordName = "传统模式·${mode.name}"
         traditionalActive = true
@@ -1249,15 +1286,10 @@ class MainActivity : AppCompatActivity() {
         traditionalRuntime = rt
         traditionalLastLevels = null
         traditionalLastTextMs = 0L
-        val dur = mode.effectiveDurationMs
-        traditionalStatusMessage = when {
-            mode.interactive -> "运行中：${mode.name} · 上升/保持，点击同一预设结束"
-            mode.modifier -> "运行中：${mode.name} · 一次性 0.65 秒"
-            dur != null && !mode.loop -> "运行中：${mode.name} · 一次性 ${String.format(Locale.US, "%.1f", dur / 1000.0)} 秒"
-            else -> "运行中：${mode.name}"
-        }
+        traditionalStatusMessage = "循环中 · ${mode.name}" +
+            if (mode.description.isEmpty()) "" else " · ${mode.description}"
         app.ble.snakeBegin()
-        Log.i(TAG, "traditional start kind=preset id=${mode.id} name=${mode.name} loop=${mode.loop} optInE=${checkTraditionalPresetElectric.isChecked}")
+        Log.i(TAG, "traditional start kind=preset id=${mode.id} name=${mode.name} loop=${mode.loop}")
         scheduleTraditionalTick(20)
         refreshTraditionalUi(force = true)
     }
@@ -1286,27 +1318,18 @@ class MainActivity : AppCompatActivity() {
                 stopTraditional("预设运行状态丢失，已停止")
                 return
             }
-            if (rt.isEnded(now)) {
-                stopTraditional("预设已结束：${rt.mode.name}")
-                return
-            }
-            lv = rt.sample(now)
-            if (rt.mode.interactive) {
-                val txt = when {
-                    rt.isReleasing(now) -> "蓄力上升 · 释放中…"
-                    now - rt.startElapsedMs >= rt.mode.s.optLong("rise_ms", 2500L) -> "运行中：蓄力上升 · 保持（再次点击结束）"
-                    else -> "运行中：蓄力上升 · 上升中"
-                }
-                if (txt != traditionalStatusMessage) {
-                    traditionalStatusMessage = txt
-                    traditionalStatus.text = txt
-                }
-            }
+            lv = rt.sample(now, presetLimits())
         }
         if (lv != traditionalLastLevels) {
             traditionalLastLevels = lv
             Log.d(TAG, "traditional out${if (traditionalKind == TraditionalKind.PRESET) "#${traditionalPresetId}" else "#custom"} S/V/E=${lv.suction}/${lv.vibration}/${lv.electric}")
-            app.ble.snakeOutput(lv.suction, lv.vibration, lv.electric)
+            val runtime = traditionalRuntime
+            if (runtime != null) {
+                val phase = (now - runtime.startElapsedMs) % TraditionalCustomEngine.E_PERIOD_MS
+                app.ble.presetOutput(lv, now - phase + TraditionalCustomEngine.E_ON_MS)
+            } else {
+                app.ble.snakeOutput(lv.suction, lv.vibration, lv.electric)
+            }
         }
         val liveText = "实时输出　吮吸 ${lv.suction}% / 震动 ${lv.vibration}% / 微电流 ${lv.electric}%"
         if (now - traditionalLastTextMs >= 100L && traditionalLiveOut.text.toString() != liveText) {
@@ -2149,7 +2172,7 @@ class MainActivity : AppCompatActivity() {
             loadWithOverviewMode = true
             useWideViewPort = true
         }
-        edgeingWebView.setBackgroundColor(Color.parseColor("#1A0F1E"))
+        edgeingWebView.setBackgroundColor(getColor(R.color.edge_bg))
         edgeingWebView.isLongClickable = false
         edgeingWebView.setOnLongClickListener { true }
         // WebView 在普通 ScrollView 内：默认外层会抢走竖向滑动，导致开始页和「指示词」弹窗列表滑不动。
@@ -2169,6 +2192,9 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                if (resources.getBoolean(R.bool.day_ui)) {
+                    view?.evaluateJavascript("document.documentElement.classList.add('day')", null)
+                }
                 edgeingWebLoaded = true
                 lastEdgeingReadySig = null
                 updateEdgeingUi()
@@ -3175,6 +3201,7 @@ class MainActivity : AppCompatActivity() {
         if (tab != HomeTab.EDGEING && (currentTab == HomeTab.EDGEING || edgeingActive)) {
             stopEdgeing("已离开寸止模式，输出已归零")
         }
+        if (tab != HomeTab.TRADITIONAL && ::presetElectric.isInitialized) presetElectric.progress = 0
         if (tab != HomeTab.TRADITIONAL && traditionalActive) {
             stopTraditional("已离开传统模式，输出已归零")
         }
@@ -3201,6 +3228,23 @@ class MainActivity : AppCompatActivity() {
         render(app.controlSnapshot.value, app.captureState.value)
     }
 
+    private fun setupAppearance() {
+        fun bind(id: Int, day: Boolean) {
+            val button = findViewById<MaterialButton>(id)
+            val active = app.dayMode == day
+            val foreground = getColor(if (active) R.color.on_accent else R.color.muted)
+            button.isSelected = active
+            button.setTextColor(foreground)
+            button.iconTint = ColorStateList.valueOf(foreground)
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (active) R.color.accent else R.color.control_surface)
+            )
+            button.setOnClickListener { app.setDayMode(day) }
+        }
+        bind(R.id.themeNight, false)
+        bind(R.id.themeDay, true)
+    }
+
     private fun applyTabVisibility() {
         val tab = currentTab
         when (tab) {
@@ -3224,6 +3268,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         modeRow.visibility = if (tab == HomeTab.CONNECT) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.appearanceRow).visibility = modeRow.visibility
         cardCapture.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
         cardLive.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
         cardMapping.visibility = if (tab == HomeTab.AUDIO) View.VISIBLE else View.GONE
@@ -3559,13 +3604,13 @@ class MainActivity : AppCompatActivity() {
         // ----- 徽章 -----
         when (s.mode) {
             ControlMode.LOCAL -> when (s.bleConn) {
-                BleConnState.READY -> setBadge(badgeConn, "蓝牙已连接", 0xFF4FE3A5.toInt())
-                BleConnState.CONNECTING -> setBadge(badgeConn, "蓝牙连接中…", 0xFFFFB45E.toInt())
+                BleConnState.READY -> setBadge(badgeConn, "蓝牙已连接", getColor(R.color.ok))
+                BleConnState.CONNECTING -> setBadge(badgeConn, "蓝牙连接中…", getColor(R.color.vibration))
                 else -> setBadge(badgeConn, "蓝牙未连接", ContextCompat.getColor(this, R.color.muted))
             }
             ControlMode.REMOTE -> when (s.remoteConn) {
-                ConnState.CONNECTED -> setBadge(badgeConn, "已连接", 0xFF4FE3A5.toInt())
-                ConnState.CONNECTING -> setBadge(badgeConn, "连接中…", 0xFFFFB45E.toInt())
+                ConnState.CONNECTED -> setBadge(badgeConn, "已连接", getColor(R.color.ok))
+                ConnState.CONNECTING -> setBadge(badgeConn, "连接中…", getColor(R.color.vibration))
                 else -> setBadge(badgeConn, "未连接", ContextCompat.getColor(this, R.color.muted))
             }
         }
@@ -3575,13 +3620,13 @@ class MainActivity : AppCompatActivity() {
                 s.deviceMode == "simulate" -> "模拟设备"
                 else -> "设备已连接"
             }
-            setBadge(badgeDevice, text, if (s.deviceMode == "simulate") 0xFFFFB45E.toInt() else 0xFF4FE3A5.toInt())
+            setBadge(badgeDevice, text, if (s.deviceMode == "simulate") getColor(R.color.vibration) else getColor(R.color.ok))
         } else {
             setBadge(badgeDevice, "设备离线", ContextCompat.getColor(this, R.color.muted))
         }
         when {
-            c.running -> setBadge(badgeCapture, if (c.mode == CaptureMode.MIC) "采集：麦克风" else "采集：系统音频", 0xFF4FE3A5.toInt())
-            c.starting -> setBadge(badgeCapture, "采集启动中…", 0xFFFFB45E.toInt())
+            c.running -> setBadge(badgeCapture, if (c.mode == CaptureMode.MIC) "采集：麦克风" else "采集：系统音频", getColor(R.color.ok))
+            c.starting -> setBadge(badgeCapture, "采集启动中…", getColor(R.color.vibration))
             else -> setBadge(badgeCapture, "采集待机", ContextCompat.getColor(this, R.color.muted))
         }
 
@@ -3795,8 +3840,8 @@ class MainActivity : AppCompatActivity() {
             bleRecordStart = 0L
         }
         when (b.conn) {
-            BleConnState.READY -> setBadge(localPill, "已就绪", 0xFF4FE3A5.toInt())
-            BleConnState.CONNECTING -> setBadge(localPill, "连接中…", 0xFFFFB45E.toInt())
+            BleConnState.READY -> setBadge(localPill, "已就绪", getColor(R.color.ok))
+            BleConnState.CONNECTING -> setBadge(localPill, "连接中…", getColor(R.color.vibration))
             BleConnState.DISCONNECTED -> setBadge(localPill, "未连接", ContextCompat.getColor(this, R.color.muted))
         }
         localStatus.text = when (b.conn) {
@@ -3866,14 +3911,14 @@ class MainActivity : AppCompatActivity() {
                 val rssi = dev.rssi?.let { "  ·  $it dBm" } ?: ""
                 val hint = if (dev.likely) "疑似啵啵贝 · 点击连接" else "其他蓝牙设备 · 点击连接"
                 text = "${dev.name}$rssi\n${dev.address}  ·  $hint"
-                setTextColor(Color.parseColor("#F7F1F5"))
+                setTextColor(getColor(R.color.text))
                 textSize = 13f
                 setLineSpacing(0f, 1.25f)
                 setPadding(dp(14), dp(11), dp(14), dp(11))
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(12).toFloat()
-                    setColor(Color.argb(30, 255, 255, 255))
+                    setColor(this@MainActivity.getColor(R.color.scan_bg))
                     setStroke(dp(1), Color.argb(110, 255, 127, 168))
                 }
                 isClickable = true
@@ -3909,7 +3954,7 @@ class MainActivity : AppCompatActivity() {
             setColor(Color.argb(38, Color.red(color), Color.green(color), Color.blue(color)))
         }
         view.background = bg
-        view.setTextColor(Color.argb(255, minOf(255, Color.red(color) + 16), minOf(255, Color.green(color) + 16), minOf(255, Color.blue(color) + 16)))
+        view.setTextColor(if (resources.getBoolean(R.bool.day_ui)) color else Color.argb(255, minOf(255, Color.red(color) + 16), minOf(255, Color.green(color) + 16), minOf(255, Color.blue(color) + 16)))
     }
 
     private fun toast(message: String) {

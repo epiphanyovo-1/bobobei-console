@@ -1,3 +1,6 @@
+// BoboBei Console · Android 声控实现署名：epiphanyovo-1
+// 签名清单见 assets/audio/provenance.json
+// SPDX-License-Identifier: MIT
 package com.bobobei.capture
 
 import android.content.Context

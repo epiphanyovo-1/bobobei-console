@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Bobo" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.Bobo" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@drawable/bg_app</item>
         <item name="android:statusBarColor">@color/bg_nav</item>
         <item name="android:navigationBarColor">@color/bg_nav</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowLightStatusBar">@bool/day_ui</item>
+        <item name="android:windowLightNavigationBar">@bool/day_ui</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="colorPrimary">@color/accent</item>
         <item name="colorOnPrimary">@color/on_accent</item>
         <item name="colorPrimaryContainer">@color/accent</item>

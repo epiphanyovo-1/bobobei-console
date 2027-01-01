@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F5F4F7</color>
+    <color name="bg_nav">#FFFFFF</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#261F29</color>
+    <color name="muted">#574F5C</color>
+    <color name="faint">#6F6673</color>
+    <color name="accent">#A53056</color>
+    <color name="accent2">#8D3655</color>
+    <color name="suction">#007366</color>
+    <color name="vibration">#994909</color>
+    <color name="electric">#6E42AB</color>
+    <color name="danger">#BB2544</color>
+    <color name="ok">#006949</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="control_surface">#F0EDF2</color>
+    <color name="low_battery">#AB1639</color>
+    <color name="heart_threshold_bg">#702434</color>
+    <color name="heart_label">#FFFFFF</color>
+    <color name="track">#292F2137</color>
+    <color name="soft">#102F193C</color>
+    <color name="divider">#213F2840</color>
+    <color name="grid">#23382B48</color>
+    <color name="cursor">#99422B4C</color>
+    <color name="veil">#F2F5F4F7</color>
+    <color name="warn_text">#8F1531</color>
+    <color name="electric_note">#582692</color>
+    <color name="record_time">#433745</color>
+    <color name="record_accent">#A53056</color>
+    <color name="record_result">#62566A</color>
+    <color name="scan_bg">#F9F0F4</color>
+    <color name="edge_bg">#FBF5F7</color>
+    <color name="wave_track">#273A2947</color>
+    <color name="accent_track">#33A53056</color>
+    <bool name="day_ui">true</bool>
+</resources>

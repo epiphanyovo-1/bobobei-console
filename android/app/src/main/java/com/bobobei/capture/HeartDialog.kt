@@ -14,7 +14,7 @@ internal class HeartDialog(
     private val host: MainActivity,
     private val app: BoboApp,
     private val record: (Long, String) -> Unit
-) : Dialog(host, android.R.style.Theme_Material_NoActionBar) {
+) : Dialog(host, R.style.Theme_Bobo) {
     private val handler = Handler(Looper.getMainLooper())
     private val prefs = host.getSharedPreferences("heart", Context.MODE_PRIVATE)
     private fun dp(n: Int) = (n * host.resources.displayMetrics.density).toInt()
@@ -152,7 +152,7 @@ internal class HeartDialog(
         },fill(6))
         panel.addView(box(false).apply {
             fun setting(title: String, unit: String, initial: Int) = card().apply {
-                addView(label("$title  ·  $unit",14,R.color.text).medium())
+                addView(label("$title  ·  $unit",14,if (title == "危险心率") R.color.heart_label else R.color.text).medium())
                 addView(input("$title（$unit）",initial),fill(4))
             }
             addView(setting("时长","秒",60),weight())

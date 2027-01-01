@@ -1,6 +1,11 @@
+// BoboBei Console · Android 声控实现署名：epiphanyovo-1
+// 签名清单见 assets/audio/provenance.json
+// SPDX-License-Identifier: MIT
 package com.bobobei.capture
 
 import android.content.Context
+import android.content.res.Configuration
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -34,7 +39,31 @@ class OverlayController(
 ) {
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val density = context.resources.displayMetrics.density
-    private val scoped = context.applicationContext
+    private val app = context.applicationContext as BoboApp
+    private val prefs = app.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    private fun themedContext(): Context {
+        val mask = if (app.dayMode) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES
+        return app.createConfigurationContext(Configuration().apply { uiMode = mask })
+    }
+    private var scoped = themedContext()
+    private val appearanceChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (added && key == "day") {
+            val old = params
+            hide()
+            scoped = themedContext()
+            if (!Settings.canDrawOverlays(scoped)) return@OnSharedPreferenceChangeListener
+            runCatching { show() }.onFailure { return@OnSharedPreferenceChangeListener }
+            params?.let { p ->
+                if (old != null) {
+                    p.x = old.x
+                    p.y = old.y
+                    p.width = old.width
+                    body?.visibility = if (expanded) View.VISIBLE else View.GONE
+                    root?.let { runCatching { wm.updateViewLayout(it, p) } }
+                }
+            }
+        }
+    }
 
     private fun dp(v: Number): Int = (v.toFloat() * density + 0.5f).toInt()
 
@@ -52,23 +81,26 @@ class OverlayController(
     private var lastState = ControlSnapshot()
     private var lastCapture = CaptureUiState()
 
-    private val cText = Color.parseColor("#F7F1F5")
-    private val cMuted = Color.parseColor("#A59CAF")
-    private val cFaint = Color.parseColor("#8A8196")
-    private val cSuction = Color.parseColor("#4FE3C1")
-    private val cVibration = Color.parseColor("#FFB45E")
-    private val cElectric = Color.parseColor("#C49BFF")
-    private val cAccent = Color.parseColor("#FF7FA8")
-    private val cDanger = Color.parseColor("#FF4466")
-    private val cAmber = Color.parseColor("#FFB45E")
-    private val cOk = Color.parseColor("#4FE3A5")
+    private val cText get() = scoped.getColor(R.color.text)
+    private val cMuted get() = scoped.getColor(R.color.muted)
+    private val cFaint get() = scoped.getColor(R.color.faint)
+    private val cSuction get() = scoped.getColor(R.color.suction)
+    private val cVibration get() = scoped.getColor(R.color.vibration)
+    private val cElectric get() = scoped.getColor(R.color.electric)
+    private val cAccent get() = scoped.getColor(R.color.accent)
+    private val cDanger get() = scoped.getColor(R.color.danger)
+    private val cAmber get() = scoped.getColor(R.color.vibration)
+    private val cOk get() = scoped.getColor(R.color.ok)
 
     fun show() {
         if (added) return
         check(Settings.canDrawOverlays(scoped)) { "未授予悬浮窗权限" }
+        valueViews.clear()
+        bars.clear()
         val built = build()
         wm.addView(built, params)
         added = true
+        prefs.registerOnSharedPreferenceChangeListener(appearanceChanged)
         render(lastState, lastCapture)
     }
 
@@ -76,6 +108,7 @@ class OverlayController(
         if (!added) return
         val view = root
         added = false
+        prefs.unregisterOnSharedPreferenceChangeListener(appearanceChanged)
         if (view != null) {
             try { wm.removeView(view) } catch (_: Exception) { }
         }
@@ -104,7 +137,7 @@ class OverlayController(
 
         val container = LinearLayout(scoped).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBg(Color.argb(244, 18, 13, 27), 22f, Color.argb(60, 255, 255, 255), 1f)
+            background = roundedBg(scoped.getColor(R.color.surface), 22f, scoped.getColor(R.color.divider), 1f)
             setPadding(dp(15), dp(11), dp(15), dp(13))
             elevation = dp(14).toFloat()
             clipToOutline = true
@@ -204,7 +237,7 @@ class OverlayController(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(13) }
         }
-        val stopBtn = pillButton("停止声控", Color.argb(40, 255, 255, 255), cText).apply {
+        val stopBtn = pillButton("停止声控", scoped.getColor(R.color.control_surface), cText).apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(8) }
             setOnClickListener { onStopAudio() }
         }
@@ -392,7 +425,7 @@ class LevelBarView(context: Context, private val barColor: Int) : View(context) 
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val r = h / 2f
-        paint.color = Color.argb(34, 255, 255, 255)
+        paint.color = context.getColor(R.color.divider)
         canvas.drawRoundRect(RectF(0f, 0f, w, h), r, r, paint)
         if (fraction > 0f) {
             paint.color = barColor

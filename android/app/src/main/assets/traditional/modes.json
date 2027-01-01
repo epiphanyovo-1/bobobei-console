@@ -1,134 +1,9 @@
 {
-  "schema": "bobobei-pro-modes/v1",
-  "device": "FUNF 啵啵贝 Pro (BLE SOSEXY)",
-  "level_unit": "raw 0-100 (App level)",
-  "reference": {
-    "D_s": 20,
-    "D_v": 30,
-    "P_s": 45,
-    "P_v": 70,
-    "C_e": 8
-  },
+  "schema": "bobobei-pro-modes/v2",
+  "attribution": "epiphanyovo-1",
+  "provenance": "provenance.json",
   "tick_ms": 250,
-  "notes": [
-    "S/V/E 的强度均为参考标定下的原始值；实际标定不同时按 D_s/20、D_v/30 缩放日常值，惩罚行直接使用实际 P_s/P_v，可选 E 值按 C_e/8 缩放。",
-    "P 值（45/70）只允许出现在 id 33-36 的惩罚模式。",
-    "requires_opt_in 为 true 的 E 输出默认关闭，必须由体验者明确启用（并设置 C_e > 0）后才生效。",
-    "S/V 的 period/Hz 是控制器下发的强度包络节奏，不是马达固有频率；微电流仅控制通断窗口。",
-    "V seq 的 segments 为 [duration_ms, level]；S stairs 的 steps 亦为 [duration_ms, level]；S keyframes 为 [t_ms, level]，相邻同 t 表示瞬时跳变。",
-    "events 为 [t_ms, duration_ms, level]，时间相对模式起点。非循环模式总时长见 duration_ms；V seq 在有限模式内循环填满 duration_ms。",
-    "缺省软起/淡出约 300-500 ms；模式切换先降到 0；惩罚模式按规则断崖归零。"
-  ],
   "modes": [
-    {
-      "id": 1,
-      "key": "idle",
-      "name": "静息",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 0
-      },
-      "v": {
-        "type": "none"
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 2,
-      "key": "wake",
-      "name": "初醒",
-      "category": "baseline",
-      "loop": false,
-      "duration_ms": 8000,
-      "s": {
-        "type": "keyframes",
-        "keyframes": [
-          [
-            0,
-            0
-          ],
-          [
-            4000,
-            4
-          ],
-          [
-            8000,
-            4
-          ]
-        ]
-      },
-      "v": {
-        "type": "events",
-        "events": [
-          [
-            4000,
-            150,
-            4
-          ],
-          [
-            4270,
-            150,
-            4
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 3,
-      "key": "warm_bed",
-      "name": "温床",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "sine",
-        "min": 3.6,
-        "max": 4.4,
-        "period_ms": 4000
-      },
-      "v": {
-        "type": "none"
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 4,
-      "key": "simmer",
-      "name": "慢炖",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "sine",
-        "min": 7.2,
-        "max": 8.8,
-        "period_ms": 20000
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 3000,
-        "segments": [
-          [
-            150,
-            4
-          ],
-          [
-            2850,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
     {
       "id": 5,
       "key": "tide",
@@ -145,145 +20,9 @@
         "type": "seq",
         "period_ms": 8000,
         "segments": [
-          [
-            4000,
-            0
-          ],
-          [
-            150,
-            5
-          ],
-          [
-            3850,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 6,
-      "key": "breath",
-      "name": "呼吸",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "keyframes",
-        "period_ms": 8000,
-        "keyframes": [
-          [
-            0,
-            2
-          ],
-          [
-            3000,
-            12
-          ],
-          [
-            8000,
-            2
-          ]
-        ]
-      },
-      "v": {
-        "type": "none"
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 7,
-      "key": "float",
-      "name": "漂浮",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "sine",
-        "min": 3,
-        "max": 9,
-        "period_ms": 12000
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 12000,
-        "segments": [
-          [
-            6000,
-            0
-          ],
-          [
-            200,
-            4
-          ],
-          [
-            5800,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 8,
-      "key": "warm_current",
-      "name": "暖流",
-      "category": "baseline",
-      "loop": true,
-      "s": {
-        "type": "keyframes",
-        "period_ms": 8000,
-        "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            6000,
-            14
-          ],
-          [
-            8000,
-            4
-          ]
-        ]
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 8000,
-        "segments": [
-          [
-            2000,
-            0
-          ],
-          [
-            150,
-            5
-          ],
-          [
-            1850,
-            0
-          ],
-          [
-            150,
-            5
-          ],
-          [
-            1850,
-            0
-          ],
-          [
-            150,
-            5
-          ],
-          [
-            1850,
-            0
-          ]
+          [4000, 0],
+          [150, 5],
+          [3850, 0]
         ]
       },
       "e": {
@@ -304,58 +43,10 @@
         "type": "seq",
         "period_ms": 800,
         "segments": [
-          [
-            200,
-            11
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            140,
-            7
-          ],
-          [
-            340,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 10,
-      "key": "heartbeat_fast",
-      "name": "心动加速",
-      "category": "rhythm",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 6
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 600,
-        "segments": [
-          [
-            160,
-            12
-          ],
-          [
-            90,
-            0
-          ],
-          [
-            120,
-            8
-          ],
-          [
-            230,
-            0
-          ]
+          [200, 11],
+          [120, 0],
+          [140, 7],
+          [340, 0]
         ]
       },
       "e": {
@@ -376,364 +67,48 @@
       },
       "v": {
         "type": "random_sparse",
-        "gap_ms": [
-          250,
-          1500
-        ],
+        "gap_ms": [250, 1500],
         "pulse_ms": 120,
-        "level": [
-          5,
-          11
-        ]
+        "level": [5, 11]
       },
       "e": {
         "type": "off"
       }
     },
     {
-      "id": 12,
-      "key": "drumbeat",
-      "name": "鼓点",
-      "category": "rhythm",
+      "id": 27,
+      "key": "surge",
+      "name": "潮涌",
+      "category": "reward",
       "loop": true,
-      "s": {
-        "type": "const",
-        "level": 6
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 500,
-        "segments": [
-          [
-            250,
-            14
-          ],
-          [
-            250,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 13,
-      "key": "march",
-      "name": "行军",
-      "category": "rhythm",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 5
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 1000,
-        "segments": [
-          [
-            200,
-            16
-          ],
-          [
-            150,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            500,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 14,
-      "key": "typewriter",
-      "name": "打字机",
-      "category": "rhythm",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 5
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 600,
-        "segments": [
-          [
-            120,
-            13
-          ],
-          [
-            150,
-            0
-          ],
-          [
-            120,
-            9
-          ],
-          [
-            210,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 15,
-      "key": "morse",
-      "name": "摩斯电码",
-      "category": "rhythm",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 6
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 2400,
-        "segments": [
-          [
-            120,
-            12
-          ],
-          [
-            150,
-            0
-          ],
-          [
-            360,
-            12
-          ],
-          [
-            150,
-            0
-          ],
-          [
-            120,
-            12
-          ],
-          [
-            1500,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 16,
-      "key": "wave_step",
-      "name": "踏浪",
-      "category": "rhythm",
-      "loop": true,
-      "s": {
-        "type": "triangle",
-        "min": 6,
-        "max": 14,
-        "period_ms": 4000
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 4000,
-        "segments": [
-          [
-            150,
-            8
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            3190,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 17,
-      "key": "dragonfly",
-      "name": "蜻蜓点水",
-      "category": "tease",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 2
-      },
-      "v": {
-        "type": "random_sparse",
-        "gap_ms": [
-          1500,
-          4000
-        ],
-        "pulse_ms": 150,
-        "level": [
-          4,
-          7
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 18,
-      "key": "cat_paw",
-      "name": "猫爪",
-      "category": "tease",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 3
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 1200,
-        "segments": [
-          [
-            120,
-            9
-          ],
-          [
-            100,
-            0
-          ],
-          [
-            120,
-            5
-          ],
-          [
-            860,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 19,
-      "key": "hot_cold",
-      "name": "忽冷忽热",
-      "category": "tease",
-      "loop": true,
+      "duration_ms": 14000,
       "s": {
         "type": "keyframes",
-        "period_ms": 10000,
         "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            6000,
-            16
-          ],
-          [
-            7000,
-            2
-          ],
-          [
-            10000,
-            2
-          ]
+          [0, 6],
+          [2000, 20],
+          [4000, 6],
+          [4000, 4],
+          [5000, 4],
+          [5000, 6],
+          [7000, 20],
+          [9000, 6],
+          [9000, 4],
+          [10000, 4],
+          [10000, 6],
+          [12000, 20],
+          [14000, 6]
         ]
       },
       "v": {
-        "type": "seq",
-        "period_ms": 10000,
-        "segments": [
-          [
-            1000,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            6
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            3000,
-            0
-          ]
+        "type": "events",
+        "events": [
+          [2000, 150, 10],
+          [2250, 150, 10],
+          [7000, 150, 10],
+          [7250, 150, 10],
+          [12000, 150, 10],
+          [12250, 150, 10]
         ]
       },
       "e": {
@@ -741,150 +116,37 @@
       }
     },
     {
-      "id": 20,
-      "key": "crying_wolf",
-      "name": "狼来了",
-      "category": "tease",
+      "id": 26,
+      "key": "fireworks",
+      "name": "烟花",
+      "category": "reward",
       "loop": true,
+      "duration_ms": 2400,
       "s": {
         "type": "keyframes",
-        "period_ms": 12000,
         "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            9000,
-            16
-          ],
-          [
-            12000,
-            4
-          ]
+          [0, 4],
+          [250, 18],
+          [400, 18],
+          [800, 4],
+          [1050, 18],
+          [1200, 18],
+          [1600, 4],
+          [1850, 18],
+          [2000, 18],
+          [2400, 4]
         ]
       },
       "v": {
         "type": "seq",
-        "period_ms": 12000,
+        "period_ms": 800,
         "segments": [
-          [
-            7000,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            10
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            12
-          ],
-          [
-            2850,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 21,
-      "key": "countdown",
-      "name": "倒数读秒",
-      "category": "tease",
-      "loop": true,
-      "s": {
-        "type": "stairs",
-        "steps": [
-          [
-            1000,
-            4
-          ],
-          [
-            1000,
-            7
-          ],
-          [
-            1000,
-            10
-          ],
-          [
-            1000,
-            13
-          ],
-          [
-            1000,
-            16
-          ],
-          [
-            500,
-            4
-          ]
-        ]
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 5500,
-        "segments": [
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            850,
-            0
-          ],
-          [
-            500,
-            0
-          ]
+          [150, 12],
+          [120, 0],
+          [150, 12],
+          [120, 0],
+          [150, 12],
+          [110, 0]
         ]
       },
       "e": {
@@ -905,135 +167,29 @@
       },
       "v": {
         "type": "random_burst",
-        "silence_ms": [
-          2000,
-          5000
-        ],
-        "burst_count": [
-          3,
-          5
-        ],
+        "silence_ms": [2000, 5000],
+        "burst_count": [3, 5],
         "pulse_ms": 120,
         "intra_gap_ms": 120,
-        "level": [
-          8,
-          12
-        ]
+        "level": [8, 12]
       },
       "e": {
         "type": "off"
       }
     },
     {
-      "id": 23,
-      "key": "charge_up",
-      "name": "蓄力",
-      "category": "tease",
+      "id": 6,
+      "key": "breath",
+      "name": "呼吸",
+      "category": "baseline",
       "loop": true,
       "s": {
         "type": "keyframes",
         "period_ms": 8000,
         "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            6000,
-            16
-          ],
-          [
-            7000,
-            16
-          ],
-          [
-            8000,
-            4
-          ]
-        ]
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 8000,
-        "segments": [
-          [
-            6900,
-            0
-          ],
-          [
-            150,
-            14
-          ],
-          [
-            950,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 24,
-      "key": "hanging",
-      "name": "悬而未决",
-      "category": "tease",
-      "loop": true,
-      "s": {
-        "type": "sine",
-        "min": 12,
-        "max": 17,
-        "period_ms": 3000
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 3000,
-        "segments": [
-          [
-            1500,
-            0
-          ],
-          [
-            150,
-            8
-          ],
-          [
-            1350,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 25,
-      "key": "bloom",
-      "name": "奖励·绽放",
-      "category": "reward",
-      "loop": false,
-      "duration_ms": 3000,
-      "s": {
-        "type": "keyframes",
-        "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            900,
-            20
-          ],
-          [
-            1650,
-            20
-          ],
-          [
-            3000,
-            3
-          ]
+          [0, 2],
+          [3000, 12],
+          [8000, 2]
         ]
       },
       "v": {
@@ -1044,371 +200,44 @@
       }
     },
     {
-      "id": 26,
-      "key": "fireworks",
-      "name": "烟花",
-      "category": "reward",
-      "loop": false,
-      "duration_ms": 2400,
+      "id": 38,
+      "key": "interactive_charge",
+      "name": "蓄力上升",
+      "category": "special",
+      "loop": true,
+      "duration_ms": 2650,
       "s": {
         "type": "keyframes",
-        "keyframes": [
-          [
-            0,
-            4
-          ],
-          [
-            250,
-            18
-          ],
-          [
-            400,
-            18
-          ],
-          [
-            800,
-            4
-          ],
-          [
-            1050,
-            18
-          ],
-          [
-            1200,
-            18
-          ],
-          [
-            1600,
-            4
-          ],
-          [
-            1850,
-            18
-          ],
-          [
-            2000,
-            18
-          ],
-          [
-            2400,
-            4
-          ]
-        ]
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 800,
-        "segments": [
-          [
-            150,
-            12
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            150,
-            12
-          ],
-          [
-            120,
-            0
-          ],
-          [
-            150,
-            12
-          ],
-          [
-            110,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 27,
-      "key": "surge",
-      "name": "潮涌",
-      "category": "reward",
-      "loop": false,
-      "duration_ms": 14000,
-      "s": {
-        "type": "keyframes",
-        "keyframes": [
-          [
-            0,
-            6
-          ],
-          [
-            2000,
-            20
-          ],
-          [
-            4000,
-            6
-          ],
-          [
-            4000,
-            4
-          ],
-          [
-            5000,
-            4
-          ],
-          [
-            5000,
-            6
-          ],
-          [
-            7000,
-            20
-          ],
-          [
-            9000,
-            6
-          ],
-          [
-            9000,
-            4
-          ],
-          [
-            10000,
-            4
-          ],
-          [
-            10000,
-            6
-          ],
-          [
-            12000,
-            20
-          ],
-          [
-            14000,
-            6
-          ]
-        ]
+        "keyframes": [[0, 4], [2500, 20], [2650, 3]]
       },
       "v": {
         "type": "events",
-        "events": [
-          [
-            2000,
-            150,
-            10
-          ],
-          [
-            2250,
-            150,
-            10
-          ],
-          [
-            7000,
-            150,
-            10
-          ],
-          [
-            7250,
-            150,
-            10
-          ],
-          [
-            12000,
-            150,
-            10
-          ],
-          [
-            12250,
-            150,
-            10
-          ]
-        ]
+        "events": [[2500, 150, 15]]
       },
       "e": {
         "type": "off"
       }
     },
     {
-      "id": 28,
-      "key": "stack_up",
-      "name": "层层叠叠",
-      "category": "reward",
-      "loop": false,
-      "duration_ms": 11000,
-      "s": {
-        "type": "stairs",
-        "steps": [
-          [
-            1500,
-            6
-          ],
-          [
-            1500,
-            9
-          ],
-          [
-            1500,
-            12
-          ],
-          [
-            1500,
-            15
-          ],
-          [
-            1500,
-            18
-          ],
-          [
-            1500,
-            20
-          ]
-        ],
-        "tail": {
-          "duration_ms": 2000,
-          "to": 0
-        }
-      },
-      "v": {
-        "type": "events",
-        "events": [
-          [
-            0,
-            150,
-            6
-          ],
-          [
-            1500,
-            150,
-            8
-          ],
-          [
-            3000,
-            150,
-            10
-          ],
-          [
-            4500,
-            150,
-            12
-          ],
-          [
-            6000,
-            150,
-            14
-          ],
-          [
-            7500,
-            150,
-            16
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 29,
-      "key": "snowmelt",
-      "name": "融雪",
-      "category": "reward",
+      "id": 15,
+      "key": "morse",
+      "name": "摩斯电码",
+      "category": "rhythm",
       "loop": true,
       "s": {
-        "type": "keyframes",
-        "period_ms": 10000,
-        "keyframes": [
-          [
-            0,
-            16
-          ],
-          [
-            8000,
-            4
-          ],
-          [
-            10000,
-            4
-          ]
-        ]
+        "type": "const",
+        "level": 6
       },
       "v": {
         "type": "seq",
-        "period_ms": 10000,
+        "period_ms": 2400,
         "segments": [
-          [
-            2000,
-            0
-          ],
-          [
-            120,
-            5
-          ],
-          [
-            1880,
-            0
-          ],
-          [
-            120,
-            5
-          ],
-          [
-            1880,
-            0
-          ],
-          [
-            120,
-            5
-          ],
-          [
-            1880,
-            0
-          ],
-          [
-            120,
-            5
-          ],
-          [
-            1880,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 30,
-      "key": "aftertaste",
-      "name": "回甘",
-      "category": "reward",
-      "loop": true,
-      "s": {
-        "type": "sine",
-        "min": 4,
-        "max": 12,
-        "period_ms": 6000
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 6000,
-        "segments": [
-          [
-            4500,
-            0
-          ],
-          [
-            150,
-            5
-          ],
-          [
-            1350,
-            0
-          ]
+          [120, 12],
+          [150, 0],
+          [360, 12],
+          [150, 0],
+          [120, 12],
+          [1500, 0]
         ]
       },
       "e": {
@@ -1420,7 +249,7 @@
       "key": "afterglow",
       "name": "余韵",
       "category": "reward",
-      "loop": false,
+      "loop": true,
       "duration_ms": 4000,
       "s": {
         "type": "decay",
@@ -1438,264 +267,195 @@
       }
     },
     {
-      "id": 32,
-      "key": "cradle",
-      "name": "摇篮",
-      "category": "reward",
+      "id": 41,
+      "name": "双生潮汐",
+      "category": "duet",
+      "description": "双通道反相交替",
       "loop": true,
+      "reference": 8,
       "s": {
-        "type": "sine",
-        "min": 4,
-        "max": 10,
-        "period_ms": 6000
+        "type": "curve",
+        "points": [1, 3, 6, 8, 6, 3, 1, 3, 6, 8, 6, 3]
       },
       "v": {
-        "type": "none"
-      },
-      "e": {
-        "type": "off"
+        "type": "curve",
+        "points": [8, 6, 3, 1, 3, 6, 8, 6, 3, 1, 3, 6]
       }
     },
     {
-      "id": 33,
-      "key": "overdrive",
-      "name": "惩罚·爆表",
-      "category": "punishment",
+      "id": 42,
+      "name": "蝴蝶振翅",
+      "category": "duet",
+      "description": "两个不对称峰组成一组节拍",
       "loop": true,
-      "punishment": true,
+      "reference": 8,
       "s": {
-        "type": "const",
-        "level": 45
+        "type": "curve",
+        "points": [1, 3, 7, 3, 5, 8, 2, 1, 1, 4, 7, 3]
       },
       "v": {
-        "type": "seq",
-        "period_ms": 500,
-        "segments": [
-          [
-            250,
-            70
-          ],
-          [
-            250,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
+        "type": "curve",
+        "points": [0, 2, 7, 0, 2, 7, 0, 0, 0, 2, 7, 0]
       }
     },
     {
-      "id": 34,
-      "key": "overdrive_current",
-      "name": "惩罚·爆表（电流加罚）",
-      "category": "punishment",
+      "id": 43,
+      "name": "海浪回旋",
+      "category": "duet",
+      "description": "连续三个波峰逐渐变化，再回到起点",
       "loop": true,
-      "punishment": true,
+      "reference": 8,
       "s": {
-        "type": "const",
-        "level": 45
+        "type": "curve",
+        "points": [1, 4, 6, 3, 2, 6, 8, 4, 2, 4, 6, 2]
       },
       "v": {
-        "type": "seq",
-        "period_ms": 500,
-        "segments": [
-          [
-            250,
-            70
-          ],
-          [
-            250,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "gate_sync_with_v",
-        "level": 8,
-        "requires_opt_in": true
+        "type": "curve",
+        "points": [0, 0, 5, 0, 0, 0, 6, 0, 0, 0, 4, 0]
       }
     },
     {
-      "id": 35,
-      "key": "overdrive_long",
-      "name": "惩罚·长刑",
-      "category": "punishment",
+      "id": 44,
+      "name": "星轨",
+      "category": "duet",
+      "description": "两个通道采用不同周期，形成相位变化",
       "loop": true,
-      "punishment": true,
+      "reference": 8,
       "s": {
-        "type": "const",
-        "level": 45
+        "type": "curve",
+        "points": [2, 4, 7, 8, 7, 4, 2, 1]
       },
       "v": {
-        "type": "seq",
-        "period_ms": 500,
-        "segments": [
-          [
-            250,
-            70
-          ],
-          [
-            250,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
-      },
-      "note": "节拍同爆表，时长自选加长（如 15/20/30 秒）"
-    },
-    {
-      "id": 36,
-      "key": "slow_hammer",
-      "name": "惩罚·慢锤",
-      "category": "punishment",
-      "loop": true,
-      "punishment": true,
-      "s": {
-        "type": "const",
-        "level": 45
-      },
-      "v": {
-        "type": "seq",
-        "period_ms": 1000,
-        "segments": [
-          [
-            300,
-            70
-          ],
-          [
-            700,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "gate_sync_with_v",
-        "level": 8,
-        "requires_opt_in": true
-      },
-      "note": "E 可选，默认关闭；时长自选"
-    },
-    {
-      "id": 37,
-      "key": "pop_rocks",
-      "name": "跳跳糖",
-      "category": "special",
-      "loop": true,
-      "s": {
-        "type": "const",
-        "level": 4
-      },
-      "v": {
-        "type": "bernoulli",
-        "tick_ms": 250,
-        "probability": 0.5,
-        "pulse_ms": 120,
-        "level": [
-          6,
-          12
-        ]
-      },
-      "e": {
-        "type": "pulse_periodic",
-        "period_ms": 2000,
-        "duration_ms": 120,
-        "level": 4,
-        "requires_opt_in": true
+        "type": "curve",
+        "points": [0, 6, 0]
       }
     },
     {
-      "id": 38,
-      "key": "interactive_charge",
-      "name": "蓄力上升",
-      "category": "special",
-      "loop": false,
-      "interactive": true,
-      "s": {
-        "type": "ramp_hold",
-        "from": 4,
-        "to": 20,
-        "rise_ms": 2500,
-        "hold": "until_release",
-        "release_drop_to": 3,
-        "release_drop_ms": 150
-      },
-      "v": {
-        "type": "on_release",
-        "duration_ms": 150,
-        "level": 15
-      },
-      "e": {
-        "type": "off"
-      }
-    },
-    {
-      "id": 39,
-      "key": "desk_companion",
-      "name": "书桌陪伴",
-      "category": "special",
+      "id": 45,
+      "name": "摇摆钟",
+      "category": "duet",
+      "description": "左右交替的长短拍",
       "loop": true,
+      "reference": 8,
       "s": {
-        "type": "sine",
-        "min": 4,
-        "max": 6,
-        "period_ms": 30000
+        "type": "curve",
+        "points": [2, 2, 7, 7, 2, 2, 5]
       },
       "v": {
-        "type": "seq",
-        "period_ms": 30000,
-        "segments": [
-          [
-            120,
-            4
-          ],
-          [
-            29880,
-            0
-          ]
-        ]
-      },
-      "e": {
-        "type": "off"
+        "type": "curve",
+        "points": [0, 5, 0, 0, 8, 0]
       }
     },
     {
-      "id": 40,
-      "key": "fan_the_flame",
-      "name": "煽风（一次性加码）",
-      "category": "special",
-      "loop": false,
-      "modifier": true,
+      "id": 46,
+      "name": "流星雨",
+      "category": "duet",
+      "description": "平稳背景叠加不规则的短促事件",
+      "loop": true,
+      "reference": 8,
       "s": {
-        "type": "relative_swell",
-        "delta": 2,
-        "duration_ms": 400,
-        "shape": "rise_fall"
+        "type": "curve",
+        "points": [3, 4, 4, 5, 4, 3, 3, 4, 5, 4, 3, 3, 4]
       },
       "v": {
-        "type": "events",
-        "events": [
-          [
-            0,
-            150,
-            8
-          ],
-          [
-            250,
-            150,
-            8
-          ],
-          [
-            500,
-            150,
-            8
-          ]
-        ]
+        "type": "curve",
+        "points": [0, 6, 0, 0, 3, 0, 7, 0, 0, 0, 4, 5, 0]
+      }
+    },
+    {
+      "id": 47,
+      "name": "螺旋",
+      "category": "duet",
+      "description": "多个周期逐步改变节奏密度",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [1, 3, 6, 3, 1, 4, 7, 2, 5, 8, 2, 4]
       },
-      "e": {
-        "type": "off"
+      "v": {
+        "type": "curve",
+        "points": [0, 3, 0, 0, 0, 4, 0, 5, 0, 6, 0, 4]
+      }
+    },
+    {
+      "id": 48,
+      "name": "机械八音盒",
+      "category": "duet",
+      "description": "固定旋律般的重复节拍结构",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [2, 4, 6, 4, 2, 6, 4, 2]
+      },
+      "v": {
+        "type": "curve",
+        "points": [5, 0, 3, 0, 5, 3, 0, 0]
+      }
+    },
+    {
+      "id": 49,
+      "name": "月食",
+      "category": "duet",
+      "description": "缓慢变化，中间留出完整静默段",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [5, 4, 3, 2, 0, 0, 0, 0, 1, 2, 3, 4]
+      },
+      "v": {
+        "type": "curve",
+        "points": [3, 2, 1, 0, 0, 0, 0, 0, 0, 1, 2, 3]
+      }
+    },
+    {
+      "id": 50,
+      "name": "水墨",
+      "category": "duet",
+      "description": "连续渐变与间歇点缀",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [2, 3, 5, 6, 7, 6, 5, 4, 3, 5, 4, 3]
+      },
+      "v": {
+        "type": "curve",
+        "points": [0, 0, 2, 0, 0, 4, 0, 0, 2, 0, 0, 3]
+      }
+    },
+    {
+      "id": 51,
+      "name": "回声",
+      "category": "duet",
+      "description": "每次重复的波峰逐渐减弱",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [1, 8, 4, 1, 6, 3, 1, 4, 2, 1, 2, 1, 0]
+      },
+      "v": {
+        "type": "curve",
+        "points": [0, 7, 0, 0, 5, 0, 0, 3, 0, 0, 1, 0, 0]
+      }
+    },
+    {
+      "id": 52,
+      "name": "万花筒",
+      "category": "duet",
+      "description": "将多种节拍依次组合成较长周期",
+      "loop": true,
+      "reference": 8,
+      "s": {
+        "type": "curve",
+        "points": [1, 4, 7, 4, 1, 1, 6, 1, 3, 6, 3, 2]
+      },
+      "v": {
+        "type": "curve",
+        "points": [0, 0, 3, 0, 0, 6, 0, 6, 0, 0, 4, 0]
       }
     }
   ]

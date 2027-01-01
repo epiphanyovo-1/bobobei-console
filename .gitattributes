@@ -1,0 +1,16 @@
+android/app/src/main/java/com/bobobei/capture/TraditionalModeEngine.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/TraditionalConfig.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/WaveEditor.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/WavePreset.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/PresetWaveView.kt text eol=lf
+android/app/src/main/assets/traditional/modes.json text eol=lf
+android/app/src/main/assets/traditional/provenance.json text eol=lf
+android/app/src/main/assets/traditional/provenance.sig binary
+android/app/src/main/assets/traditional/epiphanyovo-1.cer binary
+android/app/src/main/java/com/bobobei/capture/AudioProcessor.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/AudioCaptureService.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/CaptureConfig.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/CapturePermissionActivity.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/OverlayController.kt text eol=lf
+android/app/src/main/assets/audio/provenance.json text eol=lf
+android/app/src/main/assets/audio/provenance.sig binary

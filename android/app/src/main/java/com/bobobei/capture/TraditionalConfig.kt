@@ -1,3 +1,6 @@
+// BoboBei Console · 预设整理、适配与实现署名：epiphanyovo-1
+// 来源及签名见 assets/traditional/provenance.json。用户自建预设不在署名范围内。
+// SPDX-License-Identifier: MIT
 package com.bobobei.capture
 
 import android.content.Context
@@ -10,8 +13,7 @@ import android.content.Context
  *  - 吮吸频率/震动频率 0..100：0 = 恒定输出；1..100 映射 0.2..10.0 Hz 方波（占空 50%）
  *  - 电击无频率滑块：固定 120ms 通 / 380ms 断安全短脉冲（强度为峰值）
  * 预设模式：
- *  - presetElectricOptIn：是否允许手册中 requires_opt_in=true 的可选微电流参与（默认关闭）
- *  - 预设强度按手册参考标定 D吸20 / D震30 / P吸45 / P震70 / C电8 缩放
+ *  - 吮吸和震动分别记忆，预设电流只在本次使用时有效。
  */
 data class TraditionalConfig(
     val customSuction: Int = 20,
@@ -19,9 +21,12 @@ data class TraditionalConfig(
     val customElectric: Int = 0,
     val customSuctionFreq: Int = 0,
     val customVibrationFreq: Int = 0,
-    val presetElectricOptIn: Boolean = false,
+    val presetSuction: Int = 20,
+    val presetVibration: Int = 20,
 ) {
     fun normalized(): TraditionalConfig = copy(
+        presetSuction = presetSuction.coerceIn(0, 100),
+        presetVibration = presetVibration.coerceIn(0, 100),
         customSuction = customSuction.coerceIn(0, 100),
         customVibration = customVibration.coerceIn(0, 100),
         customElectric = customElectric.coerceIn(0, 100),
@@ -43,7 +48,8 @@ class TraditionalConfigStore(context: Context) {
         customElectric = prefs.getInt("custom_electric", 0),
         customSuctionFreq = prefs.getInt("custom_suction_freq", 0),
         customVibrationFreq = prefs.getInt("custom_vibration_freq", 0),
-        presetElectricOptIn = prefs.getBoolean("preset_electric_opt_in", false),
+        presetSuction = prefs.getInt("preset_suction", prefs.getInt("preset_strength", 20)),
+        presetVibration = prefs.getInt("preset_vibration", prefs.getInt("preset_strength", 20)),
     ).normalized()
 
     @Synchronized
@@ -56,7 +62,8 @@ class TraditionalConfigStore(context: Context) {
             .putInt("custom_electric", c.customElectric)
             .putInt("custom_suction_freq", c.customSuctionFreq)
             .putInt("custom_vibration_freq", c.customVibrationFreq)
-            .putBoolean("preset_electric_opt_in", c.presetElectricOptIn)
+            .putInt("preset_suction", c.presetSuction)
+            .putInt("preset_vibration", c.presetVibration)
             .apply()
     }
 }

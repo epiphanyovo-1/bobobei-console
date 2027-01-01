@@ -84,7 +84,7 @@
     </style>
 
     <style name="BoboButton.Ghost">
-        <item name="backgroundTint">#14FFFFFF</item>
+        <item name="backgroundTint">@color/soft</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:layout_height">48dp</item>
     </style>

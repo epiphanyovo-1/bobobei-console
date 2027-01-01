@@ -1,6 +1,7 @@
 package com.bobobei.capture
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatDelegate
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,8 +68,24 @@ class BoboApp : Application() {
     lateinit var controlSnapshot: StateFlow<ControlSnapshot>
         private set
 
+    val dayMode: Boolean
+        get() = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("day", false)
+
+    fun setDayMode(day: Boolean) {
+        if (day == dayMode) return
+        getSharedPreferences("appearance", MODE_PRIVATE).edit().putBoolean("day", day).apply()
+        applyAppearance()
+    }
+
+    private fun applyAppearance() {
+        AppCompatDelegate.setDefaultNightMode(
+            if (dayMode) AppCompatDelegate.MODE_NIGHT_NO else AppCompatDelegate.MODE_NIGHT_YES
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
+        applyAppearance()
         captureConfig = CaptureConfigStore(this)
         gameConfig = GameConfigStore(this)
         snakeConfig = SnakeConfigStore(this)

@@ -4,11 +4,11 @@
 
 **啵啵贝控制台**是一个面向 FUNF 繁野 啵啵贝 Pro 的社区开源控制项目。它把设备控制、声控交互、小游戏和测试工具放在同一个本地工作流里：默认由 Android App 直接通过 BLE 连接设备，不依赖云端账号或 Python 服务；同时保留电脑端远程中继模式和 Windows 虚拟外设，方便开发与验收。仓库同时包含原 Python 服务端与浏览器控制台（BoboBei Pro Studio），共同构成本项目的电脑端部分。
 
-> **[下载 Android v1.3.0](https://github.com/epiphanyovo-1/bobobei-console/releases/download/v1.3.0/BoboBei-Console-1.3.0-debug.apk)** · Android 10+ · versionCode 23 · debug 签名
+> **[下载 Android v1.3.1](https://github.com/epiphanyovo-1/bobobei-console/raw/refs/heads/main/android/apk/BoboBei-Console-1.3.1-debug.apk)** · Android 10+ · versionCode 24 · debug 签名
 >
-> 新增「小游戏 → 心动模式」。**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** [使用说明与测试范围](android/README.md#心动模式)
+> 本版支持 22 个循环预设、自定义三路波形和日夜主题。使用「心动模式」前请阅读提示。**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** [使用说明与测试范围](android/README.md#心动模式)
 >
-> SHA-256 `aba73e5865324f6793193fc394c24191470b0be7a39588ae1dd9bed0b5886107`
+> SHA-256 `846f9432533d1b0c90ba9278d612e23d4b345cd28c4eef702cab2c5636d0a9fa`
 
 | 心动模式设置 | 运行界面（模拟心率） |
 | --- | --- |
@@ -554,6 +554,12 @@ BLE 协议来自社区逆向成果，本项目只做整合与工程化：
 ---
 
 ## 开发与测试
+
+### Android v1.3.1 预设、主题与签名
+
+[使用说明](android/README.md) · [预设验签](docs/preset-signature.md) · [声控验签](docs/audio-signature.md)
+
+在 Lenovo TB128FU 和 Windows 虚拟啵啵贝上验证了覆盖安装、预设循环与停止归零、三路调节、自定义预设保存和编辑、离线预览、主题切换与重启记忆。两份源码签名均已验证。测试使用虚拟外设，未接入真实玩具。最后一次声控署名更新检查了声控页面，未重新采集音频。
 
 ### Android v1.3.0 心动模式实测
 

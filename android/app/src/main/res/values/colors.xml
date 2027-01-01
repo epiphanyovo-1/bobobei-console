@@ -19,4 +19,21 @@
     <color name="control_surface">#303239</color>
     <color name="low_battery">#FF8491</color>
     <color name="heart_threshold_bg">#581F2B</color>
+    <color name="track">#26FFFFFF</color>
+    <color name="soft">#14FFFFFF</color>
+    <color name="divider">#22FFFFFF</color>
+    <color name="grid">#25FFFFFF</color>
+    <color name="cursor">#99FFFFFF</color>
+    <color name="veil">#F2111215</color>
+    <color name="warn_text">#FFDCE3</color>
+    <color name="electric_note">#EFE1FF</color>
+    <color name="record_time">#E6DDEB</color>
+    <color name="record_accent">#FFD0DD</color>
+    <color name="record_result">#C6BCD3</color>
+    <color name="scan_bg">#1EFFFFFF</color>
+    <color name="edge_bg">#1A0F1E</color>
+    <color name="heart_label">#F5F4F3</color>
+    <color name="wave_track">#33FFFFFF</color>
+    <color name="accent_track">#33FF7FA8</color>
+    <bool name="day_ui">false</bool>
 </resources>

@@ -982,3 +982,35 @@ body[data-theme="blue"]{
   .beat-picker-btn span:not(.bp-note){display:none}
   .beat-picker-btn{padding:8px 10px}
 }
+
+/* App 白天模式只调整菜单、结算和设置，保留游戏中的状态色。 */
+html.day body[data-theme="menu"] {
+  --text:#261f29; --muted:#574f5c; --faint:#6f6673; --pink:#a53056;
+  --pink-soft:#8d3655; --line:#ded6df; --glass:#fff; color:var(--text);
+  background:#f5f4f7;
+}
+.day body[data-theme="menu"] .bg { background:linear-gradient(155deg,#fff8fa,#f5f4f7 60%,#f4e7ee) }
+.day body[data-theme="menu"] .orb { display:none }
+.day body[data-theme="menu"] :is(.start-view,.result-view,.word-modal-card) * {
+  color:#443542; text-shadow:none; border-color:#e1d5dc;
+}
+.day body[data-theme="menu"] :is(.start-panel,.draw-card,.word-modal-card,.word-picker-btn,.inline-inputs input,.chip,.word-row,
+  .mini-btn,.da-option,.settle-row,.beat-picker-btn,.result-settlement,.wr-bpm,.word-modal-close) {
+  background:#fff; border-color:#ded6df; box-shadow:none;
+}
+.day body[data-theme="menu"] :is(.start-title span,.wp-cta,.wp-cta i,.word-modal-kicker,.da-state,.wr-sl-val,
+  .beat-picker-btn .bp-note,.da-option.selected .da-state) {color:#a53056}
+.day body[data-theme="menu"] :is(.cta,.cta small,.chip.selected,.wr-toggle[aria-pressed="true"],.da-option.selected .da-badge) {
+  color:#fff; background:#a53056; border-color:#a53056; box-shadow:none;
+}
+.day body[data-theme="menu"] .da-option.selected {background:#fff2f6; border-color:#a53056}
+.day body[data-theme="menu"] .wr-range::-webkit-slider-runnable-track {
+  background:linear-gradient(90deg,var(--fill) 0 var(--p),#ded6df var(--p) 100%);
+}
+
+.day body[data-theme="menu"] :is(.start-panel,.draw-card) {
+  box-shadow:0 6px 22px rgba(72,33,57,.06);
+}
+.day body[data-theme="menu"] .chip:not(.selected) {
+  background:#f4f1f5; border-color:#e6e1e7;
+}

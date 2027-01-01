@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "project": "https://github.com/epiphanyovo-1/bobobei-console",
+  "version": "1.3.1",
+  "author": "epiphanyovo-1",
+  "scope": "Android 内置预设整理、循环与强度适配、波形编辑和预览实现。使用 AI 辅助开发。用户自建预设和引用素材不在署名范围内。",
+  "sources": [
+    {
+      "ids": [
+        5,
+        9,
+        11,
+        27,
+        26,
+        22,
+        6,
+        38,
+        15,
+        31
+      ],
+      "source": "啵啵贝 Pro 运行模式参数手册 v1，经项目 v1.1.0 收录后选取并调整",
+      "commit": "d59a29433426293aa068cdff42f06a729a070684",
+      "reference": "https://chatgpt.com/s/t_6b3724da44408191a699e5fbe3fcc0e6"
+    },
+    {
+      "ids": [
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ],
+      "source": "双通道节奏预设，参考分享页采样点实现",
+      "reference": "https://chatgpt.com/s/t_6b3720e07b9c8191b431570c58791210"
+    }
+  ],
+  "certificateSha256": "350E152C2A4A506DEE25A2374769A049C5AF1A74B6AC88BADDAE514DDB0B4A30",
+  "signature": "RSA-3072 PKCS#1 v1.5 SHA-256",
+  "notice": "自签名证书。本机时间仅供记录，未经第三方时间戳认证。",
+  "sha256": {
+    "android/app/src/main/assets/traditional/modes.json": "62939E43E4A45EF4F91E4130FB6AF4076236C7A2B93474CAAAC0C74130A69A2E",
+    "android/app/src/main/java/com/bobobei/capture/TraditionalModeEngine.kt": "FA131B80316E3CFAC4FCC8DF95E53928A9658C18129F2276D4BF29090317E73F",
+    "android/app/src/main/java/com/bobobei/capture/TraditionalConfig.kt": "DF703A278F508104F5A47AD8667DF6BF6E93CA8D39223579234A911F1E8505B9",
+    "android/app/src/main/java/com/bobobei/capture/WaveEditor.kt": "9CAA0A69D6D03CE0AC631241E0C1991460AC7CA29A9C1F2E733B83F89DBEB4D4",
+    "android/app/src/main/java/com/bobobei/capture/WavePreset.kt": "246C32B449C7708A5E2E03540DF47515BBD36784C6AC657CA6374EEBF4C6C18C",
+    "android/app/src/main/java/com/bobobei/capture/PresetWaveView.kt": "7DF63C157C1D654B87E3D59DD62AE386B89AC60444697A9983DB3CF48D0865D3"
+  },
+  "localClockUtc": "2027-01-01T04:51:18.9036094Z"
+}

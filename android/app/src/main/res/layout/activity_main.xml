@@ -128,7 +128,7 @@
             android:paddingTop="11dp"
             android:paddingEnd="13dp"
             android:paddingBottom="11dp"
-            android:textColor="#FFDCE3"
+            android:textColor="@color/warn_text"
             android:textSize="12sp"
             android:visibility="gone" />
 
@@ -259,6 +259,48 @@
                 android:text="未连接。填写地址和令牌后点击连接。" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/appearanceRow"
+            style="@style/Card"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
+
+            <TextView
+                style="@style/CardTitle"
+                android:layout_width="wrap_content"
+                android:layout_marginEnd="12dp"
+                android:text="外观" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/themeNight"
+                style="@style/BoboButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="48dp"
+                android:paddingHorizontal="2dp"
+                android:text="黑夜模式"
+                app:icon="@drawable/ic_moon"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconPadding="5dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/themeDay"
+                style="@style/BoboButton"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="2dp"
+                android:text="白天模式"
+                app:icon="@drawable/ic_sun"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconPadding="5dp" />
+        </LinearLayout>
+
         <!-- ================= 声控采集 ================= -->
         <LinearLayout
             android:id="@+id/cardCapture"
@@ -361,7 +403,7 @@
                 android:max="100"
                 android:padding="0dp"
                 android:progress="0"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/suction" />
 
             <LinearLayout
@@ -394,7 +436,7 @@
                 android:max="100"
                 android:padding="0dp"
                 android:progress="0"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/vibration" />
 
             <LinearLayout
@@ -427,7 +469,7 @@
                 android:max="100"
                 android:padding="0dp"
                 android:progress="0"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/electric" />
 
             <com.google.android.material.button.MaterialButton
@@ -530,7 +572,7 @@
                 android:max="220"
                 android:min="40"
                 android:progress="100"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/accent"
                 android:thumbTint="@color/accent" />
 
@@ -539,7 +581,7 @@
                 android:layout_height="1dp"
                 android:layout_marginTop="6dp"
                 android:layout_marginBottom="4dp"
-                android:background="#14FFFFFF" />
+                android:background="@color/soft" />
 
             <!-- 吮吸 -->
             <com.google.android.material.materialswitch.MaterialSwitch
@@ -580,7 +622,7 @@
                 android:layout_height="32dp"
                 android:max="100"
                 android:progress="85"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/suction"
                 android:thumbTint="@color/suction" />
 
@@ -623,7 +665,7 @@
                 android:layout_height="32dp"
                 android:max="100"
                 android:progress="70"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/vibration"
                 android:thumbTint="@color/vibration" />
 
@@ -666,7 +708,7 @@
                 android:layout_height="32dp"
                 android:max="15"
                 android:progress="10"
-                android:progressBackgroundTint="#26FFFFFF"
+                android:progressBackgroundTint="@color/track"
                 android:progressTint="@color/electric"
                 android:thumbTint="@color/electric" />
 
@@ -682,7 +724,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="10dp"
                 android:text="电流通道已启用：仍以安全短脉冲输出（最长 75ms、两次至少间隔 200ms，每秒最多 5 次）；脉冲高度 = 所选电流运行强度 × 声控驱动值，声音越响或频率越高脉冲越强。请从 ≤10% 试起；直连模式本地硬上限 15%，远程中继还会由服务端再次限幅。"
-                android:textColor="#EFE1FF"
+                android:textColor="@color/electric_note"
                 android:textSize="11.5sp"
                 android:visibility="gone" />
 
@@ -710,13 +752,13 @@
                     android:id="@+id/edgeingWebView"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#1A0F1E" />
+                    android:background="@color/edge_bg" />
 
                 <LinearLayout
                     android:id="@+id/edgeingMask"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#F2111215"
+                    android:background="@color/veil"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
@@ -812,7 +854,7 @@
                     android:layout_height="48dp"
                     android:layout_weight="1"
                     android:text="自定义模式"
-                    android:textColor="#2A0A15" />
+                    android:textColor="@color/on_accent" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTraditionalPresetTab"
@@ -868,7 +910,7 @@
                                     android:paddingLeft="0dp"
                                     android:paddingRight="0dp"
                                     android:progress="20"
-                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressBackgroundTint="@color/accent_track"
                                     android:progressTint="@color/accent"
                                     android:rotation="270"
                                     android:thumbTint="@color/accent" />
@@ -908,7 +950,7 @@
                                     android:paddingLeft="0dp"
                                     android:paddingRight="0dp"
                                     android:progress="30"
-                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressBackgroundTint="@color/accent_track"
                                     android:progressTint="@color/accent"
                                     android:rotation="270"
                                     android:thumbTint="@color/accent" />
@@ -948,7 +990,7 @@
                                     android:paddingLeft="0dp"
                                     android:paddingRight="0dp"
                                     android:progress="0"
-                                    android:progressBackgroundTint="#33FF7FA8"
+                                    android:progressBackgroundTint="@color/accent_track"
                                     android:progressTint="@color/accent"
                                     android:rotation="270"
                                     android:thumbTint="@color/accent" />
@@ -994,7 +1036,7 @@
                         android:layout_height="34dp"
                         android:max="100"
                         android:progress="0"
-                        android:progressBackgroundTint="#33FF7FA8"
+                        android:progressBackgroundTint="@color/accent_track"
                         android:progressTint="@color/accent"
                         android:thumbTint="@color/accent" />
 
@@ -1023,7 +1065,7 @@
                         android:layout_height="34dp"
                         android:max="100"
                         android:progress="0"
-                        android:progressBackgroundTint="#33FF7FA8"
+                        android:progressBackgroundTint="@color/accent_track"
                         android:progressTint="@color/accent"
                         android:thumbTint="@color/accent" />
 
@@ -1033,7 +1075,7 @@
                         android:layout_marginTop="12dp"
                         android:backgroundTint="@color/accent"
                         android:text="开始自定义模式"
-                        android:textColor="#2A0A15" />
+                        android:textColor="@color/on_accent" />
 
                     <TextView
                         style="@style/FinePrint"
@@ -1054,33 +1096,114 @@
 
                     <TextView
                         style="@style/CardTitle"
-                        android:text="预设模式 · 运行模式参数手册 v1" />
+                        android:text="预设强度 · 0–100" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="吮吸"
+                            android:textColor="@color/suction" />
+                        <SeekBar
+                            android:id="@+id/presetSuction"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="match_parent"
+                            android:saveEnabled="false"
+                            android:contentDescription="预设吮吸强度"
+                            android:max="100"
+                            android:progressBackgroundTint="@color/wave_track"
+                            android:progressTint="@color/suction"
+                            android:thumbTint="@color/suction" />
+                        <TextView
+                            android:id="@+id/presetSuctionValue"
+                            android:layout_width="34dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="@color/suction" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="震动"
+                            android:textColor="@color/vibration" />
+                        <SeekBar
+                            android:id="@+id/presetVibration"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="match_parent"
+                            android:saveEnabled="false"
+                            android:contentDescription="预设震动强度"
+                            android:max="100"
+                            android:progressBackgroundTint="@color/wave_track"
+                            android:progressTint="@color/vibration"
+                            android:thumbTint="@color/vibration" />
+                        <TextView
+                            android:id="@+id/presetVibrationValue"
+                            android:layout_width="34dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="@color/vibration" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="电流"
+                            android:textColor="@color/electric" />
+                        <SeekBar
+                            android:id="@+id/presetElectric"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="match_parent"
+                            android:saveEnabled="false"
+                            android:contentDescription="预设电流强度"
+                            android:max="100"
+                            android:progressBackgroundTint="@color/wave_track"
+                            android:progressTint="@color/electric"
+                            android:thumbTint="@color/electric" />
+                        <TextView
+                            android:id="@+id/presetElectricValue"
+                            android:layout_width="34dp"
+                            android:layout_height="wrap_content"
+                            android:gravity="end"
+                            android:textColor="@color/electric" />
+                    </LinearLayout>
 
                     <TextView
-                        style="@style/CardSub"
-                        android:text="共 40 个预设（每行 4 个正方形按钮）。点击预设即可开始；再次点击同一预设即可结束；运行期间点击其他预设会停止当前并切换到被点击的预设。一次性预设（初醒/奖励/烟花/潮涌/层层叠叠/余韵/蓄力上升/煽风）播完自动结束。" />
+                        style="@style/FinePrint"
+                        android:text="电流为独立短脉冲，停止后重置为 0。\n点按循环，再点停止。长按查看波形或编辑自建预设。" />
 
-                    <CheckBox
-                        android:id="@+id/checkTraditionalPresetElectric"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/addWavePreset"
+                        style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="启用预设中的可选微电流（默认关闭；仅对手册中「电流可选」的预设生效，强度按参考 C电=8 封顶）"
-                        android:textColor="@color/text"
-                        android:textSize="12.5sp" />
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:text="＋  新建预设" />
 
                     <GridLayout
                         android:id="@+id/traditionalPresetGrid"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:columnCount="4"
-                        android:useDefaultMargins="false" />
+                        android:layout_marginVertical="4dp"
+                        android:columnCount="3" />
 
-                    <TextView
-                        style="@style/FinePrint"
-                        android:layout_marginTop="6dp"
-                        android:text="参数来源：《啵啵贝 Pro 运行模式参数手册 v1》内嵌 JSON（assets/traditional/modes.json），40 个预设的强度/包络/节拍/随机事件按手册执行。预设采用手册参考标定：日常 D吸20、D震30（原始值按比例缩放并截断）；惩罚预设 33–36 直接使用 P吸45 / P震70，电流等级 8；所有微电流均需开启上方开关（默认关闭）后才输出，且只在手册规定的通窗口输出。模式 38「蓄力上升」在点击开始后 2.5s 内 4→20 并保持，点击同一预设再次结束（或切换/停止）时执行 150ms 回到 3 与松手 150ms@15 震动；模式 40「煽风」为独立一次性 650ms 相对上涌+三连点（不与其他预设叠加）；模式 25「奖励·绽放」结束后不自动接 31 余韵（31 可单独选择）。所有模式在离开本页、退后台、断链、开始声控采集或点击停止时立即归零。" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -1247,7 +1370,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="20"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -1276,7 +1399,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="45"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -1305,7 +1428,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="30"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -1334,7 +1457,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="70"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -1363,7 +1486,7 @@
                         android:max="100"
                         android:min="0"
                         android:progress="0"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/electric"
                         android:thumbTint="@color/electric" />
 
@@ -1506,7 +1629,7 @@
                         android:max="120"
                         android:min="1"
                         android:progress="4"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/accent"
                         android:thumbTint="@color/accent" />
 
@@ -1597,7 +1720,7 @@
                         android:max="120"
                         android:min="1"
                         android:progress="10"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -1714,7 +1837,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="20"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -1745,7 +1868,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="45"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -1776,7 +1899,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="30"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -1807,7 +1930,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="70"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -1838,7 +1961,7 @@
                         android:max="100"
                         android:min="0"
                         android:progress="0"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/electric"
                         android:thumbTint="@color/electric" />
 
@@ -1975,7 +2098,7 @@
                         android:max="120"
                         android:min="1"
                         android:progress="10"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -2076,7 +2199,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="20"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -2107,7 +2230,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="45"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -2138,7 +2261,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="30"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -2169,7 +2292,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="70"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -2200,7 +2323,7 @@
                         android:max="100"
                         android:min="0"
                         android:progress="0"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/electric"
                         android:thumbTint="@color/electric" />
 
@@ -2330,7 +2453,7 @@
                     android:layout_height="32dp"
                     android:max="100"
                     android:progress="40"
-                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressBackgroundTint="@color/track"
                     android:progressTint="@color/suction"
                     android:thumbTint="@color/suction" />
 
@@ -2361,7 +2484,7 @@
                     android:layout_height="32dp"
                     android:max="100"
                     android:progress="40"
-                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressBackgroundTint="@color/track"
                     android:progressTint="@color/vibration"
                     android:thumbTint="@color/vibration" />
 
@@ -2392,7 +2515,7 @@
                     android:layout_height="32dp"
                     android:max="15"
                     android:progress="0"
-                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressBackgroundTint="@color/track"
                     android:progressTint="@color/electric"
                     android:thumbTint="@color/electric" />
 
@@ -2401,7 +2524,7 @@
                     android:layout_height="1dp"
                     android:layout_marginTop="10dp"
                     android:layout_marginBottom="10dp"
-                    android:background="#14FFFFFF" />
+                    android:background="@color/soft" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -2429,7 +2552,7 @@
                     android:layout_height="32dp"
                     android:max="100"
                     android:progress="100"
-                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressBackgroundTint="@color/track"
                     android:progressTint="@color/accent"
                     android:thumbTint="@color/accent" />
 
@@ -2461,7 +2584,7 @@
                     android:max="120"
                     android:min="5"
                     android:progress="30"
-                    android:progressBackgroundTint="#26FFFFFF"
+                    android:progressBackgroundTint="@color/track"
                     android:progressTint="@color/accent"
                     android:thumbTint="@color/accent" />
 
@@ -2567,7 +2690,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="20"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -2598,7 +2721,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="45"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/suction"
                         android:thumbTint="@color/suction" />
 
@@ -2629,7 +2752,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="30"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -2660,7 +2783,7 @@
                         android:max="100"
                         android:min="1"
                         android:progress="70"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/vibration"
                         android:thumbTint="@color/vibration" />
 
@@ -2691,7 +2814,7 @@
                         android:max="120"
                         android:min="1"
                         android:progress="10"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/accent"
                         android:thumbTint="@color/accent" />
 
@@ -2722,7 +2845,7 @@
                         android:max="100"
                         android:min="0"
                         android:progress="0"
-                        android:progressBackgroundTint="#26FFFFFF"
+                        android:progressBackgroundTint="@color/track"
                         android:progressTint="@color/electric"
                         android:thumbTint="@color/electric" />
 
@@ -2832,7 +2955,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:background="#14FFFFFF"
+                    android:background="@color/soft"
                     android:orientation="horizontal"
                     android:paddingTop="7dp"
                     android:paddingBottom="7dp">
@@ -2912,7 +3035,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#22FFFFFF" />
+            android:background="@color/divider" />
 
         <!-- 电量单独一行，居中显示在导航栏最上方 -->
         <LinearLayout

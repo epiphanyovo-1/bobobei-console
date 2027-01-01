@@ -424,6 +424,14 @@ class BoboBleManager(context: Context) {
         pumpLocked()
     }
 
+    // 在 BLE 线程安排关断，主界面卡顿时也不延长当前脉冲。
+    fun presetOutput(levels: TraditionalLevels, pulseEndMs: Long) = handler.post {
+        val remaining = pulseEndMs - SystemClock.elapsedRealtime()
+        val e = if (remaining > 0) levels.electric else 0
+        snakeOutputLocked(levels.suction, levels.vibration, e)
+        if (e > 0 && manualActive) handler.postDelayed(manualElectricOffRunnable, remaining)
+    }
+
     fun snakeOutput(suction: Int, vibration: Int, electric: Int) {
         val s = suction.coerceIn(0, 100)
         val v = vibration.coerceIn(0, 100)
