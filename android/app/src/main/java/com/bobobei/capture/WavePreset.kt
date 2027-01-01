@@ -93,7 +93,58 @@ class WaveStore(context: Context) {
         runCatching { WavePreset.parse(JSONObject(it as String)) }.getOrNull()
     }.sortedByDescending { it.id }
 
+    fun nextId(): Int {
+        val occupied = prefs.all.keys.mapNotNull { it.toIntOrNull() }.toSet() + load().map { it.id }
+        val last = occupied.maxOrNull()?.coerceAtLeast(999) ?: 999
+        return if (last < Int.MAX_VALUE) last+1 else (1000..Int.MAX_VALUE).first { it !in occupied }
+    }
+
     fun save(wave: WavePreset) = prefs.edit().putString(wave.id.toString(), wave.json().toString()).apply()
     fun remove(id: Int) = prefs.edit().remove(id.toString()).apply()
 }
 
+
+// The code carries waveform data only. Local IDs and device limits never travel with it.
+internal object WaveCode {
+    private const val PREFIX = "WAVE1-"
+    private const val FLAGS = android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+
+    fun encode(wave: WavePreset): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.io.DataOutputStream(bytes).use { out ->
+            out.writeUTF(wave.title)
+            out.writeShort(wave.span.toInt())
+            for (t in wave.tracks) {
+                out.writeUTF(t.shape.name)
+                out.writeByte(t.amplitude)
+                out.writeByte(t.tenthsHz)
+                out.writeByte(t.width)
+                out.writeByte(t.repeats)
+                t.points.forEach { out.writeByte(it) }
+            }
+            out.writeInt(java.util.zip.CRC32().apply { update(bytes.toByteArray()) }.value.toInt())
+        }
+        return PREFIX + android.util.Base64.encodeToString(bytes.toByteArray(), FLAGS)
+    }
+
+    fun decode(text: String, newId: Int): WavePreset {
+        val code = text.filterNot { it.isWhitespace() }
+        require(code.startsWith(PREFIX) && code.length <= 512)
+        val bytes = android.util.Base64.decode(code.substring(PREFIX.length), FLAGS)
+        require(bytes.size > 4)
+        val checksum = java.util.zip.CRC32().apply { update(bytes, 0, bytes.size-4) }.value.toInt()
+        return java.io.DataInputStream(bytes.inputStream()).use { input ->
+            fun number(range: IntRange) = input.readUnsignedByte().also { require(it in range) }
+            val name = input.readUTF()
+            require(name.isNotBlank() && name.length <= 16 && name.none { it.isISOControl() })
+            val span = input.readUnsignedShort().toLong()
+            require(span in 500L..5000L && span % 500L == 0L)
+            val tracks = List(3) {
+                WaveTrack(WaveShape.valueOf(input.readUTF()), number(0..100), number(2..30),
+                    number(10..90), number(1..5), List(11) { number(0..100) })
+            }
+            require(input.readInt() == checksum && input.available() == 0)
+            WavePreset(newId,name,span,tracks).also { require(encode(it) == code) }
+        }
+    }
+}

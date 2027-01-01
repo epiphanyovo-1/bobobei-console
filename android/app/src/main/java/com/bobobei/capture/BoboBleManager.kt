@@ -52,6 +52,7 @@ data class BleState(
     val audioActive: Boolean = false,
     /** 玩具上报的当前电量百分比（0..100）；未收到有效状态通知时为 null。 */
     val batteryPercent: Int? = null,
+    val batteryReading: Long = 0,
 )
 
 /**
@@ -927,8 +928,9 @@ class BoboBleManager(context: Context) {
             if (attr == ATTR_BATTERY) {
                 val pct = message[i].toInt() and 0xFF
                 if (pct in 0..100) {
-                    if (_state.value.batteryPercent != pct) {
-                        updateState { it.copy(batteryPercent = pct) }
+                    val changed = _state.value.batteryPercent != pct
+                    updateState { it.copy(batteryPercent = pct, batteryReading = it.batteryReading + 1) }
+                    if (changed) {
                         Log.i(TAG, "toy battery: $pct%")
                     }
                 }

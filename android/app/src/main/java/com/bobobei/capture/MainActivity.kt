@@ -68,16 +68,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var updater: InAppUpdater
     private lateinit var btnCheckUpdate: MaterialButton
     private lateinit var updateStatus: TextView
-    private lateinit var recordStore: PlayRecordStore
     private lateinit var pageRecord: LinearLayout
-    private lateinit var recordCount: TextView
-    private lateinit var recordRows: LinearLayout
-    private lateinit var recordEmpty: TextView
-    private lateinit var btnClearRecords: MaterialButton
-    private var bleRecordStart = 0L
-    private var bleRecordProject = "连接设备"
-    private var audioRecordStart = 0L
-    private var audioRecordSource = ""
+    private lateinit var dataCenter: DataCenter
+    private var historyFileKind=""
+    private val saveHistory=registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        if(uri!=null && historyFileKind.isNotEmpty()) dataCenter.write(uri,historyFileKind)
+    }
+    private val loadHistory=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if(uri!=null) dataCenter.restoreFile(uri)
+    }
     private var edgeingRecordStart = 0L
     @Volatile
     private var edgeingStatsJson: String? = null
@@ -364,7 +363,7 @@ class MainActivity : AppCompatActivity() {
     private var activeJumpConfig = JumpConfig()
     private var jumpConfigSyncing = false
 
-    // 传统模式（自定义 / 40 预设）
+    // 控制台（自定义 / 40 预设）
     private lateinit var traditionalStatus: TextView
     private lateinit var traditionalLiveOut: TextView
     private lateinit var btnTraditionalStop: MaterialButton
@@ -479,7 +478,6 @@ class MainActivity : AppCompatActivity() {
         app = application as BoboApp
         WebView.setWebContentsDebuggingEnabled(true)
         setContentView(R.layout.activity_main)
-        recordStore = PlayRecordStore(this)
         bindViews()
         setupAppearance()
         setupTraditionalUi()
@@ -499,18 +497,12 @@ class MainActivity : AppCompatActivity() {
         fillSavedConnection()
         updateOverlayStatus()
         applyTabVisibility()
-        refreshRecords()
-        btnClearRecords.setOnClickListener {
-            MaterialAlertDialogBuilder(this)
-                .setTitle("清空战绩？")
-                .setMessage("将删除本机保存的全部战绩记录，且无法恢复。")
-                .setPositiveButton("清空") { _, _ ->
-                    recordStore.clear()
-                    refreshRecords()
-                    toast("战绩已清空")
-                }
-                .setNegativeButton("取消", null)
-                .show()
+        dataCenter=DataCenter(this,pageRecord,app.history.store,{ kind,name ->
+            historyFileKind=kind
+            saveHistory.launch(name)
+        },{ loadHistory.launch(arrayOf("*/*")) })
+        lifecycleScope.launch {
+            app.history.changes.collect { if(currentTab==HomeTab.RECORD) dataCenter.refresh() }
         }
 
         // App 内更新：启动时静默检查 GitHub Releases 最新版本；也可在「连接设备」页手动检查
@@ -563,7 +555,7 @@ class MainActivity : AppCompatActivity() {
             stopEdgeing("App 已切到后台，寸止模式已归零")
         }
         if (traditionalActive) {
-            stopTraditional("App 已切到后台，传统模式已归零")
+            stopTraditional("App 已切到后台，控制台已归零")
         }
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("App 已切到后台，本局已结束")
@@ -577,59 +569,11 @@ class MainActivity : AppCompatActivity() {
 
     // ============================================================ 战绩记录
     private fun addRecord(project: String, startAt: Long, outcome: String) {
-        if (startAt <= 0L) return
-        val dur = (System.currentTimeMillis() - startAt).coerceAtLeast(0L)
-        recordStore.add(PlayRecord(startAt, dur, project, outcome))
-        if (currentTab == HomeTab.RECORD) refreshRecords()
-    }
-
-    private fun refreshRecords() {
-        if (!::recordRows.isInitialized) return
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            runOnUiThread { refreshRecords() }
-            return
-        }
-        val list = recordStore.all()
-        recordCount.text = "共 ${list.size} 条记录"
-        recordEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-        recordRows.removeAllViews()
-        val timeColor = getColor(R.color.record_time)
-        val accentColor = getColor(R.color.record_accent)
-        val outcomeColor = getColor(R.color.record_result)
-        fun cell(text: String, weight: Float, color: Int, padStart: Int = 0, padEnd: Int = 0): TextView {
-            return TextView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
-                this.text = text
-                textSize = 10.5f
-                setTextColor(color)
-                includeFontPadding = false
-                setLineSpacing(0f, 1.18f)
-                setPadding(dp(padStart), dp(2), dp(padEnd), dp(2))
-                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-            }
-        }
-        for (r in list) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.TOP
-                setPadding(0, dp(7), 0, dp(7))
-                isClickable = false
-            }
-            row.addView(cell(PlayRecordStore.formatTime(r.startAt), 1.45f, timeColor, padStart = 6))
-            row.addView(cell(PlayRecordStore.formatDuration(r.durationMs), 0.8f, accentColor))
-            row.addView(cell(r.project, 1.15f, accentColor))
-            row.addView(cell(r.outcome, 1.75f, outcomeColor, padEnd = 4))
-            recordRows.addView(row)
-            val divider = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(getColor(R.color.divider))
-            }
-            recordRows.addView(divider)
-        }
+        app.history.finish(project,startAt,outcome)
     }
 
     private fun startGameRecord(project: String) {
-        gameRecordStart = System.currentTimeMillis()
+        gameRecordStart = app.history.begin()
         gameRecordProject = project
         gameRecordMeta.clear()
     }
@@ -719,10 +663,6 @@ class MainActivity : AppCompatActivity() {
         navIndGame = findViewById(R.id.navIndGame)
         navIndRecord = findViewById(R.id.navIndRecord)
         pageRecord = findViewById(R.id.pageRecord)
-        recordCount = findViewById(R.id.recordCount)
-        recordRows = findViewById(R.id.recordRows)
-        recordEmpty = findViewById(R.id.recordEmpty)
-        btnClearRecords = findViewById(R.id.btnClearRecords)
         navBatteryIcon = findViewById(R.id.navBatteryIcon)
         navBatteryText = findViewById(R.id.navBatteryText)
         modeRow = findViewById(R.id.modeRow)
@@ -943,8 +883,83 @@ class MainActivity : AppCompatActivity() {
         editName.setText(c.name)
     }
 
-    // ============================================================ 传统模式（自定义 / 预设）
+    // ============================================================ 控制台（自定义 / 预设）
+    private var script: ScriptPlayer? = null
+    private var exportData = ""
+    private var fileReceiver: ((String)->Unit)? = null
+    private val importScript = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val receiver = fileReceiver
+        fileReceiver = null
+        if (uri != null && receiver != null) {
+            kotlin.concurrent.thread {
+                val data = runCatching { checkNotNull(contentResolver.openInputStream(uri)).scriptText() }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) data.onSuccess(receiver).onFailure { toast("文件读取失败或超过 1 MB") }
+                }
+            }
+        }
+    }
+    private val exportScript = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) runCatching {
+            checkNotNull(contentResolver.openOutputStream(uri)).use { it.write(exportData.toByteArray()) }
+        }.onSuccess { toast("已导出剧本") }.onFailure { toast("导出失败") }
+    }
+
     private fun setupTraditionalUi() {
+        for ((button, panel) in listOf(
+            R.id.settingsJump to R.id.optionsJump,
+            R.id.settingsFlap to R.id.optionsFlap,
+            R.id.settingsMatch3 to R.id.optionsMatch3,
+            R.id.settingsMole to R.id.optionsMole,
+            R.id.settingsSnake to R.id.optionsSnake
+        )) {
+            val card = findViewById<View>(panel)
+            findViewById<MaterialButton>(button).apply {
+                setOnClickListener {
+                    val expand = card.visibility != View.VISIBLE
+                    card.visibility = if (expand) View.VISIBLE else View.GONE
+                    text = if (expand) "收起设置  ▴" else "游戏设置  ▾"
+                }
+            }
+        }
+        findViewById<View>(R.id.openScript).setOnClickListener {
+            if (traditionalActive) stopTraditional("进入剧本模式，已归零")
+            ScriptEditor(this, traditionalModes, { name, data ->
+                exportData = data
+                exportScript.launch("$name.json")
+            }, { receiver ->
+                fileReceiver = receiver
+                importScript.launch(arrayOf("*/*"))
+            }, { player ->
+                val error = traditionalInvalidReason()
+                if (error != null || traditionalActive || edgeingActive) {
+                    toast(error ?: "请先停止其他模式")
+                    false
+                } else {
+                    player.silence = {
+                        if (script === player) {
+                            app.ble.snakeOutput(0, 0, 0)
+                            traditionalLastLevels = null
+                        }
+                    }
+                    script = player
+                    traditionalActive = true
+                    traditionalKind = TraditionalKind.PRESET
+                    traditionalRecordStart = app.history.begin()
+                    traditionalRecordName = "剧本·" + player.title
+                    traditionalStatusMessage = traditionalRecordName
+                    app.ble.snakeBegin()
+                    player.start = SystemClock.elapsedRealtime()
+                    scheduleTraditionalTick(20)
+                    true
+                }
+            }, { if (script != null) stopTraditional("剧本已停止") }).show()
+        }
+
         val cfg = app.traditionalConfig.config
         seekTraditionalSuctionStrength.progress = cfg.customSuction
         seekTraditionalVibrationStrength.progress = cfg.customVibration
@@ -957,6 +972,8 @@ class MainActivity : AppCompatActivity() {
         refreshTraditionalConfigLabels()
         try {
             findViewById<MaterialButton>(R.id.addWavePreset).setOnClickListener { editWave(null) }
+            findViewById<View>(R.id.importWavePreset).setOnClickListener { importWaveCode() }
+            findViewById<View>(R.id.exportWavePreset).setOnClickListener { exportWaveCode() }
             reloadPresets()
         } catch (e: Exception) {
             Log.e(TAG, "traditional modes load failed", e)
@@ -1017,6 +1034,98 @@ class MainActivity : AppCompatActivity() {
             if (traditionalActive) stopTraditional("已立即停止并归零", toast = true)
         }
         refreshTraditionalUi(force = true)
+    }
+
+    private fun exportWaveCode() {
+        if (traditionalActive) stopTraditional("导出预设，输出已归零")
+        val waves = WaveStore(this).load()
+        if (waves.isEmpty()) {
+            MaterialAlertDialogBuilder(this).setTitle("导出预设")
+                .setMessage("还没有自定义预设。新建并保存后，就能复制预设码。")
+                .setPositiveButton("新建预设") { _, _ -> editWave(null) }
+                .setNegativeButton("取消", null).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this).setTitle("选择要导出的自定义预设")
+            .setItems(waves.map { it.title }.toTypedArray()) { _, index ->
+                val wave = waves[index]
+                val code = WaveCode.encode(wave)
+                val field = TextView(this).apply {
+                    text = code
+                    textSize = 14f
+                    typeface = android.graphics.Typeface.MONOSPACE
+                    setTextIsSelectable(true)
+                    setPadding(dp(24),dp(16),dp(24),dp(8))
+                }
+                MaterialAlertDialogBuilder(this).setTitle("预设码 · " + wave.title)
+                    .setView(field)
+                    .setPositiveButton("复制预设码") { _, _ ->
+                        getSystemService(android.content.ClipboardManager::class.java)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("预设码",code))
+                        toast("预设码已复制")
+                    }
+                    .setNeutralButton("分享") { _, _ ->
+                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type="text/plain"
+                            putExtra(Intent.EXTRA_TEXT,code)
+                        },"分享预设码"))
+                    }
+                    .setNegativeButton("关闭",null).show()
+            }.setNegativeButton("取消",null).show()
+    }
+
+    private fun importWaveCode() {
+        if (traditionalActive) stopTraditional("导入预设，输出已归零")
+        val input = android.widget.EditText(this).apply {
+            hint = "粘贴 WAVE1- 开头的预设码"
+            minLines = 3
+            maxLines = 6
+            textSize = 15f
+            filters = arrayOf(android.text.InputFilter.LengthFilter(1024))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+        val form = android.widget.FrameLayout(this).apply {
+            setPadding(dp(22),dp(8),dp(22),0)
+            addView(input)
+        }
+        val dialog = MaterialAlertDialogBuilder(this).setTitle("导入预设")
+            .setView(form).setNegativeButton("取消",null)
+            .setNeutralButton("粘贴",null).setPositiveButton("下一步",null).show()
+        dialog.getButton(-3).setOnClickListener {
+            val clip = getSystemService(android.content.ClipboardManager::class.java).primaryClip
+            val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+            if (text.isNullOrBlank()) toast("剪贴板中没有预设码") else input.setText(text)
+        }
+        dialog.getButton(-1).setOnClickListener {
+            val store = WaveStore(this)
+            val wave = runCatching { WaveCode.decode(input.text.toString(),store.nextId()) }.getOrNull()
+            if (wave == null) {
+                input.error = "预设码无效或不完整，请重新复制"
+                input.requestFocus()
+                return@setOnClickListener
+            }
+            val names = traditionalModes.map { it.name }.toSet()
+            var name = wave.title
+            var index = 2
+            while (name in names) {
+                val suffix = " (" + index++ + ")"
+                name = wave.title.take(16-suffix.length).trimEnd { it.isHighSurrogate() || it.isWhitespace() } + suffix
+            }
+            val summary = listOf("吮吸","震动","微电流").zip(wave.tracks).joinToString("\n") { (label,t) ->
+                "$label　${t.shape.label}　振幅 ${t.amplitude}%"
+            }
+            MaterialAlertDialogBuilder(this).setTitle("导入为「$name」")
+                .setMessage("单轮 ${wave.span/1000.0} 秒\n$summary\n\n将新增一条自定义预设，不会自动播放。")
+                .setNegativeButton("返回",null)
+                .setPositiveButton("确认导入") { _, _ ->
+                    store.save(wave.copy(title=name))
+                    reloadPresets()
+                    refreshTraditionalUi(force=true)
+                    dialog.dismiss()
+                    toast("已导入「$name」")
+                }.show()
+        }
     }
 
     private fun editWave(wave: WavePreset?) {
@@ -1118,11 +1227,11 @@ class MainActivity : AppCompatActivity() {
         val s = app.controlSnapshot.value
         val c = app.captureState.value
         return when {
-            currentTab != HomeTab.TRADITIONAL -> "已离开传统模式，输出已归零"
-            s.mode != ControlMode.LOCAL -> "传统模式仅支持「直连本机」，请到连接设备页切换并连接设备"
+            currentTab != HomeTab.TRADITIONAL -> "已离开控制台，输出已归零"
+            s.mode != ControlMode.LOCAL -> "控制台仅支持「直连本机」，请到连接设备页切换并连接设备"
             s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady || app.ble.state.value.conn != BleConnState.READY ->
-                "蓝牙设备未连接或未就绪，传统模式无法输出；请先到连接设备页连接啵啵贝"
-            c.running || c.starting -> "声控采集运行中，请先停止采集后再使用传统模式"
+                "蓝牙设备未连接或未就绪，控制台无法输出；请先到连接设备页连接啵啵贝"
+            c.running || c.starting -> "声控采集运行中，请先停止采集后再使用控制台"
             gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，请先结束小游戏"
             else -> null
         }
@@ -1210,6 +1319,9 @@ class MainActivity : AppCompatActivity() {
         traditionalTickScheduled = false
         finishTraditionalRecord("已结束")
         traditionalActive = false
+        val ended = script
+        script = null
+        ended?.finished?.invoke(traditionalStatusMessage)
         traditionalKind = null
         traditionalPresetId = null
         traditionalRuntime = null
@@ -1218,13 +1330,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopTraditional(message: String, toast: Boolean = false) {
+        val wasScript = script != null
         val wasActive = traditionalActive
         if (wasActive) {
+            traditionalStatusMessage = message
             finishTraditionalRecord(message)
             stopTraditionalOutputOnly()
             Log.i(TAG, "traditional stop: $message")
         }
-        presetElectric.progress = 0
+        if (!wasScript) presetElectric.progress = 0
         traditionalStatusMessage = message
         traditionalLiveOut.text = "实时输出　吮吸 0% / 震动 0% / 微电流 0%"
         refreshTraditionalUi(force = true)
@@ -1245,8 +1359,8 @@ class MainActivity : AppCompatActivity() {
         if (traditionalActive) stopTraditionalOutputOnly()
         val now = SystemClock.elapsedRealtime()
         val cfg = app.traditionalConfig.config
-        traditionalRecordStart = System.currentTimeMillis()
-        traditionalRecordName = "传统模式·自定义"
+        traditionalRecordStart = app.history.begin()
+        traditionalRecordName = "控制台·自定义"
         traditionalActive = true
         traditionalKind = TraditionalKind.CUSTOM
         traditionalPresetId = null
@@ -1278,8 +1392,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (traditionalActive) stopTraditionalOutputOnly()
         val rt = PresetRuntime(mode, now)
-        traditionalRecordStart = System.currentTimeMillis()
-        traditionalRecordName = "传统模式·${mode.name}"
+        traditionalRecordStart = app.history.begin()
+        app.history.preset(traditionalRecordStart,0,mode.name)
+        traditionalRecordName = "控制台·${mode.name}"
         traditionalActive = true
         traditionalKind = TraditionalKind.PRESET
         traditionalPresetId = mode.id
@@ -1298,7 +1413,7 @@ class MainActivity : AppCompatActivity() {
         val start = traditionalRecordStart
         if (start == 0L) return
         traditionalRecordStart = 0L
-        addRecord(traditionalRecordName.ifEmpty { "传统模式" }, start, reason)
+        addRecord(traditionalRecordName.ifEmpty { "控制台" }, start, reason)
     }
 
     private fun tickTraditional() {
@@ -1310,7 +1425,20 @@ class MainActivity : AppCompatActivity() {
         }
         val now = SystemClock.elapsedRealtime()
         val lv: TraditionalLevels
-        if (traditionalKind == TraditionalKind.CUSTOM) {
+        val playing = script
+        if (playing != null) {
+            val t = playing.position(now)
+            if (t >= playing.total) {
+                stopTraditional("剧本已完成，输出已归零")
+                return
+            }
+            if (!playing.paused) {
+                val index=playing.index(t)
+                app.history.preset(traditionalRecordStart,index,playing.stages[index].mode?.name)
+            }
+            lv = if (playing.paused) TraditionalLevels.ZERO else playing.sample(t)
+            playing.progress(t, lv)
+        } else if (traditionalKind == TraditionalKind.CUSTOM) {
             lv = TraditionalCustomEngine.sample(traditionalCustomStartMs, now, app.traditionalConfig.config)
         } else {
             val rt = traditionalRuntime
@@ -1324,8 +1452,8 @@ class MainActivity : AppCompatActivity() {
             traditionalLastLevels = lv
             Log.d(TAG, "traditional out${if (traditionalKind == TraditionalKind.PRESET) "#${traditionalPresetId}" else "#custom"} S/V/E=${lv.suction}/${lv.vibration}/${lv.electric}")
             val runtime = traditionalRuntime
-            if (runtime != null) {
-                val phase = (now - runtime.startElapsedMs) % TraditionalCustomEngine.E_PERIOD_MS
+            if (runtime != null || playing != null) {
+                val phase = (now - (playing?.start ?: runtime!!.startElapsedMs)) % TraditionalCustomEngine.E_PERIOD_MS
                 app.ble.presetOutput(lv, now - phase + TraditionalCustomEngine.E_ON_MS)
             } else {
                 app.ble.snakeOutput(lv.suction, lv.vibration, lv.electric)
@@ -2257,7 +2385,7 @@ class MainActivity : AppCompatActivity() {
                 "蓝牙尚未连接就绪：请先到连接设备页连接啵啵贝并归零"
             c.running || c.starting -> "声控采集运行中，请先停止采集后再使用寸止模式"
             gameActive || snakeActive || match3Active || flapActive || jumpActive || traditionalActive ->
-                "其他小游戏或传统模式运行中，请先停止后再使用寸止模式"
+                "其他小游戏或控制台运行中，请先停止后再使用寸止模式"
             else -> null
         }
     }
@@ -2288,7 +2416,7 @@ class MainActivity : AppCompatActivity() {
             val why = edgeingInvalidReason()
             if (why != null) return why
             edgeingActive = true
-            edgeingRecordStart = System.currentTimeMillis()
+            edgeingRecordStart = app.history.begin()
             edgeingStatsJson = null
             app.ble.snakeBegin()
             Log.i(TAG, "edgeing start (local BLE session)")
@@ -2561,7 +2689,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
-            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (traditionalActive) return "控制台运行中，请先停止控制台"
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             val penaltyLeft = penaltyRemainingSeconds()
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
@@ -2672,7 +2800,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive || match3Active || flapActive || jumpActive || traditionalActive || edgeingActive -> {
                 ready = false
                 reason = when {
-                    traditionalActive -> "传统模式运行中，请先停止传统模式"
+                    traditionalActive -> "控制台运行中，请先停止控制台"
                     edgeingActive -> "寸止模式运行中，请先停止寸止模式"
                     else -> "其他小游戏进行中，请先结束后再开始打地鼠"
                 }
@@ -2761,7 +2889,7 @@ class MainActivity : AppCompatActivity() {
             if (match3Active) return "消消乐进行中，请先结束消消乐"
             if (flapActive) return "扑翅进行中，请先结束扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束跳一跳"
-            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (traditionalActive) return "控制台运行中，请先停止控制台"
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
@@ -2844,7 +2972,7 @@ class MainActivity : AppCompatActivity() {
             }
             traditionalActive -> {
                 ready = false
-                reason = "传统模式运行中，请先停止传统模式后再开始贪吃蛇"
+                reason = "控制台运行中，请先停止控制台后再开始贪吃蛇"
             }
             edgeingActive -> {
                 ready = false
@@ -2896,7 +3024,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始消消乐"
             if (flapActive) return "扑翅进行中，请先结束后再开始消消乐"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始消消乐"
-            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (traditionalActive) return "控制台运行中，请先停止控制台"
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
@@ -2958,7 +3086,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始消消乐" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始消消乐" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始消消乐" }
-            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始消消乐" }
+            traditionalActive -> { ready = false; reason = "控制台运行中，请先停止控制台后再开始消消乐" }
             edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始消消乐" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
@@ -2991,7 +3119,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始扑翅"
             if (match3Active) return "消消乐进行中，请先结束后再开始扑翅"
             if (jumpActive) return "跳一跳进行中，请先结束后再开始扑翅"
-            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (traditionalActive) return "控制台运行中，请先停止控制台"
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
             val s = app.controlSnapshot.value
@@ -3054,7 +3182,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始扑翅" }
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始扑翅" }
             jumpActive -> { ready = false; reason = "跳一跳进行中，请先结束后再开始扑翅" }
-            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始扑翅" }
+            traditionalActive -> { ready = false; reason = "控制台运行中，请先停止控制台后再开始扑翅" }
             edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始扑翅" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
@@ -3087,7 +3215,7 @@ class MainActivity : AppCompatActivity() {
             if (snakeActive) return "贪吃蛇进行中，请先结束后再开始跳一跳"
             if (match3Active) return "消消乐进行中，请先结束后再开始跳一跳"
             if (flapActive) return "扑翅进行中，请先结束后再开始跳一跳"
-            if (traditionalActive) return "传统模式运行中，请先停止传统模式"
+            if (traditionalActive) return "控制台运行中，请先停止控制台"
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP) return "请先在小游戏菜单进入「跳一跳」页"
             val s = app.controlSnapshot.value
@@ -3150,7 +3278,7 @@ class MainActivity : AppCompatActivity() {
             snakeActive -> { ready = false; reason = "贪吃蛇进行中，请先结束后再开始跳一跳" }
             match3Active -> { ready = false; reason = "消消乐进行中，请先结束后再开始跳一跳" }
             flapActive -> { ready = false; reason = "扑翅进行中，请先结束后再开始跳一跳" }
-            traditionalActive -> { ready = false; reason = "传统模式运行中，请先停止传统模式后再开始跳一跳" }
+            traditionalActive -> { ready = false; reason = "控制台运行中，请先停止控制台后再开始跳一跳" }
             edgeingActive -> { ready = false; reason = "寸止模式运行中，请先停止寸止模式后再开始跳一跳" }
             s.mode != ControlMode.LOCAL -> { ready = false; reason = "小游戏仅支持「直连本机」模式：请到「连接设备」页切换为直连并连接啵啵贝" }
             !s.linkConnected -> { ready = false; reason = "尚未连接啵啵贝：请到「连接设备」页扫描并连接" }
@@ -3203,7 +3331,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (tab != HomeTab.TRADITIONAL && ::presetElectric.isInitialized) presetElectric.progress = 0
         if (tab != HomeTab.TRADITIONAL && traditionalActive) {
-            stopTraditional("已离开传统模式，输出已归零")
+            stopTraditional("已离开控制台，输出已归零")
         }
         if (currentTab == HomeTab.GAME) {
             resetGameOnLeave("已离开小游戏，本局已结束")
@@ -3215,7 +3343,7 @@ class MainActivity : AppCompatActivity() {
         currentTab = tab
         if (tab == HomeTab.GAME) gameSubView = GameSubView.MENU
         if (tab == HomeTab.TRADITIONAL && !traditionalActive) traditionalStatusMessage = ""
-        if (tab == HomeTab.RECORD) refreshRecords()
+        if (tab == HomeTab.RECORD) dataCenter.refresh()
         applyTabVisibility()
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         lastGameReadySig = null
@@ -3258,13 +3386,13 @@ class MainActivity : AppCompatActivity() {
                 headerTitle.text = "寸止模式"
             }
             HomeTab.TRADITIONAL -> {
-                headerTitle.text = "传统模式"
+                headerTitle.text = "控制台"
             }
             HomeTab.GAME -> {
                 headerTitle.text = "小游戏"
             }
             HomeTab.RECORD -> {
-                headerTitle.text = "战绩"
+                headerTitle.text = "数据中心"
             }
         }
         modeRow.visibility = if (tab == HomeTab.CONNECT) View.VISIBLE else View.GONE
@@ -3315,7 +3443,7 @@ class MainActivity : AppCompatActivity() {
         }
         val current = app.controlMode.value
         if (current == newMode) return
-        if (traditionalActive) stopTraditional("切换连接模式，传统模式输出已归零")
+        if (traditionalActive) stopTraditional("切换连接模式，控制台输出已归零")
         if (edgeingActive) stopEdgeing("切换连接模式，寸止模式输出已归零")
         app.setControlMode(newMode)
         if (newMode == ControlMode.LOCAL) {
@@ -3402,7 +3530,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnBleDisconnect.setOnClickListener {
-            if (traditionalActive) stopTraditional("正在断开蓝牙，传统模式已归零")
+            if (traditionalActive) stopTraditional("正在断开蓝牙，控制台已归零")
             if (edgeingActive) stopEdgeing("正在断开蓝牙，寸止模式已归零")
             if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
         }
@@ -3450,7 +3578,7 @@ class MainActivity : AppCompatActivity() {
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = "正在停止声控并归零…")
             } else {
-                if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
+                if (traditionalActive) { toast("控制台运行中，请先停止控制台再开始声控采集"); return@setOnClickListener }
                 if (edgeingActive) { toast("寸止模式运行中，请先停止寸止模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.SYSTEM)
             }
@@ -3461,7 +3589,7 @@ class MainActivity : AppCompatActivity() {
             if (c.running || c.starting) {
                 stopCaptureService(AudioCaptureService.ACTION_STOP, toastText = null)
             } else {
-                if (traditionalActive) { toast("传统模式运行中，请先停止传统模式再开始声控采集"); return@setOnClickListener }
+                if (traditionalActive) { toast("控制台运行中，请先停止控制台再开始声控采集"); return@setOnClickListener }
                 if (edgeingActive) { toast("寸止模式运行中，请先停止寸止模式再开始声控采集"); return@setOnClickListener }
                 beginCapture(CaptureMode.MIC)
             }
@@ -3575,17 +3703,6 @@ class MainActivity : AppCompatActivity() {
 
     // ============================================================ 渲染：控制快照
     private fun render(s: ControlSnapshot, c: CaptureUiState) {
-        if (c.running && audioRecordStart == 0L) {
-            audioRecordStart = System.currentTimeMillis()
-            audioRecordSource = when (c.mode) {
-                CaptureMode.SYSTEM -> "系统声音"
-                CaptureMode.MIC -> "麦克风"
-                null -> "音频采集"
-            }
-        } else if (!c.running && !c.starting && audioRecordStart != 0L) {
-            addRecord("声控", audioRecordStart, "采集结束 · 来源：$audioRecordSource")
-            audioRecordStart = 0L
-        }
         // ----- 模式按钮 -----
         val localSel = s.mode == ControlMode.LOCAL
         val accent = ContextCompat.getColor(this, R.color.accent)
@@ -3769,13 +3886,13 @@ class MainActivity : AppCompatActivity() {
         }
         updateJumpReadiness(s, c)
 
-        // ----- 传统模式安全联动：离开页签 / 切换模式 / 断链 / 采集启动立即归零 -----
+        // ----- 控制台安全联动：离开页签 / 切换模式 / 断链 / 采集启动立即归零 -----
         val invalidTraditionalReason = when {
-            currentTab != HomeTab.TRADITIONAL -> "已离开传统模式，输出已归零"
-            s.mode != ControlMode.LOCAL || s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，传统模式已归零"
-            c.running || c.starting -> "声控采集已开始，传统模式已归零"
-            gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，传统模式已归零"
-            edgeingActive -> "寸止模式运行中，传统模式已归零"
+            currentTab != HomeTab.TRADITIONAL -> "已离开控制台，输出已归零"
+            s.mode != ControlMode.LOCAL || s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，控制台已归零"
+            c.running || c.starting -> "声控采集已开始，控制台已归零"
+            gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，控制台已归零"
+            edgeingActive -> "寸止模式运行中，控制台已归零"
             else -> null
         }
         if (traditionalActive && invalidTraditionalReason != null) {
@@ -3831,14 +3948,6 @@ class MainActivity : AppCompatActivity() {
     // ============================================================ 渲染：本机蓝牙卡
     private fun renderBleUi(b: BleState) {
         if (!::localPill.isInitialized) return
-        val bleReadyNow = b.conn == BleConnState.READY
-        if (bleReadyNow && bleRecordStart == 0L) {
-            bleRecordStart = System.currentTimeMillis()
-            bleRecordProject = b.deviceName?.takeIf { it.isNotBlank() }?.let { "连接设备·$it" } ?: "连接设备"
-        } else if (!bleReadyNow && bleRecordStart != 0L) {
-            addRecord(bleRecordProject, bleRecordStart, "连接结束")
-            bleRecordStart = 0L
-        }
         when (b.conn) {
             BleConnState.READY -> setBadge(localPill, "已就绪", getColor(R.color.ok))
             BleConnState.CONNECTING -> setBadge(localPill, "连接中…", getColor(R.color.vibration))

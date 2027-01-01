@@ -1,6 +1,8 @@
 package com.bobobei.capture
 
 import android.app.Application
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.appcompat.app.AppCompatDelegate
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +48,7 @@ data class ControlSnapshot(
 )
 
 class BoboApp : Application() {
+    internal val history by lazy { HistoryCapture(this) }
     lateinit var client: StudioClient
     lateinit var ble: BoboBleManager
     lateinit var captureConfig: CaptureConfigStore
@@ -103,6 +106,9 @@ class BoboApp : Application() {
             SharingStarted.Eagerly,
             buildSnapshot(_controlMode.value, client.state.value, ble.state.value),
         )
+        appScope.launch { controlSnapshot.collect { history.levels(it.levels) } }
+        appScope.launch { captureState.collect { history.audio(it) } }
+        appScope.launch { ble.state.collect { history.ble(it) } }
     }
 
     fun setControlMode(mode: ControlMode) {

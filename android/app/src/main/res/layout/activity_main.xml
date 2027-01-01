@@ -771,7 +771,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:lineSpacingExtra="5dp"
-                        android:text="寸止模式仅支持「直连本机」：\n请先到连接设备页连接啵啵贝并归零。\n\n声控采集、传统模式或小游戏运行时不可进入。"
+                        android:text="寸止模式仅支持「直连本机」：\n请先到连接设备页连接啵啵贝并归零。\n\n声控采集、控制台或小游戏运行时不可进入。"
                         android:textColor="@color/text"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -789,7 +789,7 @@
                 android:text="女性向 18+ 互动游戏：3–30 分钟或自定义/随机，难度四档，六种收尾方式；自动阶段按当前指示词的三通道强度输出（快速 吮吸80/震动40/电击0，慢速 40/15/0，电击默认关闭）。「我快到了 / 停」立即三路归零（节拍器保留 40 拍/分），再点「我忍住了」恢复自动输出；手动调速阶段输出为 0。游戏结束、憋着、紧急停止、离页、退后台、断链或进入其他模式会立即归零并中止本局。" />
         </LinearLayout>
 
-        <!-- ================= 传统模式 ================= -->
+        <!-- ================= 控制台 ================= -->
         <LinearLayout
             android:id="@+id/pageTraditional"
             android:layout_width="match_parent"
@@ -801,11 +801,11 @@
 
                 <TextView
                     style="@style/CardTitle"
-                    android:text="传统模式" />
+                    android:text="控制台" />
 
                 <TextView
                     style="@style/CardSub"
-                    android:text="选择自定义模式或预设模式。传统模式仅支持「直连本机」：需蓝牙已连接就绪、声控采集未运行；离开本页、退后台、断链或开始声控采集都会立即三路归零。" />
+                    android:text="选择自定义模式或预设模式。控制台仅支持「直连本机」：需蓝牙已连接就绪、声控采集未运行；离开本页、退后台、断链或开始声控采集都会立即三路归零。" />
 
                 <TextView
                     android:id="@+id/traditionalStatus"
@@ -1190,12 +1190,41 @@
                         android:text="电流为独立短脉冲，停止后重置为 0。\n点按循环，再点停止。长按查看波形或编辑自建预设。" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openScript"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="6dp"
+                        android:text="剧本模式" />
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/addWavePreset"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
                         android:layout_marginTop="6dp"
                         android:text="＋  新建预设" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/importWavePreset"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="4dp"
+                            android:text="导入预设" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/exportWavePreset"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="52dp"
+                            android:layout_marginStart="4dp"
+                            android:text="导出预设" />
+                    </LinearLayout>
 
                     <GridLayout
                         android:id="@+id/traditionalPresetGrid"
@@ -1335,7 +1364,12 @@
                         android:textColor="@color/muted" />
                 </LinearLayout>
 
-                <LinearLayout style="@style/Card">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsJump"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:text="游戏设置  ▾" />
+                <LinearLayout style="@style/Card" android:id="@+id/optionsJump" android:visibility="gone">
 
                     <TextView
                         style="@style/CardTitle"
@@ -1800,7 +1834,12 @@
                         android:textColor="@color/muted" />
                 </LinearLayout>
 
-                <LinearLayout style="@style/Card">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsFlap"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:text="游戏设置  ▾" />
+                <LinearLayout style="@style/Card" android:id="@+id/optionsFlap" android:visibility="gone">
 
                     <TextView
                         style="@style/CardTitle"
@@ -2162,7 +2201,12 @@
                         android:textColor="@color/muted" />
                 </LinearLayout>
 
-                <LinearLayout style="@style/Card">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsMatch3"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:text="游戏设置  ▾" />
+                <LinearLayout style="@style/Card" android:id="@+id/optionsMatch3" android:visibility="gone">
 
                     <TextView
                         style="@style/CardTitle"
@@ -2411,7 +2455,12 @@
                         android:textColor="@color/muted" />
                 </LinearLayout>
 
-            <LinearLayout style="@style/Card">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsMole"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:text="游戏设置  ▾" />
+                <LinearLayout style="@style/Card" android:id="@+id/optionsMole" android:visibility="gone">
 
                 <TextView
                     style="@style/CardTitle"
@@ -2653,7 +2702,12 @@
                         android:textColor="@color/muted" />
                 </LinearLayout>
 
-                <LinearLayout style="@style/Card">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsSnake"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent" android:layout_height="52dp"
+                    android:text="游戏设置  ▾" />
+                <LinearLayout style="@style/Card" android:id="@+id/optionsSnake" android:visibility="gone">
 
                     <TextView
                         style="@style/CardTitle"
@@ -2917,101 +2971,6 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <LinearLayout style="@style/Card">
-                <TextView
-                    style="@style/CardTitle"
-                    android:text="战绩" />
-                <TextView
-                    style="@style/CardSub"
-                    android:text="每次连接、声控、寸止、传统模式和小游戏都会留下一条记录。数据只保存在本机（应用内部文件），应用更新不会清除；卸载或清除应用数据才会删除。" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/recordCount"
-                        style="@style/CardSub"
-                        android:layout_width="0dp"
-                        android:layout_weight="1"
-                        android:text="共 0 条记录" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnClearRecords"
-                        style="@style/BoboButton.Danger"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="清空战绩"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <!-- 表头：使用时间 / 时长 / 项目 / 结局 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@color/soft"
-                    android:orientation="horizontal"
-                    android:paddingTop="7dp"
-                    android:paddingBottom="7dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1.45"
-                        android:paddingStart="6dp"
-                        android:text="使用时间"
-                        android:textColor="@color/accent"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="0.8"
-                        android:text="玩了多久"
-                        android:textColor="@color/accent"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1.15"
-                        android:text="游玩项目"
-                        android:textColor="@color/accent"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1.75"
-                        android:text="游玩结局"
-                        android:textColor="@color/accent"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/recordRows"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <TextView
-                    android:id="@+id/recordEmpty"
-                    style="@style/FinePrint"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginBottom="8dp"
-                    android:gravity="center"
-                    android:text="暂无战绩。去连接设备或开始一次游戏吧。" />
-            </LinearLayout>
         </LinearLayout>
 
         <TextView
@@ -3170,7 +3129,7 @@
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
-                android:contentDescription="传统模式"
+                android:contentDescription="控制台"
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
@@ -3187,7 +3146,7 @@
                     android:id="@+id/navLabelTraditional"
                     style="@style/SettingValue"
                     android:layout_marginTop="3dp"
-                    android:text="传统模式"
+                    android:text="控制台"
                     android:textSize="11sp"
                     android:textStyle="normal" />
             </LinearLayout>
@@ -3228,7 +3187,7 @@
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
-                android:contentDescription="战绩"
+                android:contentDescription="数据中心"
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
@@ -3245,7 +3204,7 @@
                     android:id="@+id/navLabelRecord"
                     style="@style/SettingValue"
                     android:layout_marginTop="3dp"
-                    android:text="战绩"
+                    android:text="数据中心"
                     android:textSize="11sp"
                     android:textStyle="normal" />
             </LinearLayout>

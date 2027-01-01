@@ -277,6 +277,7 @@ internal class HeartDialog(
             onLost("心率信号中断")
             return
         }
+        if (running) app.history.rate(began,value)
         bpm = value
         last = time
         live.text = "$value bpm"
@@ -312,7 +313,8 @@ internal class HeartDialog(
         origin = bpm
         output = IntArray(3) { c[it*2] }
         running = true
-        began = System.currentTimeMillis()
+        began = app.history.begin()
+        app.history.rate(began,origin)
         until = now() + c[6]*1000L
         result.text = ""
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

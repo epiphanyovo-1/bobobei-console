@@ -340,7 +340,7 @@ class WaveEditor(private val ctx: Context, private val original: WavePreset?,
                 title.requestFocus()
                 return@setOnClickListener
             }
-            val id = original?.id ?: ((store.load().maxOfOrNull { it.id } ?: 999)+1)
+            val id = original?.id ?: store.nextId()
             store.save(WavePreset(id,name,span,tracks.toList()))
             saved()
             dialog.dismiss()
