@@ -112,7 +112,7 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:text="电脑中继"
+                android:text="联机模式"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -213,7 +213,7 @@
                 android:text="当前版本 · 启动时自动检查更新（GitHub Releases）" />
         </LinearLayout>
 
-        <!-- ================= 连接声控台 ================= -->
+        <!-- ================= 手机联机 ================= -->
         <LinearLayout
             android:id="@+id/cardRemote"
             style="@style/Card"
@@ -221,42 +221,33 @@
 
             <TextView
                 style="@style/CardTitle"
-                android:text="连接声控台" />
+                android:text="手机联机" />
 
             <TextView
                 style="@style/CardSub"
-                android:text="填写运行 Python 服务的电脑地址与访问令牌。采集端只向现有服务发送三路强度，蓝牙连接、限幅、租约归零仍由服务端负责。" />
-
-            <EditText
-                android:id="@+id/editServer"
-                style="@style/Input"
-                android:hint="服务器地址  http://192.168.1.10:8787"
-                android:inputType="textUri|textNoSuggestions" />
-
-            <EditText
-                android:id="@+id/editToken"
-                style="@style/Input"
-                android:hint="访问令牌（主人 token 或访客邀请 token）"
-                android:inputType="textNoSuggestions|textVisiblePassword" />
-
-            <EditText
-                android:id="@+id/editName"
-                style="@style/Input"
-                android:hint="昵称（显示给远程伙伴）"
-                android:inputType="textPersonName"
-                android:maxLength="16" />
-
+                android:text="被控方先直连蓝牙，再创建邀请。控制方扫码、识别截图或粘贴邀请码加入。仅将邀请码发给信任的人。异地使用 EMQX 公共测试服务转发加密数据，网络不稳时会断开。" />
+            <com.google.android.material.button.MaterialButton style="@style/BoboButton.Ghost" android:id="@+id/hostNet" android:text="被控方 · 创建异地邀请" android:layout_marginTop="12dp"/>
+            <com.google.android.material.button.MaterialButton style="@style/BoboButton.Ghost" android:id="@+id/hostLan" android:text="被控方 · 同一 Wi-Fi / 热点" android:layout_marginTop="6dp"/>
+            <ImageView android:id="@+id/inviteQr" android:layout_width="216dp" android:layout_height="216dp" android:layout_gravity="center_horizontal" android:layout_marginTop="10dp" android:contentDescription="异地联机二维码，可截图私发，等待配对最多两分钟" android:visibility="gone" />
+            <TextView style="@style/CardSub" android:id="@+id/invitation" android:textIsSelectable="true" android:visibility="gone"/>
+            <com.google.android.material.button.MaterialButton style="@style/BoboButton" android:id="@+id/approvePhone" android:text="允许对方控制本机" android:visibility="gone"/>
+            <LinearLayout android:id="@+id/qrActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="14dp">
+                <com.google.android.material.button.MaterialButton style="@style/BoboButton" android:id="@+id/scanInvite" android:layout_width="0dp" android:layout_weight="1" android:text="扫码加入" />
+                <Space android:layout_width="8dp" android:layout_height="1dp" />
+                <com.google.android.material.button.MaterialButton style="@style/BoboButton.Ghost" android:id="@+id/pickInvite" android:layout_width="0dp" android:layout_weight="1" android:text="从相册识别" />
+            </LinearLayout>
+            <EditText android:id="@+id/editToken" style="@style/Input" android:hint="控制方 · 粘贴完整邀请码" android:saveEnabled="false" android:inputType="textNoSuggestions|textVisiblePassword" />
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnConnect"
                 style="@style/BoboButton"
                 android:layout_marginTop="13dp"
-                android:text="连接并同步" />
+                android:text="控制方 · 加入联机" />
 
             <TextView
                 android:id="@+id/connDetail"
                 style="@style/CardSub"
                 android:layout_marginTop="10dp"
-                android:text="未连接。填写地址和令牌后点击连接。" />
+                android:text="等待联机" />
         </LinearLayout>
 
         <LinearLayout
@@ -723,7 +714,7 @@
                 android:paddingTop="10dp"
                 android:paddingEnd="12dp"
                 android:paddingBottom="10dp"
-                android:text="电流通道已启用：仍以安全短脉冲输出（最长 75ms、两次至少间隔 200ms，每秒最多 5 次）；脉冲高度 = 所选电流运行强度 × 声控驱动值，声音越响或频率越高脉冲越强。请从 ≤10% 试起；直连模式本地硬上限 15%，远程中继还会由服务端再次限幅。"
+                android:text="电流通道已启用：仍以安全短脉冲输出（最长 75ms、两次至少间隔 200ms，每秒最多 5 次）；脉冲高度 = 所选电流运行强度 × 声控驱动值，声音越响或频率越高脉冲越强。请从 ≤10% 试起；直连模式本地硬上限 15%，联机时由被控手机执行相同限幅。"
                 android:textColor="@color/electric_note"
                 android:textSize="11.5sp"
                 android:visibility="gone" />
@@ -805,7 +796,7 @@
 
                 <TextView
                     style="@style/CardSub"
-                    android:text="选择自定义模式或预设模式。控制台仅支持「直连本机」：需蓝牙已连接就绪、声控采集未运行；离开本页、退后台、断链或开始声控采集都会立即三路归零。" />
+                    android:text="选择自定义模式或预设模式。控制台支持本机直连或联机控制方：需设备就绪、声控采集未运行；离开本页、退后台、断链或开始声控采集都会立即三路归零。" />
 
                 <TextView
                     android:id="@+id/traditionalStatus"
@@ -1256,7 +1247,15 @@
 
                     <TextView
                         style="@style/CardTitle"
-                        android:text="选择游戏" />
+                        android:text="联机对战" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnTug"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_marginTop="12dp"
+                        android:text="猫狗拔河 · 异地双人" />
+                </LinearLayout>
+                <LinearLayout style="@style/Card">
+                    <TextView style="@style/CardTitle" android:text="单人游戏" />
 
                     <TextView
                         style="@style/CardSub"
@@ -2955,7 +2954,7 @@
 
             <TextView
                 style="@style/CardSub"
-                android:text="1. 底部「连接设备」：确保啵啵贝开机 → 点“扫描蓝牙设备” → 授权后从附近蓝牙设备列表中选择自己的啵啵贝（直连本机，推荐）；或切“电脑中继”填地址 / 令牌连接。\n2. 底部「声控」：点“开始系统音频采集”并确认系统授权；在“声控映射与运行强度”里先选三路运行强度与驱动依据（响度 / 频率 / 两者）。\n3. 切到音乐 App 放歌：声音越响或频率越高，输出越接近所选强度；越轻或越低，输出越低。拖动悬浮窗标题可以移动，点标题可以收起 / 展开。\n4. 结束后点悬浮窗或本页“全部停止”；直连模式可在「连接设备」页点“归零并断开”。底部「小游戏」先进入菜单，可选打地鼠或贪吃蛇·体温（均需使用直连本机并先停止声控采集）。" />
+                android:text="1. 底部「连接设备」：确保啵啵贝开机 → 点“扫描蓝牙设备” → 授权后从附近蓝牙设备列表中选择自己的啵啵贝（直连本机，推荐）；或切“联机模式”通过邀请码配对。\n2. 底部「声控」：点“开始系统音频采集”并确认系统授权；在“声控映射与运行强度”里先选三路运行强度与驱动依据（响度 / 频率 / 两者）。\n3. 切到音乐 App 放歌：声音越响或频率越高，输出越接近所选强度；越轻或越低，输出越低。拖动悬浮窗标题可以移动，点标题可以收起 / 展开。\n4. 结束后点悬浮窗或本页“全部停止”；直连模式可在「连接设备」页点“归零并断开”。底部「小游戏」先进入菜单，可选打地鼠或贪吃蛇·体温（均需使用直连本机并先停止声控采集）。" />
 
             <TextView
                 style="@style/CardSub"

@@ -93,6 +93,65 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var app: BoboApp
     private val client get() = app.client
+    private val scanTug = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        result.contents?.let { tug?.receiveCode(it) }
+    }
+    private val pickTug = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val dialog=tug
+        if(uri!=null && dialog!=null) lifecycleScope.launch {
+            val raw=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { InviteQr.read(contentResolver,uri) }.getOrNull()
+            }
+            if(dialog===tug) dialog.receiveCode(raw)
+        }
+    }
+    private val tugCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if(!granted) toast("相机权限未开启，可用相册识别或粘贴邀请")
+        else if(tug?.isShowing==true) scanTug.launch(com.journeyapps.barcodescanner.ScanOptions()
+            .setDesiredBarcodeFormats("QR_CODE").setBeepEnabled(false).setOrientationLocked(false)
+            .setPrompt("请扫描好友的拔河房间二维码"))
+    }
+    fun readTugInvite(photo:Boolean) {
+        if(photo) pickTug.launch("image/*")
+        else tugCamera.launch(android.Manifest.permission.CAMERA)
+    }
+    private val scanInvite = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        result.contents?.let { joinQr(it) }
+    }
+    private val requestQrCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) toast("未开启相机，可从相册识别或粘贴邀请码")
+        else if(app.controlMode.value==ControlMode.REMOTE && client.state.value.conn==ConnState.DISCONNECTED) {
+            scanInvite.launch(com.journeyapps.barcodescanner.ScanOptions()
+                .setDesiredBarcodeFormats("QR_CODE").setBeepEnabled(false)
+                .setOrientationLocked(false).setPrompt("将异地邀请二维码放入框内"))
+        }
+    }
+    private val pickInvite = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null) lifecycleScope.launch {
+            val code = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { InviteQr.read(contentResolver,uri) }.getOrNull()
+            }
+            joinQr(code)
+        }
+    }
+    private fun joinQr(code:String?) {
+        if(app.controlMode.value!=ControlMode.REMOTE || client.state.value.conn!=ConnState.DISCONNECTED) return
+        if(code==null || !InviteQr.valid(code)) {
+            toast("未识别到异地邀请，请使用完整、清晰的联机二维码")
+            return
+        }
+        fun join() {
+            if(app.controlMode.value==ControlMode.REMOTE && client.state.value.conn==ConnState.DISCONNECTED) {
+                editToken.text.clear()
+                client.connect(code,false)
+            }
+        }
+        if(app.ble.state.value.conn==BleConnState.DISCONNECTED) join()
+        else androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("作为控制方加入？")
+            .setMessage("加入将断开本机蓝牙设备，等待对方授权。")
+            .setPositiveButton("加入") { _,_ -> join() }.setNegativeButton("取消",null).show()
+    }
     @Volatile
     private var currentTab = HomeTab.CONNECT
 
@@ -165,11 +224,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnBleDisconnect: MaterialButton
     private lateinit var scanList: LinearLayout
 
-    // 远程中继卡
+    // 联机卡
     private lateinit var cardRemote: LinearLayout
-    private lateinit var editServer: EditText
     private lateinit var editToken: EditText
-    private lateinit var editName: EditText
     private lateinit var btnConnect: MaterialButton
     private lateinit var connDetail: TextView
 
@@ -394,6 +451,7 @@ class MainActivity : AppCompatActivity() {
     private var traditionalPresetId: Int? = null
     private var traditionalRuntime: PresetRuntime? = null
     private var traditionalCustomStartMs = 0L
+    private var lastRemoteFrame=0L
     private var traditionalLastLevels: TraditionalLevels? = null
     private var traditionalLastTextMs = 0L
     private var traditionalStatusMessage = ""
@@ -494,7 +552,6 @@ class MainActivity : AppCompatActivity() {
         setupJumpWebView()
         setupEdgeingWebView()
         setupListeners()
-        fillSavedConnection()
         updateOverlayStatus()
         applyTabVisibility()
         dataCenter=DataCenter(this,pageRecord,app.history.store,{ kind,name ->
@@ -541,14 +598,98 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.controlUiVisible.value=true
+        renderControlled()
         if (::updater.isInitialized) updater.retryPendingInstall()
         updateOverlayStatus()
         if (::app.isInitialized) app.ble.refreshAdapter()
     }
 
+    private var guardDialog:android.app.Dialog?=null
+    private var guardTitle:TextView?=null
+    private var guardDetail:TextView?=null
+    private var releaseButton:MaterialButton?=null
+    private var lastRemoteStop=false
+
+    private fun approveControl() {
+        client.approve()
+        if(!client.authorized) { toast("暂未收到对方心跳，请稍后再试");return }
+        try {
+            startForegroundService(Intent(this,ControlledService::class.java)
+                .putExtra("session",client.sessionToken))
+        } catch(_:Exception) {
+            client.disconnect("启动后台联机服务失败，已归零")
+        }
+        renderControlled()
+    }
+
+    private fun renderControlled() {
+        if(!client.authorized) {
+            guardDialog?.dismiss()
+            guardDialog=null
+            return
+        }
+        if(isFinishing || isDestroyed || !app.controlUiVisible.value) return
+        if(guardDialog==null) {
+            fun dp(n:Int)=(resources.displayMetrics.density*n).toInt()
+            val box=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL
+                setPadding(dp(22),dp(24),dp(22),dp(12))
+            }
+            fun info(size:Float,color:Int)=TextView(this).apply {
+                gravity=android.view.Gravity.CENTER
+                textSize=size
+                setTextColor(getColor(color))
+                box.addView(this,-1,-2)
+            }
+            guardTitle=info(24f,R.color.text).apply { setTypeface(typeface,android.graphics.Typeface.BOLD) }
+            guardDetail=info(14f,R.color.muted).apply { setPadding(0,dp(10),0,dp(14)) }
+            fun action(title:String,bg:Int,fg:Int,click:()->Unit)=MaterialButton(this).apply {
+                text=title
+                textSize=16f
+                setTextColor(getColor(fg))
+                backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(bg))
+                cornerRadius=dp(14)
+                setOnClickListener { click() }
+                box.addView(this,-1,dp(60))
+            }
+            action("紧急停止",R.color.danger,R.color.white) { client.emergencyStop();renderControlled() }
+            releaseButton=action("解除急停",R.color.control_surface,R.color.text) { client.releaseStop();renderControlled() }
+            action("结束联机",R.color.surface,R.color.muted) { client.disconnect();renderControlled() }
+            guardDialog=android.app.Dialog(this).apply {
+                requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+                setContentView(box)
+                setCancelable(false)
+                setCanceledOnTouchOutside(false)
+                window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius=dp(24).toFloat()
+                    setColor(this@MainActivity.getColor(R.color.surface))
+                })
+                show()
+                window?.setLayout(minOf(dp(350),resources.displayMetrics.widthPixels-dp(36)),-2)
+            }
+        }
+        guardTitle?.text="受控中"
+        guardDetail?.text=when {
+            client.state.value.statusText.startsWith("蓝牙") -> client.state.value.statusText
+            client.stopped -> "已紧急停止 · 联机保留\n解除后需要对方重新启动"
+            client.state.value.statusText.contains("归零") -> client.state.value.statusText
+            else -> "对方可控制本机设备\n切到后台可通过悬浮窗紧急停止"
+        }
+        releaseButton?.visibility=if(client.stopped) View.VISIBLE else View.GONE
+    }
+
+    override fun onDestroy() {
+        guardDialog?.dismiss()
+        guardDialog=null
+        super.onDestroy()
+    }
+
     private var heartDialog: HeartDialog? = null
 
+    private var tug:TugDialog?=null
     override fun onPause() {
+        tug?.background()
         heartDialog?.dismiss()
         heartDialog = null
         if (edgeingActive || currentTab == HomeTab.EDGEING) {
@@ -564,6 +705,7 @@ class MainActivity : AppCompatActivity() {
             resetFlapOnLeave("App 已切到后台，本局已中止")
             resetJumpOnLeave("App 已切到后台，本局已中止")
         }
+        app.controlUiVisible.value=false
         super.onPause()
     }
 
@@ -807,9 +949,7 @@ class MainActivity : AppCompatActivity() {
         scanList = findViewById(R.id.scanList)
 
         cardRemote = findViewById(R.id.cardRemote)
-        editServer = findViewById(R.id.editServer)
         editToken = findViewById(R.id.editToken)
-        editName = findViewById(R.id.editName)
         btnConnect = findViewById(R.id.btnConnect)
         connDetail = findViewById(R.id.connDetail)
 
@@ -876,13 +1016,6 @@ class MainActivity : AppCompatActivity() {
         traditionalPresetGrid = findViewById(R.id.traditionalPresetGrid)
     }
 
-    private fun fillSavedConnection() {
-        val c = client.savedConfig
-        editServer.setText(c.rawUrl)
-        editToken.setText(c.token)
-        editName.setText(c.name)
-    }
-
     // ============================================================ 控制台（自定义 / 预设）
     private var script: ScriptPlayer? = null
     private var exportData = ""
@@ -942,17 +1075,18 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     player.silence = {
                         if (script === player) {
-                            app.ble.snakeOutput(0, 0, 0)
+                            if(app.controlMode.value==ControlMode.REMOTE) client.manual(TraditionalLevels.ZERO,0) else app.ble.snakeOutput(0, 0, 0)
                             traditionalLastLevels = null
                         }
                     }
                     script = player
+                    if(app.controlMode.value==ControlMode.REMOTE) client.beginManual()
                     traditionalActive = true
                     traditionalKind = TraditionalKind.PRESET
                     traditionalRecordStart = app.history.begin()
                     traditionalRecordName = "剧本·" + player.title
                     traditionalStatusMessage = traditionalRecordName
-                    app.ble.snakeBegin()
+                    if(app.controlMode.value==ControlMode.LOCAL) app.ble.snakeBegin()
                     player.start = SystemClock.elapsedRealtime()
                     scheduleTraditionalTick(20)
                     true
@@ -1228,9 +1362,8 @@ class MainActivity : AppCompatActivity() {
         val c = app.captureState.value
         return when {
             currentTab != HomeTab.TRADITIONAL -> "已离开控制台，输出已归零"
-            s.mode != ControlMode.LOCAL -> "控制台仅支持「直连本机」，请到连接设备页切换并连接设备"
-            s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady || app.ble.state.value.conn != BleConnState.READY ->
-                "蓝牙设备未连接或未就绪，控制台无法输出；请先到连接设备页连接啵啵贝"
+            !s.linkConnected || !s.deviceReady || (s.mode==ControlMode.LOCAL && app.ble.state.value.conn!=BleConnState.READY) ->
+                "请先直连蓝牙或作为控制方加入联机"
             c.running || c.starting -> "声控采集运行中，请先停止采集后再使用控制台"
             gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，请先结束小游戏"
             else -> null
@@ -1326,7 +1459,7 @@ class MainActivity : AppCompatActivity() {
         traditionalPresetId = null
         traditionalRuntime = null
         traditionalLastLevels = null
-        app.ble.stopGame()
+        if(app.controlMode.value==ControlMode.REMOTE) client.stopAudio() else app.ble.stopGame()
     }
 
     private fun stopTraditional(message: String, toast: Boolean = false) {
@@ -1361,6 +1494,7 @@ class MainActivity : AppCompatActivity() {
         val cfg = app.traditionalConfig.config
         traditionalRecordStart = app.history.begin()
         traditionalRecordName = "控制台·自定义"
+        if(app.controlMode.value==ControlMode.REMOTE) client.beginManual()
         traditionalActive = true
         traditionalKind = TraditionalKind.CUSTOM
         traditionalPresetId = null
@@ -1369,7 +1503,7 @@ class MainActivity : AppCompatActivity() {
         traditionalLastLevels = null
         traditionalLastTextMs = 0L
         traditionalStatusMessage = "自定义模式运行中 · 强度/频率调整实时生效"
-        app.ble.snakeBegin()
+        if(app.controlMode.value==ControlMode.LOCAL) app.ble.snakeBegin()
         Log.i(
             TAG,
             "traditional start kind=custom S=${cfg.customSuction} V=${cfg.customVibration} E=${cfg.customElectric} Sfreq=${cfg.customSuctionFreq} Vfreq=${cfg.customVibrationFreq}",
@@ -1395,6 +1529,7 @@ class MainActivity : AppCompatActivity() {
         traditionalRecordStart = app.history.begin()
         app.history.preset(traditionalRecordStart,0,mode.name)
         traditionalRecordName = "控制台·${mode.name}"
+        if(app.controlMode.value==ControlMode.REMOTE) client.beginManual()
         traditionalActive = true
         traditionalKind = TraditionalKind.PRESET
         traditionalPresetId = mode.id
@@ -1403,7 +1538,7 @@ class MainActivity : AppCompatActivity() {
         traditionalLastTextMs = 0L
         traditionalStatusMessage = "循环中 · ${mode.name}" +
             if (mode.description.isEmpty()) "" else " · ${mode.description}"
-        app.ble.snakeBegin()
+        if(app.controlMode.value==ControlMode.LOCAL) app.ble.snakeBegin()
         Log.i(TAG, "traditional start kind=preset id=${mode.id} name=${mode.name} loop=${mode.loop}")
         scheduleTraditionalTick(20)
         refreshTraditionalUi(force = true)
@@ -1448,11 +1583,16 @@ class MainActivity : AppCompatActivity() {
             }
             lv = rt.sample(now, presetLimits())
         }
-        if (lv != traditionalLastLevels) {
+        val remote=app.controlMode.value==ControlMode.REMOTE
+        if (lv != traditionalLastLevels || (remote && now-lastRemoteFrame>=180)) {
             traditionalLastLevels = lv
             Log.d(TAG, "traditional out${if (traditionalKind == TraditionalKind.PRESET) "#${traditionalPresetId}" else "#custom"} S/V/E=${lv.suction}/${lv.vibration}/${lv.electric}")
             val runtime = traditionalRuntime
-            if (runtime != null || playing != null) {
+            if(remote) {
+                lastRemoteFrame=now
+                val phase=(now-(playing?.start ?: runtime?.startElapsedMs ?: traditionalCustomStartMs)) % TraditionalCustomEngine.E_PERIOD_MS
+                client.manual(lv,TraditionalCustomEngine.E_ON_MS-phase)
+            } else if (runtime != null || playing != null) {
                 val phase = (now - (playing?.start ?: runtime!!.startElapsedMs)) % TraditionalCustomEngine.E_PERIOD_MS
                 app.ble.presetOutput(lv, now - phase + TraditionalCustomEngine.E_ON_MS)
             } else {
@@ -2695,7 +2835,7 @@ class MainActivity : AppCompatActivity() {
             if (penaltyLeft > 0) return "惩罚模式进行中，剩余 $penaltyLeft 秒，暂时不能重新开始"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MOLE) return "请先在小游戏菜单进入「打地鼠」"
             val s = app.controlSnapshot.value
-            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (s.mode != ControlMode.LOCAL) return "当前是联机模式：小游戏仅支持「直连本机」"
             if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
             val cap = app.captureState.value
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
@@ -2894,7 +3034,7 @@ class MainActivity : AppCompatActivity() {
             if (gameActive || penaltyRemainingSeconds() > 0) return "打地鼠游戏或惩罚进行中，请先结束后再开始贪吃蛇"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.SNAKE) return "请先在小游戏菜单进入「贪吃蛇」页"
             val s = app.controlSnapshot.value
-            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (s.mode != ControlMode.LOCAL) return "当前是联机模式：小游戏仅支持「直连本机」"
             if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
             val cap = app.captureState.value
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
@@ -3028,7 +3168,7 @@ class MainActivity : AppCompatActivity() {
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.MATCH3) return "请先在小游戏菜单进入「消消乐」页"
             val s = app.controlSnapshot.value
-            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (s.mode != ControlMode.LOCAL) return "当前是联机模式：小游戏仅支持「直连本机」"
             if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
             val cap = app.captureState.value
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
@@ -3123,7 +3263,7 @@ class MainActivity : AppCompatActivity() {
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.FLAP) return "请先在小游戏菜单进入「扑翅」页"
             val s = app.controlSnapshot.value
-            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (s.mode != ControlMode.LOCAL) return "当前是联机模式：小游戏仅支持「直连本机」"
             if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
             val cap = app.captureState.value
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
@@ -3219,7 +3359,7 @@ class MainActivity : AppCompatActivity() {
             if (edgeingActive) return "寸止模式运行中，请先停止寸止模式"
             if (currentTab != HomeTab.GAME || gameSubView != GameSubView.JUMP) return "请先在小游戏菜单进入「跳一跳」页"
             val s = app.controlSnapshot.value
-            if (s.mode != ControlMode.LOCAL) return "当前是远程中继模式：小游戏仅支持「直连本机」"
+            if (s.mode != ControlMode.LOCAL) return "当前是联机模式：小游戏仅支持「直连本机」"
             if (!s.linkConnected || !s.deviceReady) return "啵啵贝尚未连接就绪，请先到「连接设备」页连接"
             val cap = app.captureState.value
             if (cap.running || cap.starting) return "声控采集进行中，请先到「声控」页停止采集"
@@ -3448,10 +3588,12 @@ class MainActivity : AppCompatActivity() {
         app.setControlMode(newMode)
         if (newMode == ControlMode.LOCAL) {
             client.disconnect()
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             toast("已切换到直连本机：点击“扫描蓝牙设备”后自己选择啵啵贝")
         } else {
-            if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
-            toast("已切换到远程中继：填写电脑服务地址与令牌后连接")
+            app.ble.stopScan()
+            app.ble.stopAll()
+            toast("被控方创建邀请，控制方输入邀请码")
         }
     }
 
@@ -3512,6 +3654,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }.show()
         }
+        findViewById<View>(R.id.btnTug).setOnClickListener {
+            tug = TugDialog(this,app) {
+                !traditionalActive && !edgeingActive && !gameActive && !snakeActive &&
+                !match3Active && !flapActive && !jumpActive && penaltyRemainingSeconds()==0L &&
+                !app.captureState.value.running && !app.captureState.value.starting &&
+                client.state.value.conn==ConnState.DISCONNECTED && app.controlMode.value==ControlMode.LOCAL
+            }.also { it.show() }
+        }
         btnGameMole.setOnClickListener { showGameSubView(GameSubView.MOLE) }
         btnGameSnake.setOnClickListener { showGameSubView(GameSubView.SNAKE) }
         btnGameMatch3.setOnClickListener { showGameSubView(GameSubView.MATCH3) }
@@ -3535,38 +3685,37 @@ class MainActivity : AppCompatActivity() {
             if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
         }
 
+        fun host(lan:Boolean) {
+            if(app.ble.state.value.conn != BleConnState.READY) { toast("请先在直连本机中连接蓝牙设备"); return }
+            val code=runCatching { PhoneLink.invite(lan) }.getOrNull()
+            if(code==null) toast("请先连接 Wi-Fi 或开启热点") else client.connect(code,true)
+        }
+        findViewById<MaterialButton>(R.id.scanInvite).setOnClickListener {
+            requestQrCamera.launch(android.Manifest.permission.CAMERA)
+        }
+        findViewById<MaterialButton>(R.id.pickInvite).setOnClickListener { pickInvite.launch("image/*") }
+        findViewById<MaterialButton>(R.id.hostNet).setOnClickListener { host(false) }
+        findViewById<MaterialButton>(R.id.hostLan).setOnClickListener { host(true) }
+        findViewById<MaterialButton>(R.id.approvePhone).setOnClickListener {
+            if(Settings.canDrawOverlays(this)) approveControl()
+            else MaterialAlertDialogBuilder(this)
+                .setTitle("后台紧急停止")
+                .setMessage("开启悬浮窗后，切到后台可继续受控。未授权时切到后台会自动急停并保留联机。")
+                .setPositiveButton("去授权") { _,_ -> openOverlaySettings() }
+                .setNeutralButton("仅前台受控") { _,_ -> approveControl() }
+                .setNegativeButton("取消",null).show()
+        }
+        findViewById<TextView>(R.id.invitation).setOnClickListener {
+            client.invite?.let {
+                getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("联机邀请",it))
+                toast("邀请码已复制")
+            }
+        }
         btnConnect.setOnClickListener {
-            val s = client.state.value
-            if (s.conn == ConnState.CONNECTED || s.conn == ConnState.CONNECTING) {
-                client.disconnect()
-                toast("已断开与服务器的连接")
-                return@setOnClickListener
-            }
-            var url = editServer.text.toString().trim()
-            var token = editToken.text.toString().trim()
-            val name = editName.text.toString().trim()
-            if (url.isEmpty()) {
-                toast("请填写服务器地址，例如 http://192.168.1.10:8787")
-                return@setOnClickListener
-            }
-            if (token.isEmpty()) {
-                val normalized = when {
-                    url.startsWith("ws://", true) -> "http://" + url.substring(5)
-                    url.startsWith("wss://", true) -> "https://" + url.substring(6)
-                    url.contains("://") -> url
-                    else -> "http://$url"
-                }
-                token = Uri.parse(normalized).getQueryParameter("token").orEmpty().trim()
-                if (token.isNotEmpty()) editToken.setText(token)
-            }
-            if (token.isEmpty()) {
-                toast("请填写访问令牌（主人令牌或访客邀请链接里的 token）")
-                return@setOnClickListener
-            }
-            if (client.connect(url, token, name)) {
-                editServer.setText(client.savedConfig.rawUrl)
-                editToken.setText(client.savedConfig.token)
-                editName.setText(client.savedConfig.name)
+            if(client.state.value.conn!=ConnState.DISCONNECTED) client.disconnect()
+            else {
+                client.connect(editToken.text.toString().trim(),false)
+                editToken.text.clear()
                 hideKeyboard()
             }
         }
@@ -3613,7 +3762,7 @@ class MainActivity : AppCompatActivity() {
                     client.stopAll()
                     toast("已发送全部停止")
                 }
-                else -> toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备未连接" else "尚未连接服务器")
+                else -> toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备未连接" else "尚未联机")
             }
         }
     }
@@ -3624,11 +3773,11 @@ class MainActivity : AppCompatActivity() {
         if (c.running || c.starting) return
         val s = app.controlSnapshot.value
         if (!s.linkConnected) {
-            toast(if (s.mode == ControlMode.LOCAL) "请先在上方扫描并连接啵啵贝蓝牙设备" else "请先连接声控台服务器（并确认电脑端服务正在运行）")
+            toast(if (s.mode == ControlMode.LOCAL) "请先在上方扫描并连接啵啵贝蓝牙设备" else "请先作为控制方加入联机")
             return
         }
         if (!s.deviceReady) {
-            toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备尚未就绪，请重新连接" else "服务器端设备未连接：请先在电脑端连接啵啵贝（或用 --mode simulate 演示）")
+            toast(if (s.mode == ControlMode.LOCAL) "蓝牙设备尚未就绪，请重新连接" else "请等待被控方授权")
             return
         }
         if (s.audioActive && !s.audioMine) {
@@ -3703,6 +3852,10 @@ class MainActivity : AppCompatActivity() {
 
     // ============================================================ 渲染：控制快照
     private fun render(s: ControlSnapshot, c: CaptureUiState) {
+        renderControlled()
+        val remoteStop=s.deviceMode=="estop" && !client.hosting
+        if(remoteStop && !lastRemoteStop) toast("对方已紧急停止，联机保留")
+        lastRemoteStop=remoteStop
         // ----- 模式按钮 -----
         val localSel = s.mode == ControlMode.LOCAL
         val accent = ContextCompat.getColor(this, R.color.accent)
@@ -3739,7 +3892,8 @@ class MainActivity : AppCompatActivity() {
             }
             setBadge(badgeDevice, text, if (s.deviceMode == "simulate") getColor(R.color.vibration) else getColor(R.color.ok))
         } else {
-            setBadge(badgeDevice, "设备离线", ContextCompat.getColor(this, R.color.muted))
+            if(remoteStop) setBadge(badgeDevice,"对方已紧急停止",getColor(R.color.danger))
+            else setBadge(badgeDevice, if(client.hosting) "本机被控" else "设备离线", ContextCompat.getColor(this, R.color.muted))
         }
         when {
             c.running -> setBadge(badgeCapture, if (c.mode == CaptureMode.MIC) "采集：麦克风" else "采集：系统音频", getColor(R.color.ok))
@@ -3756,19 +3910,35 @@ class MainActivity : AppCompatActivity() {
             warningBanner.visibility = View.GONE
         }
 
-        // ----- 远程中继卡 -----
+        // ----- 联机卡 -----
         if (!localSel) {
             val editable = s.remoteConn == ConnState.DISCONNECTED
-            editServer.isEnabled = editable
-            editToken.isEnabled = editable
-            editName.isEnabled = editable
-            btnConnect.text = when (s.remoteConn) {
-                ConnState.CONNECTED -> "断开连接"
-                ConnState.CONNECTING -> "取消连接"
-                else -> "连接并同步"
+            val waiting=client.hosting && !client.authorized && s.remoteConn==ConnState.CONNECTING
+            if(s.remoteConn==ConnState.CONNECTED || client.authorized) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            for(id in listOf(R.id.hostLan,R.id.hostNet,R.id.editToken,R.id.qrActions))
+                findViewById<View>(id).visibility=if(editable) View.VISIBLE else View.GONE
+            val showQr=waiting && s.clients==0 && client.invite?.startsWith("NET/")==true
+            findViewById<android.widget.ImageView>(R.id.inviteQr).apply {
+                val code=client.invite?.takeIf { showQr }
+                if(tag!=code) {
+                    setImageBitmap(code?.let { InviteQr.render(it) })
+                    tag=code
+                }
+                visibility=if(showQr) View.VISIBLE else View.GONE
             }
-            btnConnect.backgroundTintList = ColorStateList.valueOf(if (editable) accent else ContextCompat.getColor(this, R.color.surface))
-            connDetail.text = buildRemoteDetail(s)
+            findViewById<TextView>(R.id.invitation).apply {
+                visibility=if(waiting) View.VISIBLE else View.GONE
+                text=if(waiting) (if(showQr) "扫码或截图私发 · 两分钟有效 · " else "") + "点击复制邀请码\n${client.invite}" else ""
+            }
+            findViewById<View>(R.id.approvePhone).visibility=if(waiting && s.clients==1 && !client.authorized) View.VISIBLE else View.GONE
+            btnConnect.text=if(editable) "控制方 · 加入联机" else "停止并断开"
+            btnConnect.backgroundTintList=ColorStateList.valueOf(if(editable) accent else getColor(R.color.danger))
+            connDetail.text=s.statusText
+            if(waiting && s.clients==1 && !client.authorized) {
+                cardRemote.removeView(connDetail)
+                cardRemote.addView(connDetail,cardRemote.indexOfChild(findViewById<View>(R.id.approvePhone)))
+            }
         }
 
         // ----- 实时输出 -----
@@ -3807,8 +3977,8 @@ class MainActivity : AppCompatActivity() {
             c.running && c.mode == CaptureMode.MIC -> "麦克风拾音中 · 悬浮窗已显示；把手机靠近外放音源。"
             c.running -> "系统音频采集中 · 悬浮窗已显示；切到音乐 App 播放即可跟随。"
             otherAudio -> "正在由 ${s.audioBy ?: "对方"} 进行声控，本机暂不可开始；可点下方“全部停止”。"
-            !s.linkConnected -> if (s.mode == ControlMode.LOCAL) "采集未启动。请先在上方连接啵啵贝蓝牙设备。" else "采集未启动。请先连接服务器。"
-            !s.deviceReady -> if (s.mode == ControlMode.LOCAL) "采集未启动。蓝牙设备尚未就绪，请重新连接。" else "采集未启动。服务器端设备离线，请先在电脑端连接设备。"
+            !s.linkConnected -> if (s.mode == ControlMode.LOCAL) "采集未启动。请先在上方连接啵啵贝蓝牙设备。" else "采集未启动。请先加入联机。"
+            !s.deviceReady -> if (s.mode == ControlMode.LOCAL) "采集未启动。蓝牙设备尚未就绪，请重新连接。" else "采集未启动。请作为控制方联机。"
             c.message != null -> "采集未启动（${c.message}）。"
             else -> "采集未启动。"
         }
@@ -3889,7 +4059,7 @@ class MainActivity : AppCompatActivity() {
         // ----- 控制台安全联动：离开页签 / 切换模式 / 断链 / 采集启动立即归零 -----
         val invalidTraditionalReason = when {
             currentTab != HomeTab.TRADITIONAL -> "已离开控制台，输出已归零"
-            s.mode != ControlMode.LOCAL || s.bleConn != BleConnState.READY || !s.linkConnected || !s.deviceReady -> "蓝牙连接已断开，控制台已归零"
+            !s.linkConnected || !s.deviceReady -> "连接已断开，控制台已归零"
             c.running || c.starting -> "声控采集已开始，控制台已归零"
             gameActive || snakeActive || match3Active || flapActive || jumpActive -> "小游戏运行中，控制台已归零"
             edgeingActive -> "寸止模式运行中，控制台已归零"
@@ -3913,36 +4083,6 @@ class MainActivity : AppCompatActivity() {
             updateEdgeingUi()
         }
         updateOverlayStatus()
-    }
-
-    private fun buildRemoteDetail(s: ControlSnapshot): String {
-        return when (s.remoteConn) {
-            ConnState.CONNECTED -> buildString {
-                append("已同步")
-                when (s.role) {
-                    "owner" -> append(" · 主人")
-                    "guest" -> append(" · 访客")
-                }
-                append(" · 在线端 ")
-                append(s.clients)
-                append("\n")
-                if (s.deviceReady) {
-                    append("设备：")
-                    append(s.deviceName ?: if (s.deviceMode == "simulate") "模拟设备" else "已连接")
-                    if (s.deviceMode == "simulate") append("（模拟）")
-                } else {
-                    append("设备：离线（电脑端尚未连接啵啵贝）")
-                }
-                if (s.audioActive) {
-                    append("\n声控主持：")
-                    append(s.audioBy ?: "—")
-                    if (s.audioMine) append("（本机）")
-                }
-                if (s.warning != null) append("\n⚠ 请按上方警告检查设备物理电源")
-            }
-            ConnState.CONNECTING -> s.statusText + "\n正在连接声控台服务器…"
-            else -> if (s.statusText.isBlank() || s.statusText == "未连接") "未连接。填写地址和令牌后点击连接。" else s.statusText
-        }
     }
 
     // ============================================================ 渲染：本机蓝牙卡

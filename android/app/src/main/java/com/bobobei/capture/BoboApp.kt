@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 
 enum class CaptureMode { SYSTEM, MIC }
 
-/** 控制通道：本机直连蓝牙（默认，独立运行）或远程中继（经现有 Python WebSocket 服务）。 */
+/** 控制通道：本机直连蓝牙（默认，独立运行）或手机联机。 */
 enum class ControlMode { LOCAL, REMOTE }
 
 data class CaptureUiState(
@@ -27,7 +27,7 @@ data class CaptureUiState(
     val message: String? = null,
 )
 
-/** 主界面 / 采集服务 / 悬浮窗共用的统一控制快照，屏蔽「直连蓝牙」与「远程中继」差异。 */
+/** 主界面 / 采集服务 / 悬浮窗共用的统一控制快照，屏蔽「直连蓝牙」与「手机联机」差异。 */
 data class ControlSnapshot(
     val mode: ControlMode = ControlMode.LOCAL,
     val linkLabel: String = "直连蓝牙",
@@ -60,6 +60,7 @@ class BoboApp : Application() {
     lateinit var traditionalConfig: TraditionalConfigStore
 
     /** 采集服务写入，主界面与悬浮窗读取。 */
+    val controlUiVisible = MutableStateFlow(false)
     val captureState = MutableStateFlow(CaptureUiState())
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -142,7 +143,7 @@ class BoboApp : Application() {
             val connected = s.conn == ConnState.CONNECTED
             ControlSnapshot(
                 mode = ControlMode.REMOTE,
-                linkLabel = "中继服务器",
+                linkLabel = "手机联机",
                 linkConnected = connected,
                 deviceReady = connected && s.deviceConnected,
                 levels = s.levels,

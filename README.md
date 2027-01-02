@@ -4,11 +4,13 @@
 
 **啵啵贝控制台**是一个面向 FUNF 繁野 啵啵贝 Pro 的社区开源控制项目。它把设备控制、声控交互、小游戏和测试工具放在同一个本地工作流里：默认由 Android App 直接通过 BLE 连接设备，不依赖云端账号或 Python 服务；同时保留电脑端远程中继模式和 Windows 虚拟外设，方便开发与验收。仓库同时包含原 Python 服务端与浏览器控制台（BoboBei Pro Studio），共同构成本项目的电脑端部分。
 
-> **[下载 Android v1.3.2](https://github.com/epiphanyovo-1/bobobei-console/raw/refs/heads/main/android/apk/BoboBei-Console-1.3.2-debug.apk)** · Android 10+ · versionCode 25 · debug 签名
+> **[下载 Android v1.4.1](https://github.com/epiphanyovo-1/bobobei-console/raw/refs/heads/main/android/apk/BoboBei-Console-1.4.1-debug.apk)** · Android 10+ · versionCode 27 · debug 签名
 >
-> 新增[剧本播放器与数据中心](android/README.md)，支持预设码、历史回放与本地备份。使用「心动模式」前请阅读提示。**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** [使用说明与测试范围](android/README.md#心动模式)
+> 新增[手机远程控制](docs/remote-141.png)与[联机拔河](docs/battle-141.png)。[玩法与自动惩罚设置](android/README-1.4.1.md) · [联机对战与剧本模式签名](docs/feature-signature.md)
 >
-> SHA-256 `3c391ed6dde5166b92e2d62c40358f2f79b7fd0de20777ecf288ec11aec86f4e`
+> 使用「心动模式」前请阅读提示。**高血压、心脑血管疾病以及其他基础病患者请勿使用此模式。** [使用说明与测试范围](android/README.md#心动模式)
+>
+> SHA-256 `74c384a6f54fb08363d5223fd59e3051af81dadefe2cf0bc8499e207902059c3`
 
 | 心动模式设置 | 运行界面（模拟心率） |
 | --- | --- |

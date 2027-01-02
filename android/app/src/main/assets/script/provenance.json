@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "project": "https://github.com/epiphanyovo-1/bobobei-console",
+  "version": "1.4.1",
+  "author": "epiphanyovo-1",
+  "module": "android-script",
+  "scope": "安卓剧本模式的阶段编辑、波形预览、播放和控制台集成。使用 AI 辅助开发。共享文件仅用于核验集成版本，不对无关功能、第三方库或用户内容主张署名。",
+  "certificateSha256": "350E152C2A4A506DEE25A2374769A049C5AF1A74B6AC88BADDAE514DDB0B4A30",
+  "signature": "RSA-3072 PKCS#1 v1.5 SHA-256",
+  "notice": "个人自签名，本机时间，无第三方时间戳。",
+  "localClockUtc": "2027-01-02T05:17:15.7549194Z",
+  "sha256": {
+    "android/app/src/main/java/com/bobobei/capture/ScriptEditor.kt": "D9495BC49877E5DC66E52389B36F0C34C7A24CEE48D32534E5DE70DAF4728BF4",
+    "android/app/src/main/java/com/bobobei/capture/MainActivity.kt": "48BA24D78517D5932A5ADDC0B86DEBFEECA09065781488191C54DCF1AC5C05DE"
+  }
+}

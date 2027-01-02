@@ -354,7 +354,7 @@ class OverlayController(
                 }
             )
             append(" · ")
-            append(if (connected) (if (state.mode == ControlMode.LOCAL) "直连蓝牙" else "服务器已同步") else "等待连接")
+            append(if (connected) (if (state.mode == ControlMode.LOCAL) "直连蓝牙" else "手机已联机") else "等待连接")
             if (state.audioActive) {
                 append(" · 主持：")
                 append(state.audioBy ?: "—")

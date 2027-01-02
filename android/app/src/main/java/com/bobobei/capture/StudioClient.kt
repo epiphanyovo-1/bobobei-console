@@ -50,301 +50,317 @@ data class ConnConfig(val rawUrl: String = "", val token: String = "", val name:
 sealed interface ServerEvent {
     data class Error(val code: String, val message: String) : ServerEvent
 }
+class StudioClient(context:Context) {
+    private val app=context as BoboApp
+    val state=MutableStateFlow(StudioState())
+    val events=MutableSharedFlow<ServerEvent>()
+    @Volatile private var session:Session?=null
+    val authorized get()=session?.allowed==true
+    val hosting get()=session?.link?.host==true
+    val invite get()=session?.link?.takeIf { it.host }?.code
+    private fun now()=android.os.SystemClock.elapsedRealtime()
 
-/**
- * 现有 Python 声控台服务的 WebSocket 客户端。
- * 握手：?token=...&name=...；协议见项目 README 的「HTTP / WebSocket 接口」。
- * 断线后自动重连；重连成功会拿到新的 client_id 与服务端全量状态。
- */
-class StudioClient(context: Context) {
-    companion object {
-        private const val TAG = "BoboClient"
-        private const val KEY_URL = "server_url"
-        private const val KEY_TOKEN = "token"
-        private const val KEY_NAME = "nickname"
+    @Synchronized fun connect(code:String, host:Boolean) {
+        if(session!=null) return
+        val link=try { PhoneLink(host,code) } catch(_:Exception) {
+            state.value=StudioState(statusText="邀请码格式不正确，请重新复制"); return
+        }
+        if(host && app.ble.state.value.conn!=BleConnState.READY) {
+            state.value=StudioState(statusText="请先直连本机蓝牙，再创建联机"); return
+        }
+        app.ble.stopAll()
+        if(!host) app.ble.disconnect()
+        val s=Session(link)
+        session=s
+        state.value=StudioState(ConnState.CONNECTING,"正在建立连接…",if(host) "被控方" else "控制方")
+        s.start()
     }
-
-    private val prefs = context.applicationContext.getSharedPreferences("studio_conn", Context.MODE_PRIVATE)
-    private val okhttp = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
-        .build()
-    private val handler = Handler(Looper.getMainLooper())
-
-    private val _state = MutableStateFlow(
-        StudioState(nickname = prefs.getString(KEY_NAME, "安卓采集端") ?: "安卓采集端")
-    )
-    val state: StateFlow<StudioState> = _state.asStateFlow()
-
-    private val _events = MutableSharedFlow<ServerEvent>(extraBufferCapacity = 64)
-    val events: SharedFlow<ServerEvent> = _events.asSharedFlow()
-
-    @Volatile
-    private var ws: WebSocket? = null
-    private var socketGeneration = 0
-    private var desired = false
-    private var attempt = 0
-    private var cfg: ConnConfig? = null
-
-    var savedConfig: ConnConfig = ConnConfig(
-        prefs.getString(KEY_URL, "") ?: "",
-        prefs.getString(KEY_TOKEN, "") ?: "",
-        prefs.getString(KEY_NAME, "安卓采集端") ?: "安卓采集端",
-    )
-        private set
-
-    private val reconnectRunnable = Runnable {
-        if (desired) openSocket()
+    @Synchronized fun disconnect(reason:String="联机已结束") {
+        val s=session ?: return
+        session=null
+        if(s.link.host) app.ble.stopAll()
+        s.close()
+        state.value=StudioState(statusText=reason)
     }
+    @Synchronized fun approve() {
+        val s=session ?: return
+        if(s.link.host && app.ble.state.value.conn==BleConnState.READY && s.peer!="-" && now()-s.last<4000) {
+            s.allowed=true
+            state.update { it.copy(statusText="受控中 · 正在同步",clients=2) }
+        }
+    }
+    @Synchronized fun emergencyStop() {
+        val s=session ?: return
+        if(s.link.host && s.allowed) s.lockOutput()
+    }
+    @Synchronized fun releaseStop() {
+        val s=session ?: return
+        if(s.link.host && s.allowed) s.unlockOutput()
+    }
+    val stopped get()=session?.emergency==true
+    val sessionToken get()=session?.localToken
 
-    fun connect(rawUrl: String, token: String, name: String): Boolean {
-        val cleanUrl = rawUrl.trim()
-        if (cleanUrl.isEmpty()) {
-            reportConfigError("请填写服务器地址")
+    // Keep only the most recent frame. Never replay a backlog after congestion.
+    @Synchronized private fun command(value:String, start:Boolean=false) {
+        val s=session ?: return
+        if(s.link.host || !state.value.deviceConnected) return
+        if(start) s.armed=true
+        if(!s.armed && !value.startsWith("Z")) return
+        if(value.startsWith("Z")) s.armed=false
+        s.queue.clear()
+        s.queue.offer(value)
+    }
+    fun beginManual()=command("M 0 0 0 0",true)
+    fun startAudio()=command("A 0 0 0 0",true)
+    fun sendAudioFrame(a:Int,b:Int,c:Int)=command("A $a $b $c 0")
+    fun manual(l:TraditionalLevels,ms:Long)=command("M ${l.suction} ${l.vibration} ${l.electric} ${ms.coerceIn(0,120)}")
+    fun stopAudio()=command("Z 0 0 0 0")
+    fun stopAll() { if(hosting) disconnect() else stopAudio() }
+
+    private inner class Session(val link:PhoneLink) {
+        val queue=java.util.concurrent.ArrayBlockingQueue<String>(1)
+        private val id=PhoneLink.token()
+        @Volatile var peer="-"
+        @Volatile var allowed=false
+        @Volatile var last=now()
+        @Volatile var echo=0L
+        @Volatile var paired=false
+        private var sequence=0L
+        private var action="Z"
+        private var lastFrame=0L
+        private var offsetFloor=Long.MIN_VALUE
+        private var calibratedAt=0L
+        private var electricUntil=0L
+        private var nextElectric=0L
+        private val started=now()
+        private val originalAddress=app.ble.state.value.address
+        private var lostAt=0L
+        private fun checkDevice(t:Long):Boolean {
+            if(!link.host) return true
+            val b=app.ble.state.value
+            if(b.conn==BleConnState.READY) {
+                if(b.address!=originalAddress) { disconnect("蓝牙设备已更换，请重新授权");return false }
+                if(lostAt!=0L && emergency) state.update { it.copy(statusText="蓝牙已重连 · 请确认设备状态后再解除急停") }
+                lostAt=0L
+                return true
+            }
+            if(lostAt==0L) {
+                lostAt=t
+                if(allowed) lockOutput()
+                state.update { it.copy(statusText="蓝牙断开，无法确认归零，请立即检查设备电源") }
+            }
+            if(t-lostAt>15000) disconnect("蓝牙未恢复，联机结束，请检查设备电源")
             return false
         }
-        var effectiveToken = token.trim()
-        if (effectiveToken.isEmpty()) {
-            effectiveToken = normalizedHttp(cleanUrl).toHttpUrlOrNull()?.queryParameter("token").orEmpty()
+        var armed=false
+        @Volatile private var transport=link
+        @Volatile private var paused=false
+        val localToken=PhoneLink.token()
+        @Volatile var emergency=false
+        fun lockOutput() {
+            emergency=true
+            app.ble.stopAll()
+            pause("已紧急停止")
+            state.update { it.copy(deviceMode="estop",statusText="已紧急停止 · 联机保留",levels=Levels()) }
+            queue.offer("H 0 0 0 0")
         }
-        if (effectiveToken.isEmpty()) {
-            reportConfigError("请填写访问令牌（主人或访客 token）")
-            return false
+        fun unlockOutput() {
+            if(!emergency || !checkDevice(now())) return
+            barrier=now()
+            emergency=false
+            state.update { it.copy(deviceMode=null,statusText="急停已解除 · 等待同步") }
+            queue.offer("H 0 0 0 0")
         }
-        val c = ConnConfig(cleanUrl, effectiveToken, name.trim().ifEmpty { "安卓采集端" })
-        if (buildWsUrl(c.rawUrl, c.token, c.name) == null) {
-            reportConfigError("服务器地址格式不正确")
-            return false
-        }
-        cfg = c
-        savedConfig = c
-        prefs.edit()
-            .putString(KEY_URL, c.rawUrl)
-            .putString(KEY_TOKEN, c.token)
-            .putString(KEY_NAME, c.name)
-            .apply()
-        desired = true
-        attempt = 0
-        handler.removeCallbacks(reconnectRunnable)
-        val old = ws
-        ws = null
-        try { old?.close(1000, "reconnect") } catch (_: Exception) { }
-        _state.update {
-            it.copy(
-                conn = ConnState.CONNECTING,
-                statusText = "连接中…",
-                nickname = c.name,
-                role = null,
-                clientId = null,
-            )
-        }
-        openSocket()
-        return true
-    }
+        private var barrier=0L
+        private var sent=0L
+        private var retryAt=0L
+        private var failures=0
+        private var openedAt=0L
 
-    fun disconnect() {
-        desired = false
-        handler.removeCallbacks(reconnectRunnable)
-        socketGeneration += 1
-        val old = ws
-        ws = null
-        try { old?.close(1000, "user") } catch (_: Exception) { }
-        _state.value = StudioState(nickname = savedConfig.name)
-    }
-
-    private fun reportConfigError(message: String) {
-        _state.update { it.copy(conn = ConnState.DISCONNECTED, statusText = message) }
-        _events.tryEmit(ServerEvent.Error("config", message))
-    }
-
-    private fun normalizedHttp(raw: String): String {
-        val s = raw.trim()
-        return when {
-            s.startsWith("wss://", ignoreCase = true) -> "https://" + s.substring(6)
-            s.startsWith("ws://", ignoreCase = true) -> "http://" + s.substring(5)
-            s.startsWith("http://", ignoreCase = true) || s.startsWith("https://", ignoreCase = true) -> s
-            else -> "http://$s"
+        // Preserve the peer identity and sequence numbers across transport changes.
+        // A fresh round trip and an explicit new start are required after a stop.
+        private fun pause(reason:String) {
+            if(paused) return
+            paused=true
+            barrier=now()
+            armed=false
+            queue.clear()
+            if(link.host) app.ble.stopAll()
+            action="Z"
+            electricUntil=0
+            state.update { it.copy(statusText=reason,levels=Levels(),deviceConnected=false,
+                audioActive=false,audioMine=false,audioBy=null) }
         }
-    }
-
-    private fun buildWsUrl(raw: String, token: String, name: String): String? {
-        val http = normalizedHttp(raw).toHttpUrlOrNull() ?: return null
-        // OkHttp 的 WebSocket 使用 http/https URL 发起 Upgrade；不能把 scheme 设成 ws/wss，
-        // 否则 HttpUrl.Builder 会抛 “unexpected scheme: ws”。
-        val path = if (http.encodedPath.isEmpty() || http.encodedPath == "/") "/ws" else http.encodedPath
-        val builder = http.newBuilder()
-            .encodedPath(path)
-            .query(null)
-            .fragment(null)
-        builder.addQueryParameter("token", token)
-        if (name.isNotBlank()) builder.addQueryParameter("name", name)
-        return builder.build().toString()
-    }
-
-    private fun openSocket() {
-        if (!desired) return
-        val c = cfg ?: return
-        val url = buildWsUrl(c.rawUrl, c.token, c.name)
-        if (url == null) {
-            dropConnection("服务器地址无效", schedule = false)
-            return
-        }
-        _state.update { it.copy(conn = ConnState.CONNECTING, statusText = "连接中…") }
-        val request = Request.Builder().url(url).build()
-        val generation = ++socketGeneration
-        val socket = okhttp.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (generation != socketGeneration) return
-                attempt = 0
-                _state.update { it.copy(conn = ConnState.CONNECTED, statusText = "已连接") }
+        fun close() {
+            val wire=transport
+            if(!paired || openedAt==0L) { wire.close(); return }
+            val goodbye="$id $peer ${++sent} ${now()} $echo X 0 0 0 0"
+            kotlin.concurrent.thread(isDaemon=true) {
+                runCatching { wire.send(goodbye) }
+                wire.close()
             }
-
-            override fun onMessage(webSocket: WebSocket, text: String) {
-                if (generation != socketGeneration) return
-                handleMessage(text)
-            }
-
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                if (generation != socketGeneration) return
-                try { webSocket.close(1000, null) } catch (_: Exception) { }
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (generation != socketGeneration) return
-                Log.i(TAG, "WebSocket closed: $code $reason")
-                dropConnection("连接已断开")
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (generation != socketGeneration) return
-                Log.w(TAG, "WebSocket failure", t)
-                dropConnection("连接失败：${t.message ?: t.javaClass.simpleName}")
-            }
-        })
-        ws = socket
-    }
-
-    private fun dropConnection(reason: String, schedule: Boolean = true) {
-        socketGeneration += 1
-        ws = null
-        val reconnect = schedule && desired && cfg != null
-        _state.update {
-            it.copy(
-                conn = if (reconnect) ConnState.CONNECTING else ConnState.DISCONNECTED,
-                statusText = if (reconnect) "连接断开，重连中…" else reason,
-                role = null,
-                clientId = null,
-                deviceConnected = false,
-                deviceName = null,
-                levels = Levels(),
-                audioActive = false,
-                audioClientId = null,
-                audioBy = null,
-                audioMine = false,
-            )
+            kotlin.concurrent.thread(isDaemon=true) { Thread.sleep(350); wire.close() }
         }
-        if (reconnect) {
-            attempt += 1
-            val delay = minOf(5000L, 1000L * (1L shl minOf(attempt, 3)))
-            handler.removeCallbacks(reconnectRunnable)
-            handler.postDelayed(reconnectRunnable, delay)
+        private fun retry(old:PhoneLink,reason:String)=synchronized(this@StudioClient) {
+            if(session!==this || transport!==old) return@synchronized
+            if(!link.net) { disconnect("局域网已断开，已停止输出"); return@synchronized }
+            old.close()
+            if(paired) pause("网络中断，已归零，正在重连…")
+            else state.update { it.copy(statusText="正在重试异地连接…") }
+            transport=PhoneLink(link.host,link.code)
+            openedAt=0
+            retryAt=now()+minOf(4000L,500L shl minOf(failures++,3))
+            Log.w("PhoneLink","retry: $reason")
+            val next=transport
+            kotlin.concurrent.thread(isDaemon=true) {
+                Thread.sleep((retryAt-now()).coerceAtLeast(1))
+                if(session===this && transport===next) open(next)
+            }
         }
-    }
-
-    private fun handleMessage(text: String) {
-        val root = try { JSONObject(text) } catch (_: Exception) { return }
-        when (root.optString("type")) {
-            "hello" -> {
-                val id = root.optString("client_id")
-                _state.update {
-                    it.copy(
-                        clientId = id,
-                        role = root.optString("role").takeIf { r -> r.isNotEmpty() },
-                        nickname = root.optString("name").takeIf { n -> n.isNotEmpty() } ?: it.nickname,
-                    )
+        fun start() {
+            kotlin.concurrent.thread(isDaemon=true) {
+                while(session===this) {
+                    synchronized(this@StudioClient) {
+                        if(session!==this) return@thread
+                        val t=now()
+                        checkDevice(t)
+                        when {
+                            !paired && t-started>120000 -> disconnect("配对超时，请重新创建邀请")
+                            paired && t-last>25000 -> disconnect("对方已离线超过 25 秒，已停止，请重新配对")
+                            link.host && action!="Z" && t-lastFrame>850 ->
+                                pause("控制帧超时，已归零，正在同步…")
+                            paired && t-last>4000 -> pause("心跳延迟，已归零，正在同步…")
+                        }
+                        if(session===this && paired && link.net && openedAt>0 && t-maxOf(last,openedAt)>6500)
+                            retry(transport,"heartbeat")
+                    }
+                    Thread.sleep(50)
                 }
-                root.optJSONObject("state")?.let { applyState(it) }
             }
-            "state" -> root.optJSONObject("state")?.let { applyState(it) }
-            "error" -> {
-                val code = root.optString("code", "error")
-                val message = root.optString("message", "服务器返回错误")
-                _state.update { it.copy(statusText = message) }
-                _events.tryEmit(ServerEvent.Error(code, message))
+            open(link)
+        }
+        private fun open(wire:PhoneLink) {
+            kotlin.concurrent.thread(isDaemon=true) {
+                try {
+                    wire.open()
+                    synchronized(this@StudioClient) {
+                        if(session!==this || transport!==wire) return@thread
+                        openedAt=now()
+                        if(!paired) state.update { it.copy(statusText=if(link.host) "等待控制方加入 · 邀请两分钟有效" else "等待被控方确认") }
+                    }
+                    kotlin.concurrent.thread(isDaemon=true) {
+                        try {
+                            while(session===this && transport===wire) read(wire,wire.receive())
+                        } catch(e:Exception) { retry(wire,e.javaClass.simpleName) }
+                    }
+                    while(session===this && transport===wire) {
+                        val cmd=queue.poll(220,TimeUnit.MILLISECONDS) ?: "H 0 0 0 0"
+                        val message=synchronized(this@StudioClient) {
+                            if(session!==this || transport!==wire) return@thread
+                            val b=app.ble.state.value
+                            val payload=when {
+                                link.host && emergency -> "E 0 0 0 0"
+                                link.host && paused -> "P 0 0 0 0"
+                                link.host -> with(b.levels) {
+                                    "${if(allowed) "Y" else "W"} $suction $vibration $electric ${if(b.audioActive) 1 else 0}"
+                                }
+                                paused -> "R 0 0 0 0"
+                                // Repeat idle zero so losing a single QoS 0 stop cannot leave output active.
+                                paired && !armed -> "Z 0 0 0 0"
+                                else -> cmd
+                            }
+                            "$id $peer ${++sent} ${now()} $echo $payload"
+                        }
+                        wire.send(message)
+                        if(link.net && !link.host) Thread.sleep(100)
+                    }
+                } catch(e:Exception) { retry(wire,e.javaClass.simpleName) }
             }
-            "ack", "pong" -> Unit
         }
-    }
-
-    private fun applyState(s: JSONObject) {
-        val lv = s.optJSONObject("levels")
-        val levels = Levels(
-            lv?.optInt("suction", 0) ?: 0,
-            lv?.optInt("vibration", 0) ?: 0,
-            lv?.optInt("electric", 0) ?: 0,
-        )
-        val caps = s.optJSONObject("audio_caps")
-        val audioCaps = AudioCaps(
-            caps?.optInt("suction", 100) ?: 100,
-            caps?.optInt("vibration", 100) ?: 100,
-            caps?.optInt("electric", 15) ?: 15,
-        )
-        val dev = s.optJSONObject("device")
-        val audio = s.optJSONObject("audio")
-        _state.update { cur ->
-            val active = audio?.optBoolean("active", false) ?: false
-            val aid = audio.nullableString("client_id")
-            cur.copy(
-                levels = levels,
-                audioCaps = audioCaps,
-                deviceConnected = dev?.optBoolean("connected", false) ?: false,
-                deviceMode = dev.nullableString("mode") ?: cur.deviceMode,
-                deviceName = dev.nullableString("name"),
-                warning = dev.nullableString("warning"),
-                audioActive = active,
-                audioClientId = aid,
-                audioBy = audio.nullableString("by"),
-                audioMine = active && aid != null && aid == cur.clientId,
-                clients = s.optInt("clients", cur.clients),
-            )
+        private fun read(wire:PhoneLink,message:String)=synchronized(this@StudioClient) {
+            if(session!==this || transport!==wire) return@synchronized
+            val f=message.split(' ')
+            require(f.size==10)
+            if(peer!="-" && peer!=f[0]) return@synchronized
+            if(f[1]!="-" && f[1]!=id) return@synchronized
+            if(f[2].toLong()<=sequence) return@synchronized
+            peer=f[0]; sequence=f[2].toLong(); echo=f[3].toLong()
+            val echoed=f[4].toLong()
+            val age=now()-echoed
+            if(f[1]!=id || age !in 0..4000) return@synchronized
+            failures=0
+            last=now()
+            val op=f[5]
+            if(op=="X") { disconnect("对方已结束联机，已停止输出"); return@synchronized }
+            // The peer sent this packet after receiving our echoed timestamp.
+            // Each sample therefore bounds the monotonic clock offset from below.
+            // Keep the tightest recent bound so a slow return path alone cannot
+            // make a freshly transmitted control frame appear stale.
+            val floor=echoed-echo
+            if(last-calibratedAt>30000 || floor>offsetFloor) {
+                offsetFloor=floor
+                calibratedAt=last
+            }
+            val frameAgeUpper=last-echo-offsetFloor+20
+            if(link.host && (op=="A" || op=="M") && minOf(age,frameAgeUpper) !in 0..1400) return@synchronized
+            // While latched, only heartbeat, sequence and disconnect processing is allowed.
+            if(link.host && emergency) return@synchronized
+            if(!link.host && op=="E") {
+                pause("对方已紧急停止")
+                state.update { it.copy(conn=ConnState.CONNECTED,deviceMode="estop",
+                    deviceConnected=false,statusText="对方已紧急停止 · 等待对方解除",levels=Levels()) }
+                return@synchronized
+            }
+            if(!link.host && op=="P") {
+                pause("对方已归零，正在同步…")
+                return@synchronized
+            }
+            if(paused) {
+                if(echoed<=barrier || op!=(if(link.host) "R" else "Y")) return@synchronized
+                paused=false
+            }
+            val l=Levels(f[6].toInt(),f[7].toInt(),f[8].toInt())
+            require(listOf(l.suction,l.vibration,l.electric).all { it in 0..100 })
+            if(link.host) {
+                if(!allowed) {
+                    state.update { it.copy(statusText="收到联机请求 · 允许后对方可控制吮吸、震动和微电流，控制台最高 100%。请确认对方身份",clients=1) }
+                    return@synchronized
+                }
+                val ble=app.ble
+                if(!checkDevice(last)) return@synchronized
+                if(op=="R" && action!="Z") { ble.stopAll(); action="Z" }
+                if(op!="H" && op!="R" && !(op=="Z" && action=="Z")) {
+                    lastFrame=last
+                    if(op!=action) {
+                        ble.stopAll()
+                        if(op=="A") ble.startAudio()
+                        if(op=="M") ble.snakeBegin()
+                        action=op
+                    }
+                    when(op) {
+                        "A" -> ble.sendAudioFrame(l.suction,l.vibration,l.electric)
+                        "M" -> {
+                            // Repeated frames may shorten, but never prolong, a pulse.
+                            val end=last+f[9].toLong().coerceIn(0,120)
+                            if(l.electric==0) electricUntil=0
+                            else if(last>=nextElectric && end>last) {
+                                electricUntil=end
+                                nextElectric=last+400
+                            }
+                            ble.presetOutput(TraditionalLevels(l.suction,l.vibration,l.electric),minOf(end,electricUntil))
+                        }
+                        "Z" -> ble.stopAll()
+                        else -> error("command")
+                    }
+                }
+                state.update { it.copy(conn=ConnState.CONNECTED,statusText="受控中 · 可随时紧急停止",levels=ble.state.value.levels) }
+            } else {
+                if(op!="Y") return@synchronized
+                val audio=f[9]=="1"
+                state.update { it.copy(conn=ConnState.CONNECTED,statusText="控制方 · 已连接，可使用声控和控制台",deviceMode=null,deviceConnected=true,
+                    levels=l,audioActive=audio,audioMine=audio,audioBy=if(audio) "本机" else null) }
+            }
+            paired=true
         }
-    }
-
-    private fun JSONObject?.nullableString(key: String): String? {
-        if (this == null) return null
-        if (!has(key) || isNull(key)) return null
-        return optString(key).takeIf { it.isNotEmpty() }
-    }
-
-    private fun send(obj: JSONObject): Boolean {
-        val socket = ws ?: return false
-        if (_state.value.conn != ConnState.CONNECTED) return false
-        return try {
-            socket.send(obj.toString())
-        } catch (e: Exception) {
-            Log.w(TAG, "send failed", e)
-            false
-        }
-    }
-
-    fun startAudio() {
-        send(JSONObject().put("type", "audio_start"))
-    }
-
-    fun stopAudio() {
-        send(JSONObject().put("type", "audio_stop"))
-    }
-
-    fun stopAll() {
-        send(JSONObject().put("type", "stop"))
-    }
-
-    fun sendAudioFrame(suction: Int, vibration: Int, electric: Int) {
-        val levels = JSONObject()
-            .put("suction", suction)
-            .put("vibration", vibration)
-            .put("electric", electric)
-        send(JSONObject().put("type", "audio_frame").put("levels", levels))
     }
 }

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "project": "https://github.com/epiphanyovo-1/bobobei-console",
+  "version": "1.4.1",
+  "author": "epiphanyovo-1",
+  "module": "android-battle",
+  "scope": "安卓联机拔河的对局、角色动画、邀请、通信及界面集成。使用 AI 辅助开发。共享文件仅用于核验集成版本，不对无关功能、第三方库或用户内容主张署名。",
+  "certificateSha256": "350E152C2A4A506DEE25A2374769A049C5AF1A74B6AC88BADDAE514DDB0B4A30",
+  "signature": "RSA-3072 PKCS#1 v1.5 SHA-256",
+  "notice": "个人自签名，本机时间，无第三方时间戳。",
+  "localClockUtc": "2027-01-02T05:17:15.5935344Z",
+  "sha256": {
+    "android/app/src/main/java/com/bobobei/capture/TugArena.kt": "BB96DE6C00198F278EB96F383BEAFEE0BC297910E122F6C115EBA2703F3C88D8",
+    "android/app/src/main/java/com/bobobei/capture/TugDialog.kt": "BF3F86E8F0FE54B4A2EA4D6E9C6FE2BE82166F74BC600268BA2DDB78D3A74BB9",
+    "android/app/src/main/java/com/bobobei/capture/TugRound.kt": "DBC175110522EAC0F112368437782C275EA6EEA4B10B51A694F3E216B20CC0FA",
+    "android/app/src/main/java/com/bobobei/capture/PhoneLink.kt": "A985B9A5EB342A16474A1517A2259FE0B18C167D96D2FC2809719C8F2928AC90",
+    "android/app/src/main/java/com/bobobei/capture/InviteQr.kt": "BAA6A7619D22A1F4273E5A93E566551D8F5847A8360FA847AA73CDEF92522B34",
+    "android/app/src/main/java/com/bobobei/capture/MainActivity.kt": "48BA24D78517D5932A5ADDC0B86DEBFEECA09065781488191C54DCF1AC5C05DE"
+  }
+}

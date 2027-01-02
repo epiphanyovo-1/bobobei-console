@@ -14,3 +14,14 @@ android/app/src/main/java/com/bobobei/capture/CapturePermissionActivity.kt text 
 android/app/src/main/java/com/bobobei/capture/OverlayController.kt text eol=lf
 android/app/src/main/assets/audio/provenance.json text eol=lf
 android/app/src/main/assets/audio/provenance.sig binary
+android/app/src/main/java/com/bobobei/capture/TugArena.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/TugDialog.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/TugRound.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/PhoneLink.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/InviteQr.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/MainActivity.kt text eol=lf
+android/app/src/main/java/com/bobobei/capture/ScriptEditor.kt text eol=lf
+android/app/src/main/assets/battle/provenance.json text eol=lf
+android/app/src/main/assets/battle/provenance.sig binary
+android/app/src/main/assets/script/provenance.json text eol=lf
+android/app/src/main/assets/script/provenance.sig binary

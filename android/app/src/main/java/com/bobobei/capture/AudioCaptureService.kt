@@ -136,11 +136,11 @@ class AudioCaptureService : Service() {
 
         val st = app.controlSnapshot.value
         if (!st.linkConnected) {
-            stopInternal(false, if (st.mode == ControlMode.LOCAL) "尚未连接啵啵贝蓝牙，请先在 App 内扫描并连接" else "尚未连接到声控台服务器，请先在 App 内连接")
+            stopInternal(false, if (st.mode == ControlMode.LOCAL) "尚未连接啵啵贝蓝牙，请先在 App 内扫描并连接" else "尚未连接到对方手机，请先在 App 内连接")
             return
         }
         if (!st.deviceReady) {
-            stopInternal(false, if (st.mode == ControlMode.LOCAL) "蓝牙设备尚未就绪，请重新连接啵啵贝" else "服务器端设备未连接，请先在电脑端连接啵啵贝")
+            stopInternal(false, if (st.mode == ControlMode.LOCAL) "蓝牙设备尚未就绪，请重新连接啵啵贝" else "请先作为控制方联机")
             return
         }
         if (st.audioActive && !st.audioMine) {
@@ -322,7 +322,7 @@ class AudioCaptureService : Service() {
                                 } else if (ble.audioActive) {
                                     app.ble.sendAudioFrame(lv.suction, lv.vibration, lv.electric)
                                 }
-                            } else if (app.client.state.value.audioMine) {
+                            } else if (captureControlMode == ControlMode.REMOTE && app.client.state.value.deviceConnected) {
                                 app.client.sendAudioFrame(lv.suction, lv.vibration, lv.electric)
                             }
                         }
@@ -352,8 +352,8 @@ class AudioCaptureService : Service() {
             stopInternal(false, "控制方式已切换，声控已停止")
             return
         }
-        if (!s.linkConnected) {
-            stopInternal(false, if (s.mode == ControlMode.LOCAL) "蓝牙连接已断开，声控已停止" else "与服务器的连接已断开，声控已停止")
+        if (!s.linkConnected || (s.mode==ControlMode.REMOTE && !s.deviceReady)) {
+            stopInternal(false, if (s.mode == ControlMode.LOCAL) "蓝牙连接已断开，声控已停止" else "与对方手机的连接已断开，声控已停止")
             return
         }
         if (s.audioActive && s.audioMine) leaseConfirmed = true
@@ -402,7 +402,7 @@ class AudioCaptureService : Service() {
         try { ctl?.hide() } catch (_: Exception) { }
 
         val snap = app.controlSnapshot.value
-        val shouldStop = sendStop && audioStartSent && snap.audioMine && snap.mode == captureControlMode
+        val shouldStop = sendStop && audioStartSent && (snap.audioMine || captureControlMode==ControlMode.REMOTE) && snap.mode == captureControlMode
         if (shouldStop) {
             if (captureControlMode == ControlMode.LOCAL) app.ble.stopAudio() else app.client.stopAudio()
         }
@@ -432,7 +432,7 @@ class AudioCaptureService : Service() {
             try { overlay?.hide() } catch (_: Exception) { }
             overlay = null
             val snap = app.controlSnapshot.value
-            if (audioStartSent && snap.audioMine && snap.mode == captureControlMode) {
+            if (audioStartSent && (snap.audioMine || captureControlMode==ControlMode.REMOTE) && snap.mode == captureControlMode) {
                 try {
                     if (captureControlMode == ControlMode.LOCAL) app.ble.stopAudio() else app.client.stopAudio()
                 } catch (_: Exception) { }
