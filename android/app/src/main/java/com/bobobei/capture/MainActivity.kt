@@ -94,22 +94,23 @@ class MainActivity : AppCompatActivity() {
     private lateinit var app: BoboApp
     private val client get() = app.client
     private val scanTug = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
-        result.contents?.let { tug?.receiveCode(it) }
+        result.contents?.let { if(pulse?.isShowing==true) pulse?.receiveCode(it) else tug?.receiveCode(it) }
     }
     private val pickTug = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val card=pulse?.takeIf { it.isShowing }
         val dialog=tug
-        if(uri!=null && dialog!=null) lifecycleScope.launch {
+        if(uri!=null && (dialog!=null || card!=null)) lifecycleScope.launch {
             val raw=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { InviteQr.read(contentResolver,uri) }.getOrNull()
             }
-            if(dialog===tug) dialog.receiveCode(raw)
+            if(card!=null) card.receiveCode(raw) else if(dialog===tug) dialog?.receiveCode(raw)
         }
     }
     private val tugCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if(!granted) toast("相机权限未开启，可用相册识别或粘贴邀请")
-        else if(tug?.isShowing==true) scanTug.launch(com.journeyapps.barcodescanner.ScanOptions()
+        else if(tug?.isShowing==true || pulse?.isShowing==true) scanTug.launch(com.journeyapps.barcodescanner.ScanOptions()
             .setDesiredBarcodeFormats("QR_CODE").setBeepEnabled(false).setOrientationLocked(false)
-            .setPrompt("请扫描好友的拔河房间二维码"))
+            .setPrompt("请扫描好友的对战房间二维码"))
     }
     fun readTugInvite(photo:Boolean) {
         if(photo) pickTug.launch("image/*")
@@ -570,6 +571,18 @@ class MainActivity : AppCompatActivity() {
             "0"
         }
         updateStatus.text = "当前版本 v$currentVersion · 启动时自动检查更新（GitHub Releases）"
+        findViewById<View>(R.id.linkEvents).setOnClickListener {
+            val rows=TextView(this).apply {
+                text=LinkEvents.recent(this@MainActivity)
+                setTextIsSelectable(true)
+                setPadding(dp(20),dp(8),dp(20),dp(12))
+                setTextColor(getColor(R.color.text))
+                setLineSpacing(dp(4).toFloat(),1f)
+            }
+            MaterialAlertDialogBuilder(this).setTitle("连接诊断 · 最近 60 条")
+                .setView(android.widget.ScrollView(this).apply { addView(rows) })
+                .setPositiveButton("关闭",null).show()
+        }
         btnCheckUpdate.setOnClickListener { updater.checkForUpdate(silent = false) }
         if (savedInstanceState == null) updater.checkForUpdate(silent = true)
 
@@ -687,8 +700,10 @@ class MainActivity : AppCompatActivity() {
 
     private var heartDialog: HeartDialog? = null
 
+    private var pulse:PulseDialog?=null
     private var tug:TugDialog?=null
     override fun onPause() {
+        pulse?.background()
         tug?.background()
         heartDialog?.dismiss()
         heartDialog = null
@@ -3654,6 +3669,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }.show()
         }
+        findViewById<View>(R.id.btnPulse).setOnClickListener {
+            pulse = PulseDialog(this,app) {
+                !traditionalActive && !edgeingActive && !gameActive && !snakeActive &&
+                !match3Active && !flapActive && !jumpActive && penaltyRemainingSeconds()==0L &&
+                !app.captureState.value.running && !app.captureState.value.starting &&
+                client.state.value.conn==ConnState.DISCONNECTED && app.controlMode.value==ControlMode.LOCAL
+            }.also { it.show() }
+        }
         findViewById<View>(R.id.btnTug).setOnClickListener {
             tug = TugDialog(this,app) {
                 !traditionalActive && !edgeingActive && !gameActive && !snakeActive &&
@@ -3682,7 +3705,7 @@ class MainActivity : AppCompatActivity() {
         btnBleDisconnect.setOnClickListener {
             if (traditionalActive) stopTraditional("正在断开蓝牙，控制台已归零")
             if (edgeingActive) stopEdgeing("正在断开蓝牙，寸止模式已归零")
-            if (app.ble.state.value.conn != BleConnState.DISCONNECTED) app.ble.disconnect()
+            app.ble.disconnect()
         }
 
         fun host(lan:Boolean) {
@@ -4129,7 +4152,7 @@ class MainActivity : AppCompatActivity() {
             if (navBatteryText.currentTextColor != batteryColor) navBatteryText.setTextColor(batteryColor)
             if (::navBatteryIcon.isInitialized) navBatteryIcon.imageTintList = ColorStateList.valueOf(batteryColor)
         }
-        val showScan = b.conn == BleConnState.DISCONNECTED
+        val showScan = b.conn == BleConnState.DISCONNECTED && !b.recovering
         btnBleScan.visibility = if (showScan) View.VISIBLE else View.GONE
         btnBleDisconnect.visibility = if (showScan) View.GONE else View.VISIBLE
         if (showScan) {
@@ -4139,15 +4162,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             btnBleDisconnect.isEnabled = true
             btnBleDisconnect.alpha = 1f
-            btnBleDisconnect.text = if (b.conn == BleConnState.CONNECTING) "取消连接" else "归零并断开"
+            btnBleDisconnect.text = if(b.recovering) "取消自动重连" else if (b.conn == BleConnState.CONNECTING) "取消连接" else "归零并断开"
         }
         // 扫描结果列表（只在内容变化时重建，避免音频刷新引起列表闪动）
         // 不把 RSSI 纳入签名：设备很多时只刷新条目集合/顺序，避免 250ms 一次整表重建造成闪动
-        val signature = b.conn.name + "|" + b.scanning + "|" + b.devices.joinToString(";") { "${it.address}:${it.name}:${it.likely}" }
+        val signature = b.conn.name + "|" + b.recovering + "|" + b.scanning + "|" + b.devices.joinToString(";") { "${it.address}:${it.name}:${it.likely}" }
         if (signature == scanListSignature) return
         scanListSignature = signature
         scanList.removeAllViews()
-        if (b.conn != BleConnState.DISCONNECTED) return
+        if (b.conn != BleConnState.DISCONNECTED || b.recovering) return
         if (b.devices.isEmpty() && b.scanning) {
             scanList.addView(makeScanInfo("正在扫描附近蓝牙设备（约 8 秒）…"))
             return

@@ -205,6 +205,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="检查更新" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/linkEvents"
+                style="@style/BoboButton.Ghost"
+                android:layout_marginTop="8dp"
+                android:text="连接诊断 · 最近记录" />
 
             <TextView
                 android:id="@+id/updateStatus"
@@ -1253,6 +1258,11 @@
                         style="@style/BoboButton.Ghost"
                         android:layout_marginTop="12dp"
                         android:text="猫狗拔河 · 异地双人" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPulse"
+                        style="@style/BoboButton.Ghost"
+                        android:layout_marginTop="8dp"
+                        android:text="脉冲对决 · 双人卡牌" />
                 </LinearLayout>
                 <LinearLayout style="@style/Card">
                     <TextView style="@style/CardTitle" android:text="单人游戏" />

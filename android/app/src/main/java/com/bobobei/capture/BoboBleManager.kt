@@ -42,6 +42,7 @@ data class BleState(
     val supported: Boolean = true,
     val adapterEnabled: Boolean = false,
     val scanning: Boolean = false,
+    val recovering: Boolean = false,
     val devices: List<BleDeviceInfo> = emptyList(),
     val conn: BleConnState = BleConnState.DISCONNECTED,
     val statusText: String = "未连接",
@@ -133,6 +134,7 @@ class BoboBleManager(context: Context) {
     }
 
     private val appContext = context.applicationContext
+    private fun trace(event:String)=LinkEvents.add(appContext,"蓝牙 · $event")
     private val btManager = appContext.getSystemService(BluetoothManager::class.java)
     private val handlerThread = HandlerThread("bobo-ble").apply { start() }
     private val handler = Handler(handlerThread.looper)
@@ -234,13 +236,13 @@ class BoboBleManager(context: Context) {
         }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-            handler.post { handleNotificationLocked(characteristic, value) }
+            handler.post { if(g===gatt) handleNotificationLocked(characteristic, value) }
         }
 
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            val value = characteristic.value ?: return
-            handler.post { handleNotificationLocked(characteristic, value) }
+            val value = characteristic.value?.clone() ?: return
+            handler.post { if(g===gatt) handleNotificationLocked(characteristic, value) }
         }
     }
 
@@ -335,6 +337,7 @@ class BoboBleManager(context: Context) {
     }
 
     private var pumpScheduled = false
+    private var retryAfter=0L
     private var lastWriteStartMs = 0L
     private val pumpRunnable = Runnable {
         pumpScheduled = false
@@ -345,7 +348,8 @@ class BoboBleManager(context: Context) {
         val addr = reconnectTargetAddress ?: return@Runnable
         val adapter = adapterOrNull()
         if (adapter == null || !adapter.isEnabled || !hasConnectPermission(appContext)) {
-            reconnectInProgress = false
+            cancelAutoReconnectLocked()
+            updateState { it.copy(recovering=false) }
             return@Runnable
         }
         reconnectInProgress = true
@@ -413,7 +417,7 @@ class BoboBleManager(context: Context) {
      * 规则书允许电流在 0..100 独立标定，因此本入口不对电流做 15 封顶；仅吸收异常值。
      */
     fun snakeBegin() = handler.post {
-        if (_state.value.conn != BleConnState.READY || audioActive) return@post
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY || audioActive) return@post
         cancelManualTimersLocked()
         manualActive = true
         manualDeadline = Long.MAX_VALUE
@@ -461,6 +465,10 @@ class BoboBleManager(context: Context) {
         val adapter = adapterOrNull()
         val enabled = adapter?.isEnabled == true
         updateState { it.copy(supported = adapter != null, adapterEnabled = enabled) }
+        if (!enabled && _state.value.recovering) {
+            cancelAutoReconnectLocked()
+            updateState { it.copy(recovering=false) }
+        }
         if (!enabled && _state.value.conn != BleConnState.DISCONNECTED) {
             val wasReady = _state.value.conn == BleConnState.READY
             loseLinkLocked(
@@ -613,7 +621,8 @@ class BoboBleManager(context: Context) {
             reconnectTargetName = lastConnectedName.ifEmpty { pendingDeviceName.ifEmpty { "蓝牙设备" } }
         }
         if (autoReconnectAttempts >= AUTO_RECONNECT_MAX) {
-            updateState { it.copy(statusText = "自动重连失败（已尝试 $AUTO_RECONNECT_MAX 次），请检查设备后手动重新连接") }
+            updateState { it.copy(recovering=false,statusText = "重连已尝试 $AUTO_RECONNECT_MAX 次，请检查设备并重新扫描，蓝牙地址可能已变化") }
+            trace("重连次数用尽，请重新扫描并核对设备")
             Log.w(TAG, "auto reconnect gave up after $AUTO_RECONNECT_MAX attempts")
             return
         }
@@ -622,8 +631,9 @@ class BoboBleManager(context: Context) {
         handler.removeCallbacks(autoReconnectRunnable)
         handler.postDelayed(autoReconnectRunnable, delay)
         updateState {
-            it.copy(statusText = "连接中断，${delay}ms 后自动重连并归零（${autoReconnectAttempts}/$AUTO_RECONNECT_MAX）…")
+            it.copy(recovering=true,statusText = "连接中断，${delay}ms 后自动重连并归零（${autoReconnectAttempts}/$AUTO_RECONNECT_MAX）…")
         }
+        trace("重连 $autoReconnectAttempts/$AUTO_RECONNECT_MAX · 等待 ${delay}ms")
         Log.i(TAG, "auto reconnect scheduled attempt=$autoReconnectAttempts delay=$delay target=$addr")
     }
 
@@ -649,22 +659,27 @@ class BoboBleManager(context: Context) {
         reconnectTargetAddress = address
         reconnectTargetName = name
         openConnectionLocked(address, name, fromAuto = false)
+        if(_state.value.conn==BleConnState.CONNECTING || _state.value.recovering) {
+            try {
+                appContext.startForegroundService(android.content.Intent(appContext,BleLinkService::class.java))
+            } catch(e:Exception) { trace("无法启动后台维护 · "+e.javaClass.simpleName) }
+        }
     }
 
     private fun openConnectionLocked(address: String, name: String, fromAuto: Boolean) {
         if (!hasConnectPermission(appContext)) {
-            if (fromAuto) reconnectInProgress = false
+            if (fromAuto) { cancelAutoReconnectLocked(); updateState { it.copy(recovering=false) } }
             updateState { it.copy(statusText = "缺少附近设备/蓝牙连接权限") }
             return
         }
         val adapter = adapterOrNull()
         if (adapter == null) {
-            if (fromAuto) reconnectInProgress = false
+            if (fromAuto) { cancelAutoReconnectLocked(); updateState { it.copy(recovering=false) } }
             updateState { it.copy(supported = false, statusText = "这台设备不支持蓝牙") }
             return
         }
         if (!adapter.isEnabled) {
-            if (fromAuto) reconnectInProgress = false
+            if (fromAuto) { cancelAutoReconnectLocked(); updateState { it.copy(recovering=false) } }
             updateState { it.copy(adapterEnabled = false, statusText = "请先打开系统蓝牙") }
             return
         }
@@ -687,7 +702,7 @@ class BoboBleManager(context: Context) {
         handler.removeCallbacks(disconnectTimeoutRunnable)
         updateState {
             it.copy(
-                conn = BleConnState.CONNECTING,
+                conn = BleConnState.CONNECTING, recovering=fromAuto,
                 statusText = if (fromAuto) {
                     "正在自动重连 $name…（${autoReconnectAttempts}/$AUTO_RECONNECT_MAX）"
                 } else {
@@ -718,7 +733,9 @@ class BoboBleManager(context: Context) {
 
     private fun handleConnectionStateLocked(g: BluetoothGatt, status: Int, newState: Int) {
         if (g !== gatt) return
+        if(newState==BluetoothProfile.STATE_DISCONNECTED) trace("GATT 断开 · 状态 $status · "+_state.value.conn)
         if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+            if(_state.value.conn!=BleConnState.CONNECTING) return
             handler.removeCallbacks(connectTimeoutRunnable)
             updateState { it.copy(statusText = "已连接，正在发现服务…") }
             handler.removeCallbacks(initTimeoutRunnable)
@@ -741,7 +758,7 @@ class BoboBleManager(context: Context) {
                     warning = "蓝牙链路意外断开。设备可能仍在运行，请立即用机身按键关机检查，然后重新连接。",
                 )
                 BleConnState.CONNECTING -> connectFailedLocked(
-                    if (manualDisconnectRequested) "已取消连接" else "蓝牙连接失败或被设备拒绝（状态 $status）。请确认选择的是可连接的啵啵贝设备",
+                    if (manualDisconnectRequested) "已取消连接" else "连接未建立（GATT $status），请检查设备与距离",
                     retryable = !manualDisconnectRequested,
                 )
                 BleConnState.DISCONNECTED -> closeGattLocked()
@@ -755,7 +772,7 @@ class BoboBleManager(context: Context) {
         if (g !== gatt) return
         if (_state.value.conn != BleConnState.CONNECTING) return
         if (status != BluetoothGatt.GATT_SUCCESS) {
-            connectFailedLocked("GATT 服务发现失败（状态 $status）")
+            connectFailedLocked("GATT 服务发现失败（状态 $status）",retryable=true)
             return
         }
         val service = try { g.getService(SERVICE_UUID) } catch (e: SecurityException) { null }
@@ -942,7 +959,8 @@ class BoboBleManager(context: Context) {
 
     private fun connectFailedLocked(reason: String, retryable: Boolean = false) {
         Log.w(TAG, "connect failed: $reason")
-        val wasAutoAttempt = reconnectInProgress
+        trace(reason.substringBefore("：").take(50))
+        val canRetry = retryable && !manualDisconnectRequested && reconnectTargetAddress!=null
         handler.removeCallbacks(connectTimeoutRunnable)
         handler.removeCallbacks(initTimeoutRunnable)
         handler.removeCallbacks(writeTimeoutRunnable)
@@ -956,7 +974,7 @@ class BoboBleManager(context: Context) {
         clearEngineLocked()
         updateState {
             it.copy(
-                conn = BleConnState.DISCONNECTED,
+                conn = BleConnState.DISCONNECTED, recovering=false,
                 statusText = reason,
                 // 连接失败时保留上一次尚未解除的断链警告；成功归零进入 READY 时才清除
                 warning = it.warning,
@@ -967,16 +985,13 @@ class BoboBleManager(context: Context) {
                 batteryPercent = null,
             )
         }
-        if (wasAutoAttempt) {
-            reconnectInProgress = false
-            if (retryable && !manualDisconnectRequested) {
-                scheduleAutoReconnectLocked()
-            }
-        }
+        reconnectInProgress=false
+        if(canRetry) scheduleAutoReconnectLocked()
     }
 
     /** 链路在 READY 状态下断开 / 写入失败：停止一切，给出「设备可能仍在运行」的警告。 */
     private fun loseLinkLocked(statusText: String, warning: String?) {
+        trace(if(statusText=="蓝牙连接异常") warning.orEmpty().substringBefore("。") else statusText)
         Log.w(TAG, "link lost: $statusText / $warning")
         val oldState = _state.value
         val oldAddress = oldState.address
@@ -1000,7 +1015,7 @@ class BoboBleManager(context: Context) {
         clearEngineLocked()
         updateState {
             it.copy(
-                conn = BleConnState.DISCONNECTED,
+                conn = BleConnState.DISCONNECTED, recovering=false,
                 statusText = statusText,
                 warning = warning,
                 levels = Levels(),
@@ -1041,6 +1056,10 @@ class BoboBleManager(context: Context) {
         handler.postDelayed(pumpRunnable, delayMs.coerceAtLeast(1L))
     }
 
+    private fun scheduleRetryLocked(delay:Long) {
+        retryAfter=SystemClock.elapsedRealtime()+delay
+        schedulePumpLocked(delay)
+    }
     private fun writeFailLimit(): Int {
         val critical = pendingInit || pendingDisconnect
         return if (critical) 3 else RUNTIME_FAIL_LIMIT
@@ -1060,6 +1079,11 @@ class BoboBleManager(context: Context) {
         // 订阅状态通知（写 CCCD）是独立 GATT 操作，期间暂停控制写入，避免 Android 返回栈忙。
         if (notifySubscribeInFlight) return
         val now = SystemClock.elapsedRealtime()
+        // New control frames must not bypass a busy-stack delay. Zeroing takes priority.
+        if(now<retryAfter && !pendingDisconnect && (pendingInit || desired.any { it!=0 })) {
+            if(!pumpScheduled) schedulePumpLocked(retryAfter-now)
+            return
+        }
         if (lastWriteStartMs > 0L) {
             val since = now - lastWriteStartMs
             if (since in 0 until MIN_WRITE_INTERVAL_MS) {
@@ -1117,9 +1141,9 @@ class BoboBleManager(context: Context) {
                     }
                     return
                 }
-                schedulePumpLocked(writeRetryDelayMs(failCount))
+                scheduleRetryLocked(writeRetryDelayMs(failCount))
             } else {
-                schedulePumpLocked(35L)
+                scheduleRetryLocked(35L)
             }
             return
         }
@@ -1129,11 +1153,12 @@ class BoboBleManager(context: Context) {
     }
 
     private fun handleCharacteristicWriteLocked(g: BluetoothGatt, ch: BluetoothGattCharacteristic, status: Int) {
-        if (g !== gatt) return
+        if (g !== gatt || ch.uuid!=WRITE_UUID) return
         if (inFlight < 0) return
         handler.removeCallbacks(writeTimeoutRunnable)
         val motor = inFlight
         if (status == BluetoothGatt.GATT_SUCCESS) {
+            retryAfter=0L
             applied[motor] = inFlightLevel
             if (inFlightTriedFallback) writeType = inFlightType // 另一种写入方式有效，之后沿用
             failCount = 0
@@ -1149,7 +1174,10 @@ class BoboBleManager(context: Context) {
         if (inFlight < 0) return
         handler.removeCallbacks(writeTimeoutRunnable)
         // 先尝试另一种写入方式（带响应 <-> 无响应）一次
-        if (!inFlightTriedFallback) {
+        val fallbackProperty=if(inFlightType==BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE else BluetoothGattCharacteristic.PROPERTY_WRITE
+        if (!inFlightTriedFallback && desired[motor]==inFlightLevel &&
+            ((writeChar?.properties ?: 0) and fallbackProperty)!=0) {
             val alt = if (inFlightType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) {
                 BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
             } else {
@@ -1163,7 +1191,7 @@ class BoboBleManager(context: Context) {
                 inFlightType = alt
                 val ok = try { writeCharValue(g, ch, frame, alt) } catch (e: Exception) { false }
                 if (ok) {
-            handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
+                    handler.postDelayed(writeTimeoutRunnable, WRITE_TIMEOUT_MS)
                     return
                 }
             }
@@ -1186,7 +1214,7 @@ class BoboBleManager(context: Context) {
             }
             return
         }
-        schedulePumpLocked(writeRetryDelayMs(failCount))
+        scheduleRetryLocked(writeRetryDelayMs(failCount))
     }
 
     private fun onQueueDrainedLocked() {
@@ -1207,7 +1235,7 @@ class BoboBleManager(context: Context) {
             startTimersLocked()
             updateState {
                 it.copy(
-                    conn = BleConnState.READY,
+                    conn = BleConnState.READY, recovering=false,
                     statusText = if (wasAutoReconnect) "已自动重连并归零" else "已连接并已归零",
                     deviceName = it.deviceName ?: pendingDeviceName,
                     warning = null,
@@ -1216,6 +1244,7 @@ class BoboBleManager(context: Context) {
                     batteryPercent = null,
                 )
             }
+            trace(if(wasAutoReconnect) "已重连并归零" else "已连接并归零")
             Log.i(TAG, "BLE ready: ${pendingDeviceName} (${_state.value.address})" + if (wasAutoReconnect) " after auto reconnect" else "")
             if (notifyChar != null && !notifyReady) beginNotifySubscribeLocked()
             return
@@ -1231,7 +1260,7 @@ class BoboBleManager(context: Context) {
             leaseDeadline = 0L
             updateState {
                 it.copy(
-                    conn = BleConnState.DISCONNECTED,
+                    conn = BleConnState.DISCONNECTED, recovering=false,
                     statusText = "已断开（已归零）",
                     warning = null,
                     levels = Levels(),
@@ -1247,6 +1276,7 @@ class BoboBleManager(context: Context) {
 
     // ================================================================ 断开
     private fun disconnectLocked() {
+        if(_state.value.conn!=BleConnState.DISCONNECTED || _state.value.recovering) trace("主动断开或取消")
         val hadAutoReconnect = reconnectInProgress || autoReconnectAttempts > 0
         manualDisconnectRequested = true
         cancelAutoReconnectLocked()
@@ -1257,6 +1287,7 @@ class BoboBleManager(context: Context) {
                 handler.removeCallbacks(disconnectTimeoutRunnable)
                 audioActive = false
                 leaseDeadline = 0L
+                cancelManualTimersLocked()
                 pendingDisconnect = true
                 failCount = 0
                 busyRetries = 0
@@ -1270,7 +1301,7 @@ class BoboBleManager(context: Context) {
             }
             BleConnState.DISCONNECTED -> {
                 if (hadAutoReconnect) {
-                    updateState { it.copy(statusText = "已取消自动重连；请检查设备后手动重新连接") }
+                    updateState { it.copy(recovering=false,statusText = "已取消自动重连；请检查设备后手动重新连接") }
                 }
             }
         }
@@ -1290,6 +1321,7 @@ class BoboBleManager(context: Context) {
         handler.removeCallbacks(writeTimeoutRunnable)
         handler.removeCallbacks(pumpRunnable)
         pumpScheduled = false
+        retryAfter=0L
         lastWriteStartMs = 0L
         if (g != null) {
             try { g.disconnect() } catch (_: Exception) { }
@@ -1312,6 +1344,7 @@ class BoboBleManager(context: Context) {
         handler.removeCallbacks(pumpRunnable)
         handler.removeCallbacks(writeTimeoutRunnable)
         pumpScheduled = false
+        retryAfter=0L
         lastWriteStartMs = 0L
     }
 
@@ -1328,7 +1361,7 @@ class BoboBleManager(context: Context) {
 
     // ================================================================ 声控 / 归零
     private fun startAudioLocked() {
-        if (_state.value.conn != BleConnState.READY) return
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY) return
         cancelManualTimersLocked()
         val now = SystemClock.elapsedRealtime()
         audioActive = true
@@ -1362,7 +1395,6 @@ class BoboBleManager(context: Context) {
 
     private fun stopAudioLocked() {
         cancelManualTimersLocked()
-        val now = SystemClock.elapsedRealtime()
         audioActive = false
         leaseDeadline = 0L
         for (m in 0..2) {
@@ -1378,8 +1410,15 @@ class BoboBleManager(context: Context) {
     }
 
     // ================================================================ 小游戏短触发
+    private fun setOutputLocked(s:Int,v:Int,e:Int) {
+        // Retain pending stop/init/keepalive writes. Unchanged channels need no duplicate frame.
+        if(desired[0]!=s){ desired[0]=s; dirty[0]=true }
+        if(desired[1]!=v){ desired[1]=v; dirty[1]=true }
+        if(desired[2]!=e){ desired[2]=e; dirty[2]=true }
+    }
+
     private fun gamePulseLocked(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
-        if (_state.value.conn != BleConnState.READY || audioActive) return
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY || audioActive) return
         val dur = durationMs.coerceIn(40L, GAME_MAX_DURATION_MS)
         cancelManualTimersLocked()
         val now = SystemClock.elapsedRealtime()
@@ -1387,10 +1426,7 @@ class BoboBleManager(context: Context) {
         manualElectricRepeating = false
         manualElectricLevel = 0
         manualDeadline = now + dur
-        desired[0] = suction
-        desired[1] = vibration
-        desired[2] = electric
-        for (m in 0..2) dirty[m] = true
+        setOutputLocked(suction,vibration,electric)
         updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
         handler.postDelayed(manualReleaseRunnable, dur)
         if (desired[2] > 0 && dur > GAME_ELECTRIC_PULSE_MS) {
@@ -1400,7 +1436,7 @@ class BoboBleManager(context: Context) {
     }
 
     private fun gamePenaltyLocked(suction: Int, vibration: Int, electric: Int, durationMs: Long) {
-        if (_state.value.conn != BleConnState.READY || audioActive) return
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY || audioActive) return
         val dur = durationMs.coerceIn(40L, GAME_MAX_DURATION_MS)
         cancelManualTimersLocked()
         val now = SystemClock.elapsedRealtime()
@@ -1408,10 +1444,7 @@ class BoboBleManager(context: Context) {
         manualElectricRepeating = electric > 0
         manualElectricLevel = electric
         manualDeadline = now + dur
-        desired[0] = suction
-        desired[1] = vibration
-        desired[2] = electric
-        for (m in 0..2) dirty[m] = true
+        setOutputLocked(suction,vibration,electric)
         updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
         handler.postDelayed(manualReleaseRunnable, dur)
         if (electric > 0) handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
@@ -1419,32 +1452,26 @@ class BoboBleManager(context: Context) {
     }
 
     private fun gameHoldLocked(suction: Int, vibration: Int, electric: Int) {
-        if (_state.value.conn != BleConnState.READY || audioActive) return
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY || audioActive) return
         cancelManualTimersLocked()
         manualActive = true
         manualElectricRepeating = electric > 0
         manualElectricLevel = electric
         manualDeadline = Long.MAX_VALUE // 持续保持，直到下一次命中/失败/停止
-        desired[0] = suction
-        desired[1] = vibration
-        desired[2] = electric
-        for (m in 0..2) dirty[m] = true
+        setOutputLocked(suction,vibration,electric)
         updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
         if (electric > 0) handler.postDelayed(manualElectricOffRunnable, GAME_ELECTRIC_PULSE_MS)
         pumpLocked()
     }
 
     private fun snakeOutputLocked(suction: Int, vibration: Int, electric: Int) {
-        if (_state.value.conn != BleConnState.READY || audioActive) return
+        if (pendingDisconnect || _state.value.conn != BleConnState.READY || audioActive) return
         cancelManualTimersLocked()
         manualActive = true
         manualElectricRepeating = false
         manualElectricLevel = 0
         manualDeadline = Long.MAX_VALUE
-        desired[0] = suction
-        desired[1] = vibration
-        desired[2] = electric
-        for (m in 0..2) dirty[m] = true
+        setOutputLocked(suction,vibration,electric)
         updateState { it.copy(levels = Levels(desired[0], desired[1], desired[2])) }
         pumpLocked()
     }

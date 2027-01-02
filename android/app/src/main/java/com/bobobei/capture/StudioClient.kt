@@ -52,6 +52,7 @@ sealed interface ServerEvent {
 }
 class StudioClient(context:Context) {
     private val app=context as BoboApp
+    private fun trace(event:String)=LinkEvents.add(app,"远程 · $event")
     val state=MutableStateFlow(StudioState())
     val events=MutableSharedFlow<ServerEvent>()
     @Volatile private var session:Session?=null
@@ -72,11 +73,13 @@ class StudioClient(context:Context) {
         if(!host) app.ble.disconnect()
         val s=Session(link)
         session=s
+        trace((if(link.net) "异地" else "局域网")+(if(host) " · 创建" else " · 加入"))
         state.value=StudioState(ConnState.CONNECTING,"正在建立连接…",if(host) "被控方" else "控制方")
         s.start()
     }
     @Synchronized fun disconnect(reason:String="联机已结束") {
         val s=session ?: return
+        trace(reason)
         session=null
         if(s.link.host) app.ble.stopAll()
         s.close()
@@ -115,7 +118,7 @@ class StudioClient(context:Context) {
     fun sendAudioFrame(a:Int,b:Int,c:Int)=command("A $a $b $c 0")
     fun manual(l:TraditionalLevels,ms:Long)=command("M ${l.suction} ${l.vibration} ${l.electric} ${ms.coerceIn(0,120)}")
     fun stopAudio()=command("Z 0 0 0 0")
-    fun stopAll() { if(hosting) disconnect() else stopAudio() }
+    fun stopAll() { if(hosting) emergencyStop() else stopAudio() }
 
     private inner class Session(val link:PhoneLink) {
         val queue=java.util.concurrent.ArrayBlockingQueue<String>(1)
@@ -145,11 +148,14 @@ class StudioClient(context:Context) {
                 return true
             }
             if(lostAt==0L) {
+                trace("蓝牙中断 · 暂停控制")
                 lostAt=t
                 if(allowed) lockOutput()
                 state.update { it.copy(statusText="蓝牙断开，无法确认归零，请立即检查设备电源") }
             }
-            if(t-lostAt>15000) disconnect("蓝牙未恢复，联机结束，请检查设备电源")
+            // Keep the session, never the output, while the same BLE device is recovering.
+            if(t-lostAt>120000 || (t-lostAt>15000 && !b.recovering && b.conn!=BleConnState.CONNECTING))
+                disconnect("蓝牙未恢复，联机结束，请检查设备电源")
             return false
         }
         var armed=false
@@ -181,6 +187,7 @@ class StudioClient(context:Context) {
         // A fresh round trip and an explicit new start are required after a stop.
         private fun pause(reason:String) {
             if(paused) return
+            trace(reason)
             paused=true
             barrier=now()
             armed=false
@@ -203,10 +210,12 @@ class StudioClient(context:Context) {
         }
         private fun retry(old:PhoneLink,reason:String)=synchronized(this@StudioClient) {
             if(session!==this || transport!==old) return@synchronized
-            if(!link.net) { disconnect("局域网已断开，已停止输出"); return@synchronized }
+            trace("连接重试 · $reason")
+            offsetFloor=Long.MIN_VALUE
+            calibratedAt=0L
             old.close()
             if(paired) pause("网络中断，已归零，正在重连…")
-            else state.update { it.copy(statusText="正在重试异地连接…") }
+            else state.update { it.copy(statusText="正在重试连接…") }
             transport=PhoneLink(link.host,link.code)
             openedAt=0
             retryAt=now()+minOf(4000L,500L shl minOf(failures++,3))
@@ -226,12 +235,12 @@ class StudioClient(context:Context) {
                         checkDevice(t)
                         when {
                             !paired && t-started>120000 -> disconnect("配对超时，请重新创建邀请")
-                            paired && t-last>25000 -> disconnect("对方已离线超过 25 秒，已停止，请重新配对")
+                            paired && t-last>60000 -> disconnect("对方已离线超过 60 秒，已停止，请重新配对")
                             link.host && action!="Z" && t-lastFrame>850 ->
                                 pause("控制帧超时，已归零，正在同步…")
                             paired && t-last>4000 -> pause("心跳延迟，已归零，正在同步…")
                         }
-                        if(session===this && paired && link.net && openedAt>0 && t-maxOf(last,openedAt)>6500)
+                        if(session===this && paired && openedAt>0 && t-maxOf(last,openedAt)>6500)
                             retry(transport,"heartbeat")
                     }
                     Thread.sleep(50)
@@ -317,6 +326,7 @@ class StudioClient(context:Context) {
             }
             if(paused) {
                 if(echoed<=barrier || op!=(if(link.host) "R" else "Y")) return@synchronized
+                trace("双向心跳恢复 · 等待重新启动")
                 paused=false
             }
             val l=Levels(f[6].toInt(),f[7].toInt(),f[8].toInt())
@@ -360,6 +370,7 @@ class StudioClient(context:Context) {
                 state.update { it.copy(conn=ConnState.CONNECTED,statusText="控制方 · 已连接，可使用声控和控制台",deviceMode=null,deviceConnected=true,
                     levels=l,audioActive=audio,audioMine=audio,audioBy=if(audio) "本机" else null) }
             }
+            if(!paired) trace("双方已连接")
             paired=true
         }
     }

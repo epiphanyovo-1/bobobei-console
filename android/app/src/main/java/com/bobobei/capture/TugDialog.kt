@@ -21,6 +21,7 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
     private var round:TugRound?=null
     private var emitAt=0L
     private var ended=false
+    private val log=MatchHistory(app,"猫狗拔河")
     private var owns=false
     private var invite=""
     private fun dp(x:Int)=(x*context.resources.displayMetrics.density).toInt()
@@ -105,7 +106,10 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
         select(avatar)
         settings.addView(label("20 秒内点击多者胜。单啵啵贝至少一方连接，双啵啵贝双方都要连接。"))
         settings.addView(dual)
-        dual.setOnCheckedChangeListener { _,_-> if(!filling) { invite=""; code.setText("") } }
+        dual.isChecked=preferences.getBoolean("dual",false)
+        dual.setOnCheckedChangeListener { _,checked ->
+            preferences.edit().putBoolean("dual",checked).apply()
+            if(!filling) { invite=""; code.setText("") } }
         code.addTextChangedListener(object:android.text.TextWatcher {
             override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int) {}
             override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int) {}
@@ -132,11 +136,11 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
                 progressBackgroundTintList=android.content.res.ColorStateList.valueOf(if(app.dayMode) 0xffdedbe6.toInt() else 0xff464b63.toInt())
                 max=when(i){ 2,5->15; 6->30; else->100 }
                 min=if(i==6) 1 else 0
-                progress=when(i){0,1,3,4->10;6->3;else->0}
+                progress=preferences.getInt("level$i",when(i){0,1,3,4->10;6->3;else->0}).coerceIn(min,max)
                 fun refresh(){ value.text="$name  $progress"; if(sliders.size==7) refreshStart() }
                 refresh()
                 setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(b:SeekBar,p:Int,u:Boolean)=refresh()
+                    override fun onProgressChanged(b:SeekBar,p:Int,u:Boolean){ preferences.edit().putInt("level$i",p).apply(); refresh() }
                     override fun onStartTrackingTouch(b:SeekBar) {}
                     override fun onStopTrackingTouch(b:SeekBar) {}
                 })
@@ -247,6 +251,7 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
     private fun tick(r:TugRound) {
         if(ended) return
         if(!valid(r) || r.error.isNotEmpty()) {
+            logScore(r,"中止"); log.finish(r.error.ifEmpty { "本机设备或控制状态变化" })
             finishRound(r,r.error.ifEmpty { "本机连接或控制状态变化，已取消" })
             r.close()
             return
@@ -254,6 +259,7 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
         val ms=r.remaining()
         val who=if(r.host) "粉队" else "青队"
         val mode=if(r.dual) "双啵啵贝" else "单啵啵贝"
+        if(ms<23000) log.begin(r.number,r.dual,r.host,owns)
         action.isEnabled=ms in 1..20000
         action.alpha=if(action.isEnabled) 1f else .5f
         drawScore(r)
@@ -265,12 +271,15 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
         }
         if(r.over()) {
             val result=when { r.mine>r.other->"胜利"; r.mine==r.other->"平局"; else->"落败" }
+            logScore(r,result)
             finishRound(r,"第 ${r.number} 局 · $who · $result   ${r.mine} ∶ ${r.other}")
             if(owns && r.mine<r.other && (3..5).any { level(it)>0 }) {
                 if(!valid(r)) { dismiss(); return }
+                log.penalty("${level(6)} 秒 · 吮吸 ${level(3)} / 震动 ${level(4)} / 电流 ${level(5)}")
                 app.ble.gamePenalty(level(3),level(4),level(5),level(6)*1000L)
                 monitor(r,SystemClock.elapsedRealtime()+level(6)*1000L)
             } else {
+                log.finish()
                 // Ignore rapid taps carried over from the last second of play.
                 ui.postDelayed({ replay(r) },750)
             }
@@ -280,6 +289,7 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
         val left=until-SystemClock.elapsedRealtime()
         if(left<=0 || !valid(r)) {
             app.ble.stopGame()
+            log.finish(if(left<=0) "已完成" else "设备状态变化")
             action.text="已停止"
             replay(r)
         } else {
@@ -322,7 +332,13 @@ class TugDialog(val screen:MainActivity, val app:BoboApp, val free:()->Boolean):
         }
         ui.postDelayed({ replay(r) },150)
     }
+    private fun logScore(r:TugRound,result:String) {
+        val team=if(r.host) "粉队" else "青队"
+        log.score(result,"$team · 我方 ${r.mine} 次 / 对方 ${r.other} 次 · 相差 ${kotlin.math.abs(r.mine-r.other)} 次")
+    }
     override fun dismiss() {
+        round?.let { if(!ended) logScore(it,"中止") }
+        log.finish("提前退出")
         qrDialog?.dismiss()
         ui.removeCallbacksAndMessages(null)
         round?.close()

@@ -47,15 +47,18 @@ class PhoneLink(val host:Boolean, val code:String) : Closeable {
             val listener = ServerSocket().also { server=it }
             check(!closed)
             listener.reuseAddress=true
-            listener.bind(InetSocketAddress(addr,39418))
-            listener.soTimeout=120000
-            listener.use { it.accept() }
+            listener.use {
+                it.bind(InetSocketAddress(addr,39418))
+                it.soTimeout=120000
+                it.accept()
+            }.also { socket=it }
         } else Socket().also {
             socket=it
             check(!closed)
             it.connect(if(net) InetSocketAddress("broker.emqx.io",8883) else InetSocketAddress(addr,39418),8000)
         }
         socket=raw
+        raw.keepAlive=true
         if(closed) { raw.close(); error("closed") }
         raw.soTimeout=8000
         raw.tcpNoDelay=true
